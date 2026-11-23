@@ -9,6 +9,7 @@
 #include "../events.h"
 
 #include "clock_scheduler.h"
+#include "platform/timing_thread.h"
 
 typedef enum {
     CLOCK_SCHEDULER_EVENT_SYNC,
@@ -89,6 +90,7 @@ static void *clock_scheduler_tick_thread_run(void *p) {
     clock_scheduler_event_t *event;
     double clock_beat;
     double clock_time;
+    timing_thread_setup("matron clock scheduler");
 
     while (true) {
         if (clock_scheduler_thread_stop) {
