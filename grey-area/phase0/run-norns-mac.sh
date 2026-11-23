@@ -58,6 +58,10 @@ done
 # jack_connect comes from jack-example-tools built into the deps prefix (appended, so it only
 # supplies what's missing)
 case ":$PATH:" in *":$P/bin:"*) ;; *) PATH="$PATH:$P/bin" ;; esac
+# norns' Lua runs SLEEP (shutdown now), RESET and a few screens through sudo; on this Mac
+# that would ask for the Mac's password and act on the Mac. grey-area/mac/bin/sudo refuses
+# them instead, so it goes first
+PATH="$N/grey-area/mac/bin:$PATH"
 export PATH
 rm -f "$WE/pids"
 

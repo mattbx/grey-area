@@ -64,5 +64,6 @@ To get a stack sample without turning on Developer Mode, re-sign matron with the
 
 - **Lua timing jitter.** `clock.sleep(0.01)` sd 0.41 ms (device 0.049), metro at 10 ms sd 2.03 ms, range 5.5-14.9 ms (device 0.025). A 16.67 ms `mach_wait_until` takes about 23 ms. Likely macOS timer coalescing on ordinary threads; thread QoS or real-time policy for the timing threads is the next design step.
 - The face window (`grey-area/face`) is a browser page for now; a native window around it comes later.
+- SLEEP, RESET, RESTART, the update screen and the password screen do nothing: norns runs them through sudo (`shutdown now`, `systemctl restart`, ...), and `run-norns-mac.sh` puts `grey-area/mac/bin/sudo` first on PATH, which refuses them with a line in `logs/matron.log`. Without it, sudo asks for the Mac's password in the terminal, and SLEEP would shut the Mac down. Making SLEEP stop the emulator and RESET restart it is a later step.
 - `nmcli: command not found` from the WIFI status check (harmless).
 - Seen once: `clock.lua:62: bad argument #1 to 'resume'` after a script clear; looks like a stale clock resume, probably not Mac-specific.
