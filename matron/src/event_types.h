@@ -4,7 +4,9 @@
 #include <sys/types.h>
 
 // lo_message is opaque here. files using it include oracle.h for the full definition.
-typedef void *lo_message;
+// taken from liblo itself: liblo 0.32 and later declare it as a struct pointer, so a
+// local void * typedef no longer matches (macOS builds use Homebrew's newer liblo)
+#include <lo/lo_types.h>
 
 // NOTE: new event types *must* be added to the end of the enum in the order
 // maintain ABI compatibility with compiled modules which interact with the

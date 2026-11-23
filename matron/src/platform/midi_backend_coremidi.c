@@ -79,15 +79,24 @@ static void *run_loop(void *arg) {
     return NULL;
 }
 
-int midi_backend_init(void) {
+static void start_client(void) {
     if (pthread_create(&rl_thread, NULL, run_loop, NULL)) {
-        return -1;
+        ready = -1;
+        return;
     }
     pthread_mutex_lock(&ready_lock);
     while (ready == 0) {
         pthread_cond_wait(&ready_cond, &ready_lock);
     }
     pthread_mutex_unlock(&ready_lock);
+}
+
+// Safe to call more than once and from any function below: main.c opens the
+// virtual port before dev_monitor_init() runs, so the client starts on
+// whichever call comes first.
+int midi_backend_init(void) {
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    pthread_once(&once, start_client);
     return ready == 1 ? 0 : -1;
 }
 
@@ -140,6 +149,9 @@ static unsigned int count_endpoints(MIDIDeviceRef dev, bool source) {
 }
 
 void midi_backend_scan(void (*found)(const char *path, char *name, void *ctx), void *ctx) {
+    if (midi_backend_init() != 0) {
+        return;
+    }
     ItemCount nd = MIDIGetNumberOfDevices();
     for (ItemCount i = 0; i < nd; i++) {
         MIDIDeviceRef dev = MIDIGetDevice(i);
@@ -161,6 +173,9 @@ void midi_backend_scan(void (*found)(const char *path, char *name, void *ctx), v
 }
 
 unsigned int midi_backend_port_count(const char *path) {
+    if (midi_backend_init() != 0) {
+        return 0;
+    }
     MIDIDeviceRef dev = find_device(path);
     if (dev == 0) {
         return 0;
@@ -170,6 +185,9 @@ unsigned int midi_backend_port_count(const char *path) {
 }
 
 void *midi_backend_open(const char *path, unsigned int port, int fd_in, bool *has_in, bool *has_out) {
+    if (midi_backend_init() != 0) {
+        return NULL;
+    }
     MIDIDeviceRef dev = find_device(path);
     if (dev == 0) {
         return NULL;
@@ -179,8 +197,12 @@ void *midi_backend_open(const char *path, unsigned int port, int fd_in, bool *ha
     h->src = nth_endpoint(dev, port, true);
     h->dst = nth_endpoint(dev, port, false);
     if (h->src != 0) {
-        if (MIDIInputPortCreate(client, CFSTR("norns in"), read_proc, h, &h->in_port) != noErr ||
-            MIDIPortConnectSource(h->in_port, h->src, NULL) != noErr) {
+        if (MIDIInputPortCreate(client, CFSTR("norns in"), read_proc, h, &h->in_port) != noErr) {
+            h->in_port = 0;
+            h->src = 0;
+        } else if (MIDIPortConnectSource(h->in_port, h->src, NULL) != noErr) {
+            MIDIPortDispose(h->in_port);
+            h->in_port = 0;
             h->src = 0;
         }
     }
@@ -194,6 +216,9 @@ void *midi_backend_open(const char *path, unsigned int port, int fd_in, bool *ha
 }
 
 void *midi_backend_open_virtual(const char *name, int fd_in) {
+    if (midi_backend_init() != 0) {
+        return NULL;
+    }
     cm_handle_t *h = calloc(1, sizeof(cm_handle_t));
     h->fd_in = fd_in;
     CFStringRef n = CFStringCreateWithCString(NULL, name, kCFStringEncodingUTF8);
@@ -202,6 +227,12 @@ void *midi_backend_open_virtual(const char *name, int fd_in) {
     CFRelease(n);
     if (e1 != noErr || e2 != noErr) {
         fprintf(stderr, "coremidi: virtual port failed (%d, %d)\n", (int)e1, (int)e2);
+        if (e1 == noErr) {
+            MIDIEndpointDispose(h->virt_src);
+        }
+        if (e2 == noErr) {
+            MIDIEndpointDispose(h->virt_dst);
+        }
         free(h);
         return NULL;
     }

@@ -45,3 +45,4 @@ maiden-repl/maiden-repl
 
 # emulator port: extra waf out dirs (build-portable, ...)
 build-*/
+__pycache__/

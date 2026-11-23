@@ -67,7 +67,11 @@ int dev_serial_init(void *self, lua_State *l) {
     lua_setfield(l, -2, CFLAG);
     lua_pushinteger(l, d->oldtio.c_lflag);
     lua_setfield(l, -2, LFLAG);
+#if defined(__linux__)
     lua_pushinteger(l, d->oldtio.c_line);
+#else
+    lua_pushinteger(l, 0); // c_line (line discipline) is Linux-only termios
+#endif
     lua_setfield(l, -2, LINE);
 
     lua_createtable(l, NCCS, 0);
@@ -124,7 +128,9 @@ int dev_serial_init(void *self, lua_State *l) {
 
     lua_getfield(l, -1, LINE);
     if (!lua_isnil(l, -1)) {
+#if defined(__linux__)
         d->newtio.c_line = lua_tointeger(l, -1);
+#endif
     }
     lua_pop(l, 1);
 

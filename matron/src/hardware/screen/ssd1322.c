@@ -52,11 +52,12 @@ int open_spi() {
 
 #if defined(NORNS_PORTABLE)
 // no panel: remember what the commands set (emulator port)
-int ssd1322_write_command(uint8_t command, uint8_t data_len, ...) {
+// data_len is an int here because va_start after a uint8_t is undefined (clang -Wvarargs)
+int ssd1322_write_command(uint8_t command, int data_len, ...) {
     va_list args;
     uint8_t data_buf[256] = {0};
     va_start(args, data_len);
-    for (uint8_t i = 0; i < data_len; i++) {
+    for (int i = 0; i < data_len; i++) {
         data_buf[i] = va_arg(args, int);
     }
     va_end(args);
