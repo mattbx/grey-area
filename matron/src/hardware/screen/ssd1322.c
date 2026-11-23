@@ -280,6 +280,7 @@ void ssd1322_refresh() {
     // 0xF0, then shifted to the right by 4 bits. For whatever reason, the
     // screen hardware likes to have the upper-nibble doubled up like this.
 
+#if defined(__ARM_NEON)
     if (should_translate_color) {
         // Preserve luminance of RGB when converting to grayscale. Use the
         // closest multiple of 16 to the fraction to scale the channels'
@@ -303,6 +304,23 @@ void ssd1322_refresh() {
             vst1q_u8(spidev_buffer + i, vsriq_n_u8(ARGB.val[1], ARGB.val[1], 4));
         }
     }
+
+#else
+    // Portable fallback (emulator port, not in monome's code): the same maths as
+    // the NEON paths above, one pixel at a time. Each pixel is 4 bytes in memory
+    // order B, G, R, A. vaddhn keeps the high byte of the 16-bit sum, and vsri by
+    // 4 gives (v & 0xF0) | (v >> 4).
+    for (uint32_t i = 0; i < SPIDEV_BUFFER_LEN; i++) {
+        const uint8_t *px = (const uint8_t *)surface_buffer + (i * 4);
+        uint8_t v;
+        if (should_translate_color) {
+            v = (uint8_t)(((uint16_t)px[2] * 64 + (uint16_t)px[1] * 160 + (uint16_t)px[0] * 32) >> 8);
+        } else {
+            v = px[1];
+        }
+        spidev_buffer[i] = (uint8_t)((v & 0xF0) | (v >> 4));
+    }
+#endif
 
     gpiod_line_set_value(gpio_dc, 1);
 
