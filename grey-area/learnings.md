@@ -46,6 +46,10 @@ Diary entries and things the code already says don't belong here.
 - **When you configure an older CMake project with CMake 4 (the Mac has 4.4), pass
   `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`.** CMake 4 refuses any `cmake_minimum_required` below
   3.5; sc3-plugins 3.13.0 asks for 2.8. The cloud's CMake 3.28 didn't show it. (PR 7)
+- **When Apple clang 21 stops a third-party build on a warning-class error, compare with what
+  the device's gcc does before patching.** It makes a chained comparison (`0<=x<=n`, in
+  sc3-plugins' SMS.cpp) an error; gcc warns. We pass `-Wno-error=parentheses` rather than
+  edit their source. Build with `-k` so one run lists every failing file. (PR 7)
 - **When you check that an engine makes sound, read its defaults first.** Benjolis starts with
   amp 0, so silence right after loading is correct; set its amp before polling `amp_out_l`.
 - **When you run sclang through a symlink, it can't find its class library.** `$P/bin/sclang`

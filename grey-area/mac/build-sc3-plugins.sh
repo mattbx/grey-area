@@ -33,12 +33,21 @@ git submodule update -q --init --recursive
 
 # the norns image builds SuperCollider without supernova, so the plugins need no supernova
 # versions either. IN_PLACE_BUILD=OFF so the macOS build installs where we say. Its CMakeLists
-# asks for CMake 2.8, which CMake 4 refuses unless told the 3.5 rules are fine.
+# asks for CMake 2.8, which CMake 4 refuses unless told the 3.5 rules are fine. Apple clang 21
+# makes a chained comparison an error (NCAnalysisUGens/SMS.cpp: `0<=bufnum<= n`, a real bug
+# upstream); the device's gcc only warns, so it is turned back into a warning here.
 STAGE="$SRC/build/stage"
 rm -rf "$SRC/build"
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSC_PATH="$SC_SRC" -DSUPERNOVA=OFF \
-  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DIN_PLACE_BUILD=OFF -DCMAKE_INSTALL_PREFIX="$STAGE" > build-cmake.log
-cmake --build build -j "$(sysctl -n hw.ncpu 2>/dev/null || nproc)" > build-make.log
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_CXX_FLAGS="-Wno-error=parentheses" \
+  -DIN_PLACE_BUILD=OFF -DCMAKE_INSTALL_PREFIX="$STAGE" > build-cmake.log 2>&1 \
+  || { tail -20 build-cmake.log; exit 1; }
+# -k: on a failure, carry on with the rest, so one run lists every file that fails
+if ! cmake --build build -j "$(sysctl -n hw.ncpu 2>/dev/null || nproc)" -- -k > build-make.log 2>&1; then
+  echo "build-sc3-plugins.sh: the build failed; the errors (all in $SRC/build-make.log):" >&2
+  grep -n -A3 "error:" build-make.log | head -60 >&2
+  exit 1
+fi
 cmake --install build > build-install.log
 
 # one folder holding classes and plugins together. macOS installs it like that (SC3plugins/);
