@@ -1,7 +1,7 @@
 // @ts-check
 // face.js - the norns face in a browser window, linked to matron.
 //
-// matron (portable build) listens on ws://127.0.0.1:5556 (face_link.c). It
+// matron (portable build) listens on ws://127.0.0.1:5558 (face_link.c). It
 // sends a binary frame whenever the panel changes; this page sends back
 //   "k <n> <z>"  key n (1-3) down (1) or up (0)
 //   "e <n> <d>"  encoder n (1-3) turned d detents
@@ -17,7 +17,7 @@ import { W, H, parseFrame, render, hexToLinear } from "./light.js";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "silver";
-const URL_ = params.get("matron") || "ws://127.0.0.1:5556";
+const URL_ = params.get("matron") || "ws://127.0.0.1:5558";
 const PX_PER_DETENT_WHEEL = 40; // wheel or trackpad scroll per encoder step
 const PX_PER_DETENT_DRAG = 12; // pointer drag per encoder step
 const DEG_PER_DETENT = 15; // only for the marker on the knob

@@ -20,7 +20,7 @@ Every control sends the same key and encoder events as the device's own, so the 
 
 ## The link
 
-matron's portable build listens on `ws://127.0.0.1:5556` (`GA_FACE_URL` changes it, `none` turns it off), a nanomsg bus socket like the REPL's. See `matron/src/platform/face_link.h`.
+matron's portable build listens on `ws://127.0.0.1:5558` (`GA_FACE_URL` changes it, `none` turns it off), a nanomsg bus socket like the REPL's. See `matron/src/platform/face_link.h`.
 
 - matron sends a binary frame (8214 bytes) when the pixels are refreshed, when a panel setting changes (contrast, invert, gamma), and when the page says hello: the panel settings (on, display mode, contrast, pre-charge, gray table), then 128 x 64 levels, exactly the data the driver sent the OLED.
 - The page sends `k <n> <z>`, `e <n> <d>` and `h`.
