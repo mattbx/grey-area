@@ -47,6 +47,7 @@ python3 $WAF configure --portable -o build-mac      # no --desktop yet: SDL wind
 python3 $WAF build
 python3 $WAF test
 grey-area/phase0/run-norns-mac.sh                   # jackd (dummy), crone, sclang + scsynth, matron; REPL on localhost:5555
+open http://127.0.0.1:5557                          # the face window (grey-area/face/README.md)
 grey-area/phase0/run-norns-mac.sh "" stop
 ```
 
@@ -62,6 +63,6 @@ To get a stack sample without turning on Developer Mode, re-sign matron with the
 ## Open
 
 - **Lua timing jitter.** `clock.sleep(0.01)` sd 0.41 ms (device 0.049), metro at 10 ms sd 2.03 ms, range 5.5-14.9 ms (device 0.025). A 16.67 ms `mach_wait_until` takes about 23 ms. Likely macOS timer coalescing on ordinary threads; thread QoS or real-time policy for the timing threads is the next design step.
-- No window yet (headless; screenshots come from matron's own Cairo surface).
+- The face window (`grey-area/face`) is a browser page for now; a native window around it comes later.
 - `nmcli: command not found` from the WIFI status check (harmless).
 - Seen once: `clock.lua:62: bad argument #1 to 'resume'` after a script clear; looks like a stale clock resume, probably not Mac-specific.

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grey Area</title>
+<style>
+  :root {
+    --bg: #1b1b1d;
+    --fg: #c9c9cc;
+    --dim: #7d7d82;
+    --ok: #7fbf7f;
+    --wait: #d8b45a;
+    --err: #e07070;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 16px; padding: 16px; box-sizing: border-box; }
+  #device { position: relative; width: min(100%, 1000px, calc((100vh - 120px) * 1.52));
+    user-select: none; -webkit-user-select: none; touch-action: none; }
+  .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .screen { position: absolute; image-rendering: pixelated; background: #000; }
+  .controls .hit { fill: transparent; cursor: pointer; }
+  .controls .enc .hit { cursor: grab; }
+  .controls .enc.active .hit { cursor: grabbing; }
+  .controls .key.down .hit { fill: rgba(0, 0, 0, 0.28); }
+  .controls .marker { fill: rgba(255, 255, 255, 0.55); pointer-events: none; }
+  footer { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; color: var(--dim); }
+  #status::before { content: "\25CF"; margin-right: 6px; }
+  #status[data-state="ok"]::before { color: var(--ok); }
+  #status[data-state="wait"]::before { color: var(--wait); }
+  #status[data-state="error"]::before { color: var(--err); }
+  kbd { font: inherit; color: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+  <div id="device"></div>
+  <footer>
+    <span id="status" data-state="wait">loading</span>
+    <span>keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> (hold) · encoders <kbd>Q</kbd>/<kbd>W</kbd> <kbd>A</kbd>/<kbd>S</kbd> <kbd>Z</kbd>/<kbd>X</kbd> · scroll or drag a knob · shift-click a key to latch it</span>
+    <span id="note"></span>
+  </footer>
+</main>
+<script type="module" src="face.js"></script>
+</body>
+</html>

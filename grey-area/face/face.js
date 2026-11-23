@@ -1,0 +1,303 @@
+// @ts-check
+// face.js - the norns face in a browser window, linked to matron.
+//
+// matron (portable build) listens on ws://127.0.0.1:5556 (face_link.c). It
+// sends a binary frame whenever the panel changes; this page sends back
+//   "k <n> <z>"  key n (1-3) down (1) or up (0)
+//   "e <n> <d>"  encoder n (1-3) turned d detents
+//   "h"          hello: send the current frame
+// matron posts those as the same key and encoder events the device's own
+// controls make.
+//
+// The art is a skin: an SVG plus skin.json saying where the screen and the
+// six controls are, in the SVG's own coordinates. Swap skins with ?skin=name
+// (a folder in skins/). Nothing here knows what the art looks like.
+
+import { W, H, parseFrame, render, hexToLinear } from "./light.js";
+
+const params = new URLSearchParams(location.search);
+const SKIN = params.get("skin") || "silver";
+const URL_ = params.get("matron") || "ws://127.0.0.1:5556";
+const PX_PER_DETENT_WHEEL = 40; // wheel or trackpad scroll per encoder step
+const PX_PER_DETENT_DRAG = 12; // pointer drag per encoder step
+const DEG_PER_DETENT = 15; // only for the marker on the knob
+
+/** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right */
+const KEYMAP = { Digit1: 1, Digit2: 2, Digit3: 3 };
+const ENCMAP = {
+  KeyQ: [1, -1], KeyW: [1, 1],
+  KeyA: [2, -1], KeyS: [2, 1],
+  KeyZ: [3, -1], KeyX: [3, 1],
+};
+
+const status = /** @type {HTMLElement} */ (document.getElementById("status"));
+const device = /** @type {HTMLElement} */ (document.getElementById("device"));
+
+/** @type {WebSocket | null} */
+let ws = null;
+/** @type {Set<number>} keys that were down when the link dropped */
+const stuck = new Set();
+let frames = 0;
+
+function send(/** @type {string} */ msg) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(msg);
+}
+
+// ---- keys: held from any source (pointer, keyboard, latch) ----------------
+
+/** sources holding each key down, so a click and a keypress don't fight */
+const held = { 1: new Set(), 2: new Set(), 3: new Set() };
+/** @type {Record<number, SVGElement>} */
+const keyEls = {};
+
+function press(/** @type {number} */ n, /** @type {string} */ source, /** @type {boolean} */ down) {
+  const set = held[n];
+  const was = set.size > 0;
+  if (down) set.add(source);
+  else set.delete(source);
+  const now = set.size > 0;
+  if (now !== was) {
+    send(`k ${n} ${now ? 1 : 0}`);
+    keyEls[n]?.classList.toggle("down", now);
+  }
+}
+
+function releaseAll() {
+  for (const n of [1, 2, 3]) for (const s of [...held[n]]) press(n, s, false);
+}
+
+// ---- encoders: detents are batched and sent once per animation frame -------
+
+const pending = { 1: 0, 2: 0, 3: 0 };
+const angle = { 1: 0, 2: 0, 3: 0 };
+/** @type {Record<number, SVGElement>} */
+const markerEls = {};
+let flushQueued = false;
+
+function turn(/** @type {number} */ n, /** @type {number} */ d) {
+  pending[n] += d;
+  angle[n] += d * DEG_PER_DETENT;
+  markerEls[n]?.setAttribute("transform", `rotate(${angle[n]})`);
+  if (!flushQueued) {
+    flushQueued = true;
+    requestAnimationFrame(() => {
+      flushQueued = false;
+      for (const k of [1, 2, 3]) {
+        let d = pending[k];
+        pending[k] = 0;
+        while (d !== 0) {
+          const step = Math.max(-64, Math.min(64, d)); // face_link takes |d| <= 64
+          send(`e ${k} ${step}`);
+          d -= step;
+        }
+      }
+    });
+  }
+}
+
+// ---- skin ---------------------------------------------------------------
+
+const SVGNS = "http://www.w3.org/2000/svg";
+
+async function loadSkin() {
+  const base = `skins/${SKIN}/`;
+  const skin = await (await fetch(base + "skin.json")).json();
+  const art = await (await fetch(base + skin.art)).text();
+  const [vx, vy, vw, vh] = skin.viewBox;
+  device.style.aspectRatio = `${vw} / ${vh}`;
+
+  const artBox = document.createElement("div");
+  artBox.className = "layer";
+  artBox.innerHTML = art;
+  const svg = artBox.querySelector("svg");
+  svg?.setAttribute("width", "100%");
+  svg?.setAttribute("height", "100%");
+  device.appendChild(artBox);
+
+  // the screen: a 128 x 64 canvas scaled up without smoothing
+  const s = skin.screen;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  canvas.className = "screen";
+  Object.assign(canvas.style, {
+    left: `${((s.x - vx) / vw) * 100}%`,
+    top: `${((s.y - vy) / vh) * 100}%`,
+    width: `${(s.w / vw) * 100}%`,
+    height: `${(s.h / vh) * 100}%`,
+  });
+  device.appendChild(canvas);
+
+  // the controls: a transparent overlay in the art's own coordinates
+  const over = document.createElementNS(SVGNS, "svg");
+  over.setAttribute("viewBox", skin.viewBox.join(" "));
+  over.setAttribute("class", "layer controls");
+  for (const [id, c] of Object.entries(skin.controls)) {
+    const n = Number(id.slice(1));
+    const g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("transform", `translate(${c.cx} ${c.cy})`);
+    g.setAttribute("class", `control ${id[0] === "k" ? "key" : "enc"}`);
+    const hit = document.createElementNS(SVGNS, "circle");
+    hit.setAttribute("r", String(c.r));
+    hit.setAttribute("class", "hit");
+    g.appendChild(hit);
+    const title = document.createElementNS(SVGNS, "title");
+    title.textContent = id.toUpperCase();
+    g.appendChild(title);
+    if (id[0] === "k") {
+      keyEls[n] = g;
+      wireKey(g, n);
+    } else {
+      const marker = document.createElementNS(SVGNS, "circle");
+      marker.setAttribute("cx", "0");
+      marker.setAttribute("cy", String(-c.r * 0.72));
+      marker.setAttribute("r", String(c.r * 0.07));
+      marker.setAttribute("class", "marker");
+      const spin = document.createElementNS(SVGNS, "g");
+      spin.appendChild(marker);
+      g.appendChild(spin);
+      markerEls[n] = spin;
+      wireEncoder(g, n);
+    }
+    over.appendChild(g);
+  }
+  device.appendChild(over);
+
+  return { canvas, tint: hexToLinear(skin.pixel || "#ffffff"), note: skin.note || "" };
+}
+
+function wireKey(/** @type {SVGElement} */ el, /** @type {number} */ n) {
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    // shift-click latches the key down (click again to let go), so two keys
+    // can be held with one mouse
+    if (e.shiftKey) {
+      press(n, "latch", !held[n].has("latch"));
+      return;
+    }
+    el.setPointerCapture(e.pointerId);
+    press(n, `p${e.pointerId}`, true);
+  });
+  const up = (/** @type {PointerEvent} */ e) => press(n, `p${e.pointerId}`, false);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+}
+
+function wireEncoder(/** @type {SVGElement} */ el, /** @type {number} */ n) {
+  let wheel = 0;
+  el.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      // scrolling up (or two fingers up on a trackpad) turns clockwise
+      wheel -= e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      const d = Math.trunc(wheel / PX_PER_DETENT_WHEEL);
+      if (d !== 0) {
+        wheel -= d * PX_PER_DETENT_WHEEL;
+        turn(n, d);
+      }
+    },
+    { passive: false },
+  );
+  // drag up or right to turn clockwise
+  /** @type {{ id: number, acc: number, x: number, y: number } | null} */
+  let drag = null;
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, acc: 0, x: e.clientX, y: e.clientY };
+    el.classList.add("active");
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.acc += e.clientX - drag.x - (e.clientY - drag.y);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    const d = Math.trunc(drag.acc / PX_PER_DETENT_DRAG);
+    if (d !== 0) {
+      drag.acc -= d * PX_PER_DETENT_DRAG;
+      turn(n, d);
+    }
+  });
+  const end = () => {
+    drag = null;
+    el.classList.remove("active");
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+}
+
+// ---- keyboard ---------------------------------------------------------
+
+window.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = KEYMAP[e.code];
+  if (k) {
+    e.preventDefault();
+    if (!e.repeat) press(k, "kbd", true);
+    return;
+  }
+  const enc = ENCMAP[e.code];
+  if (enc) {
+    e.preventDefault();
+    turn(enc[0], enc[1]); // holding the key keeps turning, at the key repeat rate
+  }
+});
+window.addEventListener("keyup", (e) => {
+  const k = KEYMAP[e.code];
+  if (k) press(k, "kbd", false);
+});
+// a key held while the window loses focus would otherwise stay down in matron
+window.addEventListener("blur", releaseAll);
+
+// ---- link -----------------------------------------------------------
+
+function setStatus(/** @type {string} */ text, /** @type {string} */ state) {
+  status.textContent = text;
+  status.dataset.state = state;
+}
+
+function connect(/** @type {{canvas: HTMLCanvasElement, tint: number[]}} */ face) {
+  const ctx = /** @type {CanvasRenderingContext2D} */ (face.canvas.getContext("2d"));
+  const img = ctx.createImageData(W, H);
+  setStatus(`connecting to matron (${URL_})`, "wait");
+  // matron's socket is a nanomsg bus, which only answers this subprotocol
+  ws = new WebSocket(URL_, "bus.sp.nanomsg.org");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    setStatus("linked to matron", "ok");
+    // a key that was down when the link dropped never got its key up
+    for (const n of stuck) send(`k ${n} 0`);
+    stuck.clear();
+    send("h");
+  };
+  ws.onmessage = (ev) => {
+    if (!(ev.data instanceof ArrayBuffer)) return;
+    const f = parseFrame(ev.data);
+    if (!f) return;
+    render(f, face.tint, img.data);
+    ctx.putImageData(img, 0, 0);
+    frames++;
+  };
+  ws.onclose = () => {
+    // keys held here are gone with the link: clear our side, and send their
+    // key up as soon as the link is back
+    for (const n of [1, 2, 3]) {
+      if (held[n].size > 0) stuck.add(n);
+      held[n].clear();
+      keyEls[n]?.classList.remove("down");
+    }
+    setStatus(`waiting for matron (${URL_}), retrying`, "wait");
+    setTimeout(() => connect(face), 1000);
+  };
+}
+
+loadSkin()
+  .then((face) => {
+    document.getElementById("note").textContent = face.note;
+    connect(face);
+  })
+  .catch((err) => setStatus(`can't load skin "${SKIN}": ${err}`, "error"));
+
+// for the screenshot loop and tests
+Object.assign(window, { gaFace: { frames: () => frames, turn, press } });
