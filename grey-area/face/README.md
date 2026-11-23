@@ -14,7 +14,7 @@ Any static server works (`python3 -m http.server 5557 --bind 127.0.0.1` in this 
 | | Mouse or trackpad | Keyboard |
 | --- | --- | --- |
 | K1-K3 | press and hold; shift-click latches a key down (click again to let go), so two keys can be held with one mouse | hold `1` `2` `3` |
-| E1-E3 | scroll over a knob (up is clockwise), or drag up or right | `Q`/`W`, `A`/`S`, `Z`/`X` (left key turns anticlockwise; hold to keep turning) |
+| E1-E3 | scroll over a knob (up is clockwise), or drag up or right; each detent is its own event, as on the device | `Q`/`W`, `A`/`S`, `Z`/`X` (left key turns anticlockwise; hold to keep turning) |
 
 Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
 
@@ -22,14 +22,16 @@ Every control sends the same key and encoder events as the device's own, so the 
 
 matron's portable build listens on `ws://127.0.0.1:5556` (`GA_FACE_URL` changes it, `none` turns it off), a nanomsg bus socket like the REPL's. See `matron/src/platform/face_link.h`.
 
-- matron sends a binary frame (8214 bytes) when the panel changes, and when the page says hello: the panel settings (on, display mode, contrast, pre-charge, gray table), then 128 x 64 levels, exactly the data the driver sent the OLED.
+- matron sends a binary frame (8214 bytes) when the pixels are refreshed, when a panel setting changes (contrast, invert, gamma), and when the page says hello: the panel settings (on, display mode, contrast, pre-charge, gray table), then 128 x 64 levels, exactly the data the driver sent the OLED.
 - The page sends `k <n> <z>`, `e <n> <d>` and `h`.
+
+Like the REPL on 5555, the socket is on this Mac only but can't check which web page is connecting, so a page open in a browser here could read the screen and press keys. The REPL (which runs any Lua) is the bigger door.
 
 Frames come from the ssd1322 driver, so matron must be built **without** `--desktop` (the Mac build is). With `--desktop`, `run-norns.sh` gives it the SDL screen instead.
 
 ## Light
 
-`light.js` turns levels into light: the gray table (gamma) and contrast as the SSD1322 datasheet describes them, then sRGB. Two numbers in it are choices, not measurements: `EXPOSURE` (default contrast puts a full level just under white) and `GLOW` (level 1 still glows faintly from pre-charge). Both get calibrated against photos of Matt's norns (`scenarios/photo.json`). `node test-light.mjs` checks the model against numbers worked out by hand.
+`light.js` turns levels into light: the gray table (gamma) and contrast as the SSD1322 datasheet describes them, then sRGB. Two numbers in it are choices, not measurements: `EXPOSURE` (default contrast puts a full level just under white) and `GLOW` (level 1 still glows faintly from pre-charge). Both get calibrated against photos of Matt's norns (`scenarios/photo.json`). Pre-charge (`screen.brightness`, SYSTEM > DISPLAY brightness) isn't modelled yet: the frame carries it, but until the photos show how much it dims, changing it does nothing here while the device dims. `node test-light.mjs` checks the model against numbers worked out by hand.
 
 ## Skins
 

@@ -15,6 +15,11 @@
  * the device's gpio driver posts, so the menu and scripts can't tell a click
  * from a press.
  *
+ * Like the REPL on 5555, the socket listens on this machine only but checks
+ * no Origin (nanomsg can't), so a web page open in a browser here could
+ * connect too: it could read the screen and press keys. The REPL, which runs
+ * any Lua, is the bigger door of the two.
+ *
  * Frames come from the ssd1322 driver's record of what it sent the panel, so
  * they need a build without --desktop: with --desktop, screen_update paints
  * the SDL window and never reaches the driver (keys and encoders still work).

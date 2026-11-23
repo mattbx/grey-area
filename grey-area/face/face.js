@@ -66,33 +66,19 @@ function releaseAll() {
   for (const n of [1, 2, 3]) for (const s of [...held[n]]) press(n, s, false);
 }
 
-// ---- encoders: detents are batched and sent once per animation frame -------
+// ---- encoders: one event per detent, as the device's encoders send ------
+// (batching detents into one "e n 5" would change what scripts and the
+// menu's acceleration see)
 
-const pending = { 1: 0, 2: 0, 3: 0 };
 const angle = { 1: 0, 2: 0, 3: 0 };
 /** @type {Record<number, SVGElement>} */
 const markerEls = {};
-let flushQueued = false;
 
 function turn(/** @type {number} */ n, /** @type {number} */ d) {
-  pending[n] += d;
+  const step = d > 0 ? 1 : -1;
+  for (let i = 0; i < Math.abs(d); i++) send(`e ${n} ${step}`);
   angle[n] += d * DEG_PER_DETENT;
   markerEls[n]?.setAttribute("transform", `rotate(${angle[n]})`);
-  if (!flushQueued) {
-    flushQueued = true;
-    requestAnimationFrame(() => {
-      flushQueued = false;
-      for (const k of [1, 2, 3]) {
-        let d = pending[k];
-        pending[k] = 0;
-        while (d !== 0) {
-          const step = Math.max(-64, Math.min(64, d)); // face_link takes |d| <= 64
-          send(`e ${k} ${step}`);
-          d -= step;
-        }
-      }
-    });
-  }
 }
 
 // ---- skin ---------------------------------------------------------------
@@ -190,7 +176,9 @@ function wireEncoder(/** @type {SVGElement} */ el, /** @type {number} */ n) {
     (e) => {
       e.preventDefault();
       // scrolling up (or two fingers up on a trackpad) turns clockwise
-      wheel -= e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      // deltaMode 1 is lines, 2 is pages: turn both into pixels
+      const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 16 * 20 : 1;
+      wheel -= e.deltaY * scale;
       const d = Math.trunc(wheel / PX_PER_DETENT_WHEEL);
       if (d !== 0) {
         wheel -= d * PX_PER_DETENT_WHEEL;

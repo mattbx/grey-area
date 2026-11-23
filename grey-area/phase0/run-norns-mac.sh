@@ -110,8 +110,16 @@ FACE_PORT=${GA_FACE_PORT:-5557}
 if [ "$FACE_PORT" != none ]; then
   nohup python3 -m http.server "$FACE_PORT" --bind 127.0.0.1 --directory "$N/grey-area/face" \
     > "$WE/logs/face.log" 2>&1 < /dev/null &
-  echo $! >> "$WE/pids"
+  FACE_PID=$!
+  echo $FACE_PID >> "$WE/pids"
 fi
 sleep "${GA_BOOT_WAIT:-8}"
 tail -5 "$WE/logs/matron.log"
-if [ "$FACE_PORT" != none ]; then echo "face window: open http://127.0.0.1:$FACE_PORT"; fi
+if [ "$FACE_PORT" != none ]; then
+  if kill -0 "$FACE_PID" 2>/dev/null; then
+    echo "face window: open http://127.0.0.1:$FACE_PORT"
+  else
+    # most often the port is still held by an earlier run that wasn't stopped
+    echo "run-norns-mac.sh: the face page server didn't start, see $WE/logs/face.log" >&2
+  fi
+fi

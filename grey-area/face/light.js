@@ -18,6 +18,10 @@
 // - GLOW: GS1 is 0, but the panel still pre-charges any lit pixel, so level 1
 //   shows faintly on the device. The amount is a guess until we photograph the
 //   real screen (grey-area/phase0/scenarios/photo.json).
+// - NOT MODELLED YET: pre-charge (screen.brightness, SYSTEM > DISPLAY
+//   brightness). The frame carries it (f.precharge), but how much it dims the
+//   panel needs the photos too, so for now a brightness change shows nothing
+//   here while the device dims.
 
 export const W = 128;
 export const H = 64;
