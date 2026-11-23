@@ -8,9 +8,14 @@
 # skips it).
 #
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
-#        run-norns-mac.sh [work dir] stop                       stop everything it started
-# The work dir (default ~/Github/audio-apps/grey-area-deps/we) becomes HOME, with dust/ and a
-# link norns -> this clone. Logs go to <work dir>/logs.
+#        run-norns-mac.sh [work dir] stop       save norns' state, then stop everything it started
+#        run-norns-mac.sh [work dir] restart    the same stop, then start
+#        (stop-nosave and restart-nosave skip the save: SLEEP and RESET use them, see mac/bin/sudo)
+# The work dir (default ~/Github/audio-apps/grey-area-deps/we) becomes HOME, with a link
+# norns -> this clone. Logs go to <work dir>/logs.
+# Your files live in the user folder, ~/Documents/Grey Area (GA_USER_DIR moves it): it is
+# norns' dust (code, data, audio, audio/tape), and <work dir>/dust links to it. The first start
+# moves an existing <work dir>/dust there.
 # Libraries: matron finds our Cairo, FreeType and fontconfig through its rpath; FONTCONFIG_FILE
 # points fontconfig at the config installed in the deps prefix (GA_PREFIX).
 # SuperCollider: on when $GA_PREFIX/bin/sclang exists or GA_SCLANG names an sclang; GA_SCLANG=none
@@ -21,34 +26,102 @@ WE=${1:-$HOME/Github/audio-apps/grey-area-deps/we}
 CMD=${2:-start}
 B=${NORNS_BUILD:-build-mac}
 P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
+U=${GA_USER_DIR:-$HOME/Documents/Grey Area}
 
-stop() {
-  if [ -f "$WE/pids" ]; then
-    while read -r pid; do kill "$pid" 2>/dev/null; done < "$WE/pids"
-    sleep 1
-    while read -r pid; do kill -9 "$pid" 2>/dev/null; done < "$WE/pids"
-    rm -f "$WE/pids"
+# norns saves its state (the last script, the mix and reverb, the clock) only on SLEEP or
+# RESTART, and next time resumes the last script only if it was saved that way. matron has no
+# handler for SIGTERM, so a plain kill loses it: ask matron to do what SLEEP does first, minus
+# the shutdown. Nothing to do if matron isn't running.
+save_state() {
+  pgrep -f "$WE/norns/$B/matron/matron" > /dev/null 2>&1 || return 0
+  if python3 "$N/grey-area/mac/norns-lua.py" --until "grey-area: state saved" --timeout 5 \
+      "pcall(require('core/hook').system_pre_shutdown) norns.state.clean_shutdown = true norns.state.save() pcall(cleanup) audio.level_dac(0) print('grey-area: state saved')" \
+      > /dev/null; then
+    echo "run-norns-mac.sh: saved norns' state"
+  else
+    echo "run-norns-mac.sh: couldn't save norns' state (matron didn't answer), stopping anyway" >&2
   fi
-  # matron is a child of ws-wrapper; make sure neither is left behind
-  pkill -f "$WE/norns/$B/ws-wrapper/ws-wrapper" 2>/dev/null
-  pkill -f "$WE/norns/$B/matron/matron" 2>/dev/null
-  # sclang starts scsynth itself; only ours, matched by the prefix path (never SuperCollider.app's)
-  # (sclang runs it as .../Contents/Resources/../Resources/scsynth, hence the .*)
-  pkill -f "$P/SuperCollider/SuperCollider.app/Contents/Resources/.*scsynth" 2>/dev/null
+}
+
+# a pid that still exists. (Not ps's state: Linux shows a process whose main thread has
+# returned as a zombie while its other threads are still shutting down, and jackd does that.)
+alive() { kill -0 "$1" 2>/dev/null; }
+# ours: what start wrote to the pids file, matron (a child of ws-wrapper), and the scsynth that
+# sclang starts itself, matched by the prefix path so SuperCollider.app's is never touched
+# (sclang runs it as .../Contents/Resources/../Resources/scsynth, hence the .*)
+our_pids() {
+  [ -f "$WE/pids" ] && cat "$WE/pids"
+  pgrep -f "$WE/norns/$B/ws-wrapper/ws-wrapper" 2>/dev/null
+  pgrep -f "$WE/norns/$B/matron/matron" 2>/dev/null
+  pgrep -f "$P/SuperCollider/SuperCollider.app/Contents/Resources/.*scsynth" 2>/dev/null
   return 0
 }
-[ "$CMD" = stop ] && { stop; exit 0; }
+# wait up to $1 tenths of a second for all of them to end
+wait_gone() {
+  for _ in $(seq 1 "$1"); do
+    left=0
+    for pid in $(our_pids); do alive "$pid" && left=1; done
+    [ "$left" = 0 ] && return 0
+    sleep 0.1
+  done
+  return 1
+}
+# TERM, then KILL whatever is left after 5 s. It waits until they have really ended, because a
+# restart that starts jackd while the old one is still going fails ("server already active").
+stop() {
+  for pid in $(our_pids); do kill "$pid" 2>/dev/null; done
+  if ! wait_gone 50; then
+    for pid in $(our_pids); do kill -9 "$pid" 2>/dev/null; done
+    wait_gone 30 || echo "run-norns-mac.sh: some processes didn't stop: $(our_pids | tr '\n' ' ')" >&2
+  fi
+  rm -f "$WE/pids"
+  return 0
+}
+case "$CMD" in
+  start) ;;
+  stop) save_state; stop; exit 0 ;;
+  stop-nosave) stop; exit 0 ;;
+  restart) save_state; stop ;;
+  restart-nosave) stop ;;
+  *) echo "run-norns-mac.sh: the command is start, stop or restart" >&2; exit 1 ;;
+esac
 
-mkdir -p "$WE/dust/code" "$WE/dust/audio" "$WE/dust/data" "$WE/logs"
+mkdir -p "$WE/logs"
 ln -sfn "$N" "$WE/norns"
+
+# the user folder. Only a real folder at <work dir>/dust is moved, and only into an empty or
+# missing user folder; anything else is left where it is, renamed, and said.
+ls_user() { ls -A "$U" 2>/dev/null | grep -v '^\.DS_Store$'; }
+if [ -d "$WE/dust" ] && [ ! -L "$WE/dust" ]; then
+  if [ -z "$(ls_user)" ]; then
+    mkdir -p "$(dirname "$U")"
+    rm -f "$U/.DS_Store"; rmdir "$U" 2>/dev/null
+    if mv "$WE/dust" "$U"; then
+      echo "run-norns-mac.sh: moved your norns files from $WE/dust to $U"
+    else
+      echo "run-norns-mac.sh: couldn't move $WE/dust to $U, nothing started" >&2; exit 1
+    fi
+  else
+    keep="$WE/dust.before-user-folder"
+    [ -e "$keep" ] && keep="$keep-$(date +%Y%m%d-%H%M%S)"
+    mv "$WE/dust" "$keep" || exit 1
+    echo "run-norns-mac.sh: $U already has files, so $WE/dust was not merged into it." >&2
+    echo "  It is now $keep: copy over anything you want to keep." >&2
+  fi
+fi
+mkdir -p "$U/code" "$U/data" "$U/audio/tape" || { echo "run-norns-mac.sh: can't make $U" >&2; exit 1; }
+ln -sfn "$U" "$WE/dust"
+
 # Grey Area's own sound check (SELECT > GREY-AREA-HELLO), copied fresh each boot; its own folder, so nothing of yours is touched
-rm -rf "$WE/dust/code/grey-area-hello"
-cp -R "$N/grey-area/scripts/hello" "$WE/dust/code/grey-area-hello"
+rm -rf "$U/code/grey-area-hello"
+cp -R "$N/grey-area/scripts/hello" "$U/code/grey-area-hello"
 # no screen or input io: the default matronrc adds the device's GPIO keys and encoders, which
 # the portable build doesn't have, and the desktop one adds screen:sdl. The face window gets
 # frames and sends keys through matron's face link instead, and screenshots read matron's own
 # Cairo surface.
 printf -- "-- Grey Area boot (run-norns-mac.sh): no screen or input io, see grey-area/face\n" > "$WE/matronrc.lua"
+# for mac/bin/sudo, whose SLEEP and RESTART call this script back once HOME is the work dir
+export GA_RUN="$N/grey-area/phase0/run-norns-mac.sh" GA_WE="$WE" GA_USER_DIR="$U" GA_PREFIX="$P" NORNS_BUILD="$B"
 export HOME="$WE" FONTCONFIG_FILE="$P/etc/fonts/fonts.conf"
 # norns' Lua shells out to GNU find (-printf) and uniq (--all-repeated), which macOS's BSD
 # versions reject: put Homebrew's GNU findutils and coreutils first on PATH (brew install
@@ -62,8 +135,8 @@ done
 # supplies what's missing)
 case ":$PATH:" in *":$P/bin:"*) ;; *) PATH="$PATH:$P/bin" ;; esac
 # norns' Lua runs SLEEP (shutdown now), RESET and a few screens through sudo; on this Mac
-# that would ask for the Mac's password and act on the Mac. grey-area/mac/bin/sudo refuses
-# them instead, so it goes first
+# that would ask for the Mac's password and act on the Mac. grey-area/mac/bin/sudo goes first:
+# SLEEP stops Grey Area, RESTART and RESET restart it, and everything else is refused
 PATH="$N/grey-area/mac/bin:$PATH"
 export PATH
 rm -f "$WE/pids"
@@ -149,3 +222,4 @@ if [ "$FACE_PORT" != none ]; then
     echo "run-norns-mac.sh: the face page server didn't start, see $WE/logs/face.log" >&2
   fi
 fi
+echo "your files: $U"

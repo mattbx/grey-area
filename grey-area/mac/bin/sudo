@@ -5,7 +5,39 @@
 # RESTART run "systemctl restart" on the norns services, and the update and password
 # screens run rm, chpasswd and smbpasswd. On the device those manage the norns itself.
 # Here they would act on this Mac, and the real sudo would ask for its password in the
-# terminal (typing it after SLEEP would shut the Mac down). So none of them run: each is
-# refused with a line in the log, and the Lua carries on as when a command fails.
-echo "grey-area: refused \"sudo $*\" (a norns system command; it is not run on this Mac)" >&2
-exit 1
+# terminal (typing it after SLEEP would shut the Mac down). So the real sudo never runs:
+#
+# - "shutdown now" (SLEEP) stops Grey Area. norns.shutdown has already saved its state,
+#   so the next start comes back to the same script and mix.
+# - "systemctl restart norns-matron.service" (RESTART, and RESET after it clears the
+#   settings) restarts Grey Area. On the device that is the last of three restarts
+#   (sclang, crone, matron); here the one restart covers all three, so the first two do
+#   nothing. Neither saves: RESTART has saved already, and RESET must not.
+# - everything else is refused with a line in the log, and the Lua carries on as when a
+#   command fails.
+#
+# The stop and restart run detached, through run-norns-mac.sh (GA_RUN, GA_WE), because
+# they end the matron that asked for them. Detached means a new session and none of
+# matron's open files: a restart that kept matron's sockets would hold its OSC port, and
+# the new matron couldn't open it (macOS has no setsid command, so python3 does this).
+refuse() {
+  echo "grey-area: refused \"sudo $*\" (a norns system command; it is not run on this Mac)" >&2
+  exit 1
+}
+case "$*" in
+  "shutdown now") action=stop-nosave ;;
+  "systemctl restart norns-matron.service") action=restart-nosave ;;
+  "systemctl restart norns-sclang.service"|"systemctl restart norns-crone.service") exit 0 ;;
+  *) refuse "$@" ;;
+esac
+if [ -z "${GA_RUN:-}" ] || [ -z "${GA_WE:-}" ]; then
+  refuse "$@"
+fi
+echo "grey-area: \"sudo $*\" -> run-norns-mac.sh $action" >&2
+python3 -c '
+import subprocess, sys
+log = open(sys.argv[1], "a")
+subprocess.Popen(sys.argv[2:], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                 close_fds=True, start_new_session=True)
+' "$GA_WE/logs/lifecycle.log" "$GA_RUN" "$GA_WE" "$action" || refuse "$@"
+exit 0
