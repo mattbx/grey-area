@@ -78,6 +78,10 @@ Diary entries and things the code already says don't belong here.
   follows every log at once, labelled, with errors in red (`logs --errors` shows only those).
   Each start moves the last run's logs into `<work dir>/logs/previous`, so a crash's evidence
   survives the restart that follows it.
+- **When scripts get installed or the build changes, run `run-norns-mac.sh "" sweep`.** It loads
+  every script and lists Lua errors, hung engines and missing engines in one pass. Before it
+  starts it waits out (or restarts past) an engine still loading from boot: a script resumed
+  at boot whose engine hangs would otherwise make every load in the sweep look hung.
 - **When something breaks, reproduce it in the cloud first and run the null case there**
   (Benjolis hung the same way without sc3-plugins before the fix was trusted).
 

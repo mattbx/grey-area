@@ -55,6 +55,8 @@ grey-area/phase0/run-norns-mac.sh "" stop            # saves norns' state first;
 
 While you test, `grey-area/phase0/run-norns-mac.sh "" logs` in a second Terminal follows every log at once (matron, sclang, crone, jack, maiden, face and lifecycle), each line labelled, errors in red and warnings in yellow; `logs --errors` shows only those. Logs are in `grey-area-deps/we/logs`, and each start moves the last run's into `logs/previous`, so a restart doesn't wipe what went wrong.
 
+To check every installed script at once, run `grey-area/phase0/run-norns-mac.sh "" sweep` with Grey Area running (`sweep benjolis awake` checks only those). It loads each script in turn, waits for its engine, and lists what failed and why: a Lua error, an engine that never reported back (usually a missing UGen class), an sclang error, or an engine that isn't installed. A hung engine blocks every later one, so the sweep restarts Grey Area without saving when that happens. At the end it loads the script you had, and the report is also in `logs/sweep.txt`. It says nothing about how a script sounds.
+
 Starting it while it is already running stops the running copy first (saving its state), so there is only ever one. Only one start, stop or restart runs at a time: a second one, say a menu RESTART while you start it by hand, says so and does nothing.
 
 To get a stack sample without turning on Developer Mode, re-sign matron with the `com.apple.security.get-task-allow` entitlement (`codesign -s - -f --entitlements <plist> build-mac/matron/matron`); `sample <pid> 3` then works. Any rebuild drops the entitlement.

@@ -15,6 +15,8 @@
 #        (stop-nosave and restart-nosave skip the save: SLEEP and RESET use them, see mac/bin/sudo)
 #        run-norns-mac.sh [work dir] logs       follow all the logs live, errors in red
 #                                               (logs --errors: only errors and warnings)
+#        run-norns-mac.sh [work dir] sweep      load every installed script in turn, list what
+#                                               fails (sweep NAME...: only those; Grey Area running)
 # The work dir (default ~/Github/audio-apps/grey-area-deps/we) becomes HOME, with a link
 # norns -> this clone. Logs go to <work dir>/logs; each start moves the last run's into
 # <work dir>/logs/previous, so a restart doesn't wipe what led up to it.
@@ -121,6 +123,9 @@ if [ "$CMD" = logs ]; then
   mkdir -p "$WE/logs"
   exec python3 "$N/grey-area/mac/watch-logs.py" "$WE/logs" "${@:3}"
 fi
+if [ "$CMD" = sweep ]; then
+  exec python3 "$N/grey-area/mac/sweep-scripts.py" "$WE" "$0" "${@:3}"
+fi
 take_lock
 
 case "$CMD" in
@@ -134,7 +139,7 @@ case "$CMD" in
   stop-nosave) stop; exit 0 ;;
   restart) save_state; stop ;;
   restart-nosave) stop ;;
-  *) echo "run-norns-mac.sh: the command is start, stop, restart or logs" >&2; exit 1 ;;
+  *) echo "run-norns-mac.sh: the command is start, stop, restart, logs or sweep" >&2; exit 1 ;;
 esac
 
 # keep the last run's logs (lifecycle.log runs on across starts: SLEEP and RESTART write it)
