@@ -53,6 +53,8 @@ open http://127.0.0.1:5559                          # maiden, once built (see "m
 grey-area/phase0/run-norns-mac.sh "" stop            # saves norns' state first; "" restart does stop then start
 ```
 
+While you test, `grey-area/phase0/run-norns-mac.sh "" logs` in a second Terminal follows every log at once (matron, sclang, crone, jack, maiden, face and lifecycle), each line labelled, errors in red and warnings in yellow; `logs --errors` shows only those. Logs are in `grey-area-deps/we/logs`, and each start moves the last run's into `logs/previous`, so a restart doesn't wipe what went wrong.
+
 Starting it while it is already running stops the running copy first (saving its state), so there is only ever one. Only one start, stop or restart runs at a time: a second one, say a menu RESTART while you start it by hand, says so and does nothing.
 
 To get a stack sample without turning on Developer Mode, re-sign matron with the `com.apple.security.get-task-allow` entitlement (`codesign -s - -f --entitlements <plist> build-mac/matron/matron`); `sample <pid> 3` then works. Any rebuild drops the entitlement.

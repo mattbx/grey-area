@@ -13,8 +13,11 @@
 #        run-norns-mac.sh [work dir] stop       save norns' state, then stop everything it started
 #        run-norns-mac.sh [work dir] restart    the same stop, then start
 #        (stop-nosave and restart-nosave skip the save: SLEEP and RESET use them, see mac/bin/sudo)
+#        run-norns-mac.sh [work dir] logs       follow all the logs live, errors in red
+#                                               (logs --errors: only errors and warnings)
 # The work dir (default ~/Github/audio-apps/grey-area-deps/we) becomes HOME, with a link
-# norns -> this clone. Logs go to <work dir>/logs.
+# norns -> this clone. Logs go to <work dir>/logs; each start moves the last run's into
+# <work dir>/logs/previous, so a restart doesn't wipe what led up to it.
 # Your files live in the user folder, ~/Documents/Grey Area (GA_USER_DIR moves it): it is
 # norns' dust (code, data, audio, audio/tape), and <work dir>/dust links to it. The first start
 # moves an existing <work dir>/dust there.
@@ -114,6 +117,10 @@ take_lock() {
   echo $$ > "$LOCK/pid"
   trap 'rm -rf "$LOCK"' EXIT
 }
+if [ "$CMD" = logs ]; then
+  mkdir -p "$WE/logs"
+  exec python3 "$N/grey-area/mac/watch-logs.py" "$WE/logs" "${@:3}"
+fi
 take_lock
 
 case "$CMD" in
@@ -127,10 +134,14 @@ case "$CMD" in
   stop-nosave) stop; exit 0 ;;
   restart) save_state; stop ;;
   restart-nosave) stop ;;
-  *) echo "run-norns-mac.sh: the command is start, stop or restart" >&2; exit 1 ;;
+  *) echo "run-norns-mac.sh: the command is start, stop, restart or logs" >&2; exit 1 ;;
 esac
 
-mkdir -p "$WE/logs"
+# keep the last run's logs (lifecycle.log runs on across starts: SLEEP and RESTART write it)
+mkdir -p "$WE/logs/previous"
+for f in "$WE"/logs/*.log; do
+  [ -f "$f" ] && [ "$(basename "$f")" != lifecycle.log ] && mv -f "$f" "$WE/logs/previous/"
+done
 ln -sfn "$N" "$WE/norns"
 
 # the user folder. Only a real folder at <work dir>/dust is moved, and only into an empty or

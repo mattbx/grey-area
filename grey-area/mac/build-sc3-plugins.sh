@@ -32,11 +32,12 @@ git checkout -q --detach "$SC3_TAG"
 git submodule update -q --init --recursive
 
 # the norns image builds SuperCollider without supernova, so the plugins need no supernova
-# versions either. IN_PLACE_BUILD=OFF so the macOS build installs where we say.
+# versions either. IN_PLACE_BUILD=OFF so the macOS build installs where we say. Its CMakeLists
+# asks for CMake 2.8, which CMake 4 refuses unless told the 3.5 rules are fine.
 STAGE="$SRC/build/stage"
 rm -rf "$SRC/build"
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSC_PATH="$SC_SRC" -DSUPERNOVA=OFF \
-  -DIN_PLACE_BUILD=OFF -DCMAKE_INSTALL_PREFIX="$STAGE" > build-cmake.log
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DIN_PLACE_BUILD=OFF -DCMAKE_INSTALL_PREFIX="$STAGE" > build-cmake.log
 cmake --build build -j "$(sysctl -n hw.ncpu 2>/dev/null || nproc)" > build-make.log
 cmake --install build > build-install.log
 

@@ -43,6 +43,9 @@ Diary entries and things the code already says don't belong here.
   `grey-area/mac/build-sc3-plugins.sh` builds tag Version-3.13.0 into the prefix and the run
   script links it into the user Extensions folder. On Linux it needs libfftw3-dev; macOS uses
   Accelerate. (PR 7)
+- **When you configure an older CMake project with CMake 4 (the Mac has 4.4), pass
+  `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`.** CMake 4 refuses any `cmake_minimum_required` below
+  3.5; sc3-plugins 3.13.0 asks for 2.8. The cloud's CMake 3.28 didn't show it. (PR 7)
 - **When you check that an engine makes sound, read its defaults first.** Benjolis starts with
   amp 0, so silence right after loading is correct; set its amp before polling `amp_out_l`.
 - **When you run sclang through a symlink, it can't find its class library.** `$P/bin/sclang`
@@ -64,6 +67,15 @@ Diary entries and things the code already says don't belong here.
   byte-identical without it. (PR 7)
 - **To get a stack sample of matron without Developer Mode, re-sign it with
   `com.apple.security.get-task-allow`.** Any rebuild drops the entitlement.
+
+## Debugging
+
+- **When you test anything by hand, run `run-norns-mac.sh "" logs` in a second Terminal.** It
+  follows every log at once, labelled, with errors in red (`logs --errors` shows only those).
+  Each start moves the last run's logs into `<work dir>/logs/previous`, so a crash's evidence
+  survives the restart that follows it.
+- **When something breaks, reproduce it in the cloud first and run the null case there**
+  (Benjolis hung the same way without sc3-plugins before the fix was trusted).
 
 ## Checking against the device
 
