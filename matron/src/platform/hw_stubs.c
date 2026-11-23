@@ -9,6 +9,7 @@
  * example, has no battery and no ADC).
  */
 #include "battery.h"
+#include "events.h"
 #include "i2c.h"
 #include "stat.h"
 
@@ -17,7 +18,19 @@ void battery_init(void) {
 void battery_deinit(void) {
 }
 
+// One reading of zeros, so norns.cpu, norns.temp and norns.disk exist: the
+// HOME stats screen (K2) indexes norns.cpu and errors on every redraw without
+// it. Zeros mean "no data", not a measurement; real host figures can come later.
 void stat_init(void) {
+    union event_data *ev = event_data_new(EVENT_STAT);
+    ev->stat.disk = 0;
+    ev->stat.temp = 0;
+    ev->stat.cpu = 0;
+    ev->stat.cpu1 = 0;
+    ev->stat.cpu2 = 0;
+    ev->stat.cpu3 = 0;
+    ev->stat.cpu4 = 0;
+    event_post(ev);
 }
 void stat_deinit(void) {
 }

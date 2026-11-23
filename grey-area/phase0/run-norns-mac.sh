@@ -3,7 +3,9 @@
 # 48 kHz, 128 frames like the device, so the real audio device is never opened), crone, then
 # sclang (which boots scsynth on JACK) if SuperCollider is installed in the deps prefix, then
 # matron inside ws-wrapper on port 5555 as on the device, but bound to localhost only.
-# No Xvfb, no SDL window.
+# No Xvfb, no SDL window: the face window (grey-area/face) is served on http://127.0.0.1:5557
+# and talks to matron on ws://127.0.0.1:5556 (GA_FACE_PORT moves the page, GA_FACE_PORT=none
+# skips it).
 #
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
 #        run-norns-mac.sh [work dir] stop                       stop everything it started
@@ -39,10 +41,11 @@ stop() {
 
 mkdir -p "$WE/dust/code" "$WE/dust/audio" "$WE/dust/data" "$WE/logs"
 ln -sfn "$N" "$WE/norns"
-# headless: the default matronrc adds the device's GPIO keys and encoders, which the portable
-# build doesn't have, and the desktop one adds screen:sdl. Screenshots read matron's own
-# Cairo surface, so no screen io is needed.
-printf -- "-- Grey Area headless boot (run-norns-mac.sh): no screen or input io\n" > "$WE/matronrc.lua"
+# no screen or input io: the default matronrc adds the device's GPIO keys and encoders, which
+# the portable build doesn't have, and the desktop one adds screen:sdl. The face window gets
+# frames and sends keys through matron's face link instead, and screenshots read matron's own
+# Cairo surface.
+printf -- "-- Grey Area boot (run-norns-mac.sh): no screen or input io, see grey-area/face\n" > "$WE/matronrc.lua"
 export HOME="$WE" FONTCONFIG_FILE="$P/etc/fonts/fonts.conf"
 # norns' Lua shells out to GNU find (-printf) and uniq (--all-repeated), which macOS's BSD
 # versions reject: put Homebrew's GNU findutils and coreutils first on PATH (brew install
@@ -55,6 +58,10 @@ done
 # jack_connect comes from jack-example-tools built into the deps prefix (appended, so it only
 # supplies what's missing)
 case ":$PATH:" in *":$P/bin:"*) ;; *) PATH="$PATH:$P/bin" ;; esac
+# norns' Lua runs SLEEP (shutdown now), RESET and a few screens through sudo; on this Mac
+# that would ask for the Mac's password and act on the Mac. grey-area/mac/bin/sudo refuses
+# them instead, so it goes first
+PATH="$N/grey-area/mac/bin:$PATH"
 export PATH
 rm -f "$WE/pids"
 
@@ -101,5 +108,22 @@ fi
 cd "$WE" && nohup "$WE/norns/$B/ws-wrapper/ws-wrapper" "${GA_WS_URL:-ws://127.0.0.1:5555}" "$WE/norns/$B/matron/matron" \
   > "$WE/logs/matron.log" 2>&1 < /dev/null &
 echo $! >> "$WE/pids"
+
+# the face window: a static page, so any local web server will do; this Mac only
+FACE_PORT=${GA_FACE_PORT:-5557}
+if [ "$FACE_PORT" != none ]; then
+  nohup python3 -m http.server "$FACE_PORT" --bind 127.0.0.1 --directory "$N/grey-area/face" \
+    > "$WE/logs/face.log" 2>&1 < /dev/null &
+  FACE_PID=$!
+  echo $FACE_PID >> "$WE/pids"
+fi
 sleep "${GA_BOOT_WAIT:-8}"
 tail -5 "$WE/logs/matron.log"
+if [ "$FACE_PORT" != none ]; then
+  if kill -0 "$FACE_PID" 2>/dev/null; then
+    echo "face window: open http://127.0.0.1:$FACE_PORT"
+  else
+    # most often the port is still held by an earlier run that wasn't stopped
+    echo "run-norns-mac.sh: the face page server didn't start, see $WE/logs/face.log" >&2
+  fi
+fi

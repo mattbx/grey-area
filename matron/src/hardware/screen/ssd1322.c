@@ -5,6 +5,7 @@
 #include "event_types.h"
 #include "events.h"
 #include "platform/psleep.h"
+#include "platform/timing_thread.h"
 
 static int spidev_fd = 0;
 static bool display_dirty = false;
@@ -169,6 +170,7 @@ fail:
 
 static void *ssd1322_thread_run(void *p) {
     (void)p;
+    timing_thread_setup("matron screen refresh");
 
     static struct timespec ts = {
         .tv_sec = 0,

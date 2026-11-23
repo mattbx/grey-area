@@ -11,6 +11,7 @@
 #include "clock_internal.h"
 #include "clock_scheduler.h"
 #include "platform/psleep.h"
+#include "platform/timing_thread.h"
 
 #define CLOCK_INTERNAL_TICKS_PER_BEAT 24
 
@@ -68,6 +69,7 @@ static void clock_internal_sleep(double seconds) {
 
 static void *clock_internal_thread_run(void *p) {
     (void)p;
+    timing_thread_setup("matron clock internal");
 
     double current_time;
     double next_tick_time;

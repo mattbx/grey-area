@@ -1,0 +1,11 @@
+#!/bin/sh
+# Grey Area: a stand-in for sudo, first on PATH for everything run-norns-mac.sh starts.
+#
+# norns' Lua runs a few system commands with sudo: SLEEP runs "shutdown now", RESET and
+# RESTART run "systemctl restart" on the norns services, and the update and password
+# screens run rm, chpasswd and smbpasswd. On the device those manage the norns itself.
+# Here they would act on this Mac, and the real sudo would ask for its password in the
+# terminal (typing it after SLEEP would shut the Mac down). So none of them run: each is
+# refused with a line in the log, and the Lua carries on as when a command fails.
+echo "grey-area: refused \"sudo $*\" (a norns system command; it is not run on this Mac)" >&2
+exit 1

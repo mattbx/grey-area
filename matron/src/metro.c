@@ -22,6 +22,7 @@
 #include "events.h"
 #include "metro.h"
 #include "platform/psleep.h"
+#include "platform/timing_thread.h"
 
 #define MAX_NUM_METROS_OK 36
 
@@ -189,6 +190,7 @@ void metro_init(struct metro *t, uint64_t nsec, int count) {
 void *metro_thread_loop(void *metro) {
     struct metro *t = (struct metro *)metro;
     int stop = 0;
+    timing_thread_setup("matron metro");
 
     pthread_mutex_lock(&(t->status_lock));
     t->status = METRO_STATUS_RUNNING;

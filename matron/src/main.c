@@ -37,9 +37,16 @@
 #include "oracle.h"
 #include "weaver.h"
 
+#if defined(NORNS_PORTABLE)
+#include "platform/face_link.h"
+#endif
+
 void print_version(void);
 
 void cleanup(void) {
+#if defined(NORNS_PORTABLE)
+    face_link_deinit();
+#endif
     dev_monitor_deinit();
     osc_deinit();
     o_deinit();
@@ -117,6 +124,10 @@ int main(int argc, char **argv) {
     fprintf(stderr, "init input...\n");
     // start reading input to interpreter
     input_init();
+#if defined(NORNS_PORTABLE)
+    // the window: screen frames out, keys and encoders in
+    face_link_init();
+#endif
 
     i2c_init();
 

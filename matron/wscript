@@ -61,6 +61,7 @@ def build(bld):
             'src/device/device_monitor_portable.c',
             'src/platform/hw_stubs.c',
             'src/platform/serial_scan_common.c',
+            'src/platform/face_link.c',
         ]
         if bld.env.NORNS_DARWIN:
             matron_sources += [
@@ -103,7 +104,9 @@ def build(bld):
         'JACK',
     ]
 
-    if not bld.env.NORNS_PORTABLE:
+    if bld.env.NORNS_PORTABLE:
+        matron_use += ['NANOMSG']  # platform/face_link.c
+    else:
         matron_use += ['ALSA', 'LIBUDEV', 'LIBEVDEV', 'LIBGPIOD']
 
     matron_frameworks = []
