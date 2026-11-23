@@ -11,7 +11,8 @@ local m = {
 local function menu_table_entry(file)
   local p = string.match(file,".*/")
   local n = string.gsub(file,'.lua','/')
-  n = string.gsub(n,paths.code,'')
+  -- grey-area: strip the prefix as plain text; as a gsub pattern, the '-' in Mac paths is magic
+  if string.sub(n,1,#paths.code) == paths.code then n = string.sub(n,#paths.code+1) end
   n = string.sub(n,0,-2)
   local a,b = string.match(n,"(.+)/(.+)$") -- strip similar dir/script
   if a==b and a then n = a end

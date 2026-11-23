@@ -1,8 +1,9 @@
 #!/bin/bash
 # Mac version of run-norns.sh: boots the built norns headless on macOS. jackd (dummy driver,
 # 48 kHz, 128 frames like the device, so the real audio device is never opened), crone, then
+# sclang (which boots scsynth on JACK) if SuperCollider is installed in the deps prefix, then
 # matron inside ws-wrapper on port 5555 as on the device, but bound to localhost only.
-# No Xvfb, no SDL window, no sclang (SuperCollider engines are not part of this run yet).
+# No Xvfb, no SDL window.
 #
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
 #        run-norns-mac.sh [work dir] stop                       stop everything it started
@@ -10,6 +11,8 @@
 # link norns -> this clone. Logs go to <work dir>/logs.
 # Libraries: matron finds our Cairo, FreeType and fontconfig through its rpath; FONTCONFIG_FILE
 # points fontconfig at the config installed in the deps prefix (GA_PREFIX).
+# SuperCollider: on when $GA_PREFIX/bin/sclang exists or GA_SCLANG names an sclang; GA_SCLANG=none
+# turns it off. It must be a JACK build (the device runs 3.13.0 on JACK), not SuperCollider.app.
 set -u
 N=$(cd "$(dirname "$0")/../.." && pwd)                   # this clone
 WE=${1:-$HOME/Github/audio-apps/grey-area-deps/we}
@@ -27,6 +30,9 @@ stop() {
   # matron is a child of ws-wrapper; make sure neither is left behind
   pkill -f "$WE/norns/$B/ws-wrapper/ws-wrapper" 2>/dev/null
   pkill -f "$WE/norns/$B/matron/matron" 2>/dev/null
+  # sclang starts scsynth itself; only ours, matched by the prefix path (never SuperCollider.app's)
+  # (sclang runs it as .../Contents/Resources/../Resources/scsynth, hence the .*)
+  pkill -f "$P/SuperCollider/SuperCollider.app/Contents/Resources/.*scsynth" 2>/dev/null
   return 0
 }
 [ "$CMD" = stop ] && { stop; exit 0; }
@@ -45,6 +51,10 @@ for g in findutils coreutils; do
   d="$(brew --prefix)/opt/$g/libexec/gnubin"
   if [ -d "$d" ]; then PATH="$d:$PATH"; else echo "run-norns-mac.sh: missing $g (brew install $g)" >&2; fi
 done
+# Crone.sc connects scsynth to crone with jack_connect. Homebrew's jack ships only jackd, so
+# jack_connect comes from jack-example-tools built into the deps prefix (appended, so it only
+# supplies what's missing)
+case ":$PATH:" in *":$P/bin:"*) ;; *) PATH="$PATH:$P/bin" ;; esac
 export PATH
 rm -f "$WE/pids"
 
@@ -54,6 +64,37 @@ sleep 2
 "$WE/norns/$B/crone/crone" > "$WE/logs/crone.log" 2>&1 &
 echo $! >> "$WE/pids"
 sleep 1
+
+SCLANG=${GA_SCLANG:-$P/bin/sclang}
+start_sclang() {
+  rm -f "$WE/sclang.in"
+  mkfifo "$WE/sclang.in"
+  tail -f /dev/null > "$WE/sclang.in" &   # holds the fifo open, so sclang's stdin never ends
+  echo $! >> "$WE/pids"
+  "$SCLANG" < "$WE/sclang.in" >> "$WE/logs/sclang.log" 2>&1 &
+  SCLANG_PID=$!
+  echo $SCLANG_PID >> "$WE/pids"
+}
+if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
+  # Platform.userExtensionDir and userConfigDir with HOME=$WE (macOS paths, not ~/.local/share)
+  SCDIR="$WE/Library/Application Support/SuperCollider"
+  mkdir -p "$SCDIR/Extensions"
+  cp "$N/sc/norns-config.sc" "$SCDIR/Extensions/"
+  : > "$WE/logs/sclang.log"
+  if [ ! -f "$SCDIR/sclang_conf.yaml" ]; then
+    # first boot: norns-config.sc adds ~/norns/sc/core, ~/norns/sc/engines and ~/dust as include
+    # paths and stores them in sclang_conf.yaml; the classes there compile on the next start
+    start_sclang
+    for _ in $(seq 1 30); do [ -f "$SCDIR/sclang_conf.yaml" ] && break; sleep 1; done
+    sleep 1
+    kill "$SCLANG_PID" 2>/dev/null
+    sleep 1
+    echo "run-norns-mac.sh: first sclang boot stored the norns include paths, restarting it" >> "$WE/logs/sclang.log"
+  fi
+  start_sclang
+  sleep "${GA_SCLANG_WAIT:-10}"
+fi
+
 # macOS has no setsid; nohup and a closed stdin are enough to detach it from this shell
 # the REPL runs any Lua it is sent, so listen on this Mac only (the device uses ws://*:5555);
 # GA_WS_URL overrides it
