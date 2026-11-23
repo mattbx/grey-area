@@ -1,0 +1,14 @@
+== runs/device-audio
+engine: 24 notes found (24 played), peak -13.88 dBFS, L-R max diff 0.00e+00
+  onset intervals (want 200 ms):  mean  200.812  sd  1.227  min  200.000  p50  200.000  p99  202.667  max  202.667 ms
+  onset phase mod 64 samples: [1]
+  Lua trigger intervals:          mean  200.795  sd  0.499  min  200.514  p50  200.586  p99  202.552  max  202.826 ms
+  audio minus Lua (path jitter):  mean  200.017  sd  1.159  min  198.420  p50  199.466  p99  202.139  max  202.140 ms
+  each note vs note 1: residual -inf to -inf dB
+softcut: 4 passes found (4 played)
+  rate  1.00:  24000 samples (want  24000.0), gain 0.707099 (-3.010 dB), residual after gain -130.3 dB
+  rate  0.50:  48005 samples (want  48000.0)
+  rate -1.00:  24000 samples (want  24000.0), gain 0.707099 (-3.010 dB), residual after gain -130.3 dB
+  rate  1.37:  17520 samples (want  17518.2)
+clock 10 ms (500): mean   10.674  sd  0.049  min   10.520  p50   10.667  p99   10.859  max   11.264 ms
+metro 10 ms (500): mean   10.000  sd  0.025  min    9.803  p50    9.999  p99   10.084  max   10.221 ms

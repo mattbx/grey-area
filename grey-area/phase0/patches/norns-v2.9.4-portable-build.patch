@@ -1,0 +1,64 @@
+diff --git a/matron/src/hardware/screen/ssd1322.c b/matron/src/hardware/screen/ssd1322.c
+index b315fe2..3ba02fa 100644
+--- a/matron/src/hardware/screen/ssd1322.c
++++ b/matron/src/hardware/screen/ssd1322.c
+@@ -280,6 +280,7 @@ void ssd1322_refresh() {
+     // 0xF0, then shifted to the right by 4 bits. For whatever reason, the
+     // screen hardware likes to have the upper-nibble doubled up like this.
+ 
++#if defined(__ARM_NEON)
+     if (should_translate_color) {
+         // Preserve luminance of RGB when converting to grayscale. Use the
+         // closest multiple of 16 to the fraction to scale the channels'
+@@ -304,6 +305,23 @@ void ssd1322_refresh() {
+         }
+     }
+ 
++#else
++    // Portable fallback (emulator port, not in monome's code): the same maths as
++    // the NEON paths above, one pixel at a time. Each pixel is 4 bytes in memory
++    // order B, G, R, A. vaddhn keeps the high byte of the 16-bit sum, and vsri by
++    // 4 gives (v & 0xF0) | (v >> 4).
++    for (uint32_t i = 0; i < SPIDEV_BUFFER_LEN; i++) {
++        const uint8_t *px = (const uint8_t *)surface_buffer + (i * 4);
++        uint8_t v;
++        if (should_translate_color) {
++            v = (uint8_t)(((uint16_t)px[2] * 64 + (uint16_t)px[1] * 160 + (uint16_t)px[0] * 32) >> 8);
++        } else {
++            v = px[1];
++        }
++        spidev_buffer[i] = (uint8_t)((v & 0xF0) | (v >> 4));
++    }
++#endif
++
+     gpiod_line_set_value(gpio_dc, 1);
+ 
+     const uint32_t spidev_bufsize = 8192; // Max is defined in /boot/config.txt
+diff --git a/matron/src/hardware/screen/ssd1322.h b/matron/src/hardware/screen/ssd1322.h
+index 0e3355f..4a2cff3 100644
+--- a/matron/src/hardware/screen/ssd1322.h
++++ b/matron/src/hardware/screen/ssd1322.h
+@@ -1,6 +1,8 @@
+ #pragma once
+ 
++#if defined(__ARM_NEON)
+ #include <arm_neon.h>
++#endif
+ #include <cairo.h>
+ #include <fcntl.h>
+ #include <gpiod.h>
+diff --git a/matron/wscript b/matron/wscript
+index 16472ea..8ce5e07 100644
+--- a/matron/wscript
++++ b/matron/wscript
+@@ -86,7 +86,9 @@ def build(bld):
+         matron_libs += ['stdc++']
+         matron_use += ['LIBLINK_C']
+ 
+-    matron_cflags=['-O3', '-Wall', '-std=c11', '-mfpu=neon']
++    matron_cflags=['-O3', '-Wall', '-std=c11']
++    if bld.env.NORNS_RELEASE:
++        matron_cflags += ['-mfpu=neon']
+ 
+     if bld.env.NORNS_RELEASE:
+         matron_cflags += [

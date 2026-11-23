@@ -1,0 +1,227 @@
+{
+ "scenario": "audio",
+ "host": "localhost",
+ "time": "2026-11-23T02:23:08+0000",
+ "shots": [],
+ "files": [
+  "a-engine.wav",
+  "a-engine.csv",
+  "b-softcut.wav",
+  "c-timing.csv",
+  "d-sysinfo.txt"
+ ],
+ "log": [
+  {
+   "sent": "for i=1,3 do norns.encoders.set_accel(i,false) norns.encoders.set_sens(i,1) end",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "util.make_dir(_path.dust..'data/parity')",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "norns.script.clear()",
+   "reply": "# script clear\n<ok>\n\n"
+  },
+  {
+   "sent": "_menu.showstats=false _menu.m['HOME'].pos=1 _menu.panel=3 _menu.set_mode(true) _menu.set_page('HOME')",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "util.make_dir(_path.dust..'code/parity')",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "local f=io.open(_path.dust..'code/parity/parity_audio.lua','w') f:write(\"-- parity_audio: audio and timing probes for the norns emulator, phase 0\\010--\\010-- Uploaded by parity.py to dust/code/parity/parity_audio.lua and loaded as a\\010-- script, so engine and softcut work as they do for any script. The scenario\\010-- calls the parity.* functions below and polls parity.done.\\010--\\010-- Everything is recorded with crone's tape recorder, which taps the mix\\010-- *before* the output level, so the outputs are muted for the whole test\\010-- (level_dac 0) and nothing is heard. The scenario ends with\\010-- norns.script.clear() and params:bang(), which puts the device's own mix\\010-- settings back (they live in norns.state.mix, which nothing here touches).\\010\\010engine.name = 'PolyPerc'\\010\\010parity = { done = false, ready = false }\\010local dir = _path.dust .. 'data/parity/'\\010\\010function init()\\010  parity.ready = true\\010end\\010\\010function redraw()\\010  screen.clear()\\010  screen.update()\\010end\\010\\010local function write_file(name, text)\\010  local f = io.open(dir .. name, 'w')\\010  f:write(text)\\010  f:close()\\010end\\010\\010-- A known mix: engine and softcut at unity, no input, no tape playback,\\010-- reverb and compressor off, outputs muted.\\010function parity.mix()\\010  audio.level_dac(0)\\010  audio.level_adc(0)\\010  audio.level_monitor(0)\\010  audio.level_tape(0)\\010  audio.level_eng(1)\\010  audio.level_cut(1)\\010  audio.rev_off()\\010  audio.comp_off()\\010end\\010\\010-- Engine: n PolyPerc notes, all the same, gap seconds apart, scheduled with\\010-- clock.sleep. The recording gives the engine's sound and, from the note\\010-- onsets, the jitter of the whole path (matron clock -> OSC -> sclang ->\\010-- scsynth -> crone). The Lua times of each trigger are saved beside it.\\010function parity.engine(name, n, gap)\\010  parity.done = false\\010  engine.amp(0.5)\\010  engine.pw(0.5)\\010  engine.release(0.08)\\010  engine.cutoff(4000)\\010  engine.gain(1)\\010  engine.pan(0)\\010  clock.run(function()\\010    _norns.tape_record_open(dir .. name .. '.wav')\\010    _norns.tape_record_start()\\010    clock.sleep(0.5)\\010    local t = {}\\010    for i = 1, n do\\010      t[i] = util.time()\\010      engine.hz(220)\\010      clock.sleep(gap)\\010    end\\010\") f:close()",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "local f=io.open(_path.dust..'code/parity/parity_audio.lua','a') f:write(\"    clock.sleep(0.5)\\010    _norns.tape_record_stop()\\010    local lines = { 'i,t' }\\010    for i = 1, n do lines[#lines + 1] = string.format('%d,%.6f', i, t[i]) end\\010    write_file(name .. '.csv', table.concat(lines, '\\\\n') .. '\\\\n')\\010    clock.sleep(0.5)\\010    parity.done = true\\010  end)\\010end\\010\\010-- A 0.5 s burst of integer LCG noise at -6 dBFS, as a 16-bit mono WAV.\\010-- Integer maths only, so the file is bit-identical everywhere.\\010local function write_noise_wav(path, frames)\\010  local x = 12345\\010  local s = {}\\010  for i = 1, frames do\\010    x = (x * 1103515245 + 12345) % 2147483648\\010    s[i] = string.pack('<i2', ((x >> 15) - 32768) // 2)\\010  end\\010  local data = table.concat(s)\\010  local hdr = 'RIFF' .. string.pack('<I4', 36 + #data) .. 'WAVE'\\010    .. 'fmt ' .. string.pack('<I4I2I2I4I4I2I2', 16, 1, 1, 48000, 96000, 2, 16)\\010    .. 'data' .. string.pack('<I4', #data)\\010  local f = io.open(path, 'wb')\\010  f:write(hdr .. data)\\010  f:close()\\010end\\010\\010-- Softcut: the noise burst sits at 1.0-1.5 s in buffer 1 with silence around\\010-- it. Voice 1 plays it four times: rate 1, 0.5, -1 and 1.37. Each pass starts\\010-- in the silence, so the fade at the jump and the start time don't matter;\\010-- the compare step aligns each pass by cross-correlation.\\010function parity.softcut(name)\\010  parity.done = false\\010  clock.run(function()\\010    write_noise_wav(dir .. 'noise.wav', 24000)\\010    softcut.buffer_clear()\\010    softcut.buffer_read_mono(dir .. 'noise.wav', 0, 1.0, -1, 1, 1)\\010    clock.sleep(0.5)\\010    local v = 1\\010    softcut.enable(v, 1)\\010    softcut.buffer(v, 1)\\010    softcut.level(v, 1)\\010    softcut.pan(v, 0)\\010    softcut.loop(v, 0)\\010    softcut.loop_start(v, 0.5)\\010    softcut.loop_end(v, 2.5)\\010    softcut.rate_slew_time(v, 0)\\010    softcut.level_slew_time(v, 0)\\010    softcut.post_filter_dry(v, 1)\\010    softcut.post_filter_lp(v, 0)\\010    softcut.post_filter_hp(v, 0)\\010    softcut.post_filter_bp(v, 0)\\010    softcut.post_filter_br(v, 0)\\010    softcut.rec(v, 0)\\010    softcut.play(v, 0)\\010    clock.sleep(0.2)\\010    _norns.tape_record_open(dir .. name .. '.wav')\\010    _norns.t\") f:close()",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "local f=io.open(_path.dust..'code/parity/parity_audio.lua','a') f:write(\"ape_record_start()\\010    clock.sleep(0.3)\\010    local passes = { { 1, 0.9, 0.75 }, { 0.5, 0.95, 1.25 }, { -1, 1.6, 0.8 }, { 1.37, 0.9, 0.6 } }\\010    for _, p in ipairs(passes) do\\010      softcut.rate(v, p[1])\\010      softcut.position(v, p[2])\\010      softcut.play(v, 1)\\010      clock.sleep(p[3])\\010      softcut.play(v, 0)\\010      clock.sleep(0.3)\\010    end\\010    _norns.tape_record_stop()\\010    clock.sleep(0.5)\\010    parity.done = true\\010  end)\\010end\\010\\010-- Timing, Lua side only: wake-up times of clock.sleep(period) and of a metro\\010-- at the same period, n of each, one after the other.\\010function parity.timing(name, n, period)\\010  parity.done = false\\010  local lines = { 'kind,i,t' }\\010  clock.run(function()\\010    for i = 1, n do\\010      clock.sleep(period)\\010      lines[#lines + 1] = string.format('clock,%d,%.6f', i, util.time())\\010    end\\010    local m = metro.init()\\010    local i = 0\\010    m.time = period\\010    m.count = n\\010    m.event = function()\\010      i = i + 1\\010      lines[#lines + 1] = string.format('metro,%d,%.6f', i, util.time())\\010    end\\010    m:start()\\010    clock.sleep(period * n + 1)\\010    metro.free(m.id)\\010    write_file(name .. '.csv', table.concat(lines, '\\\\n') .. '\\\\n')\\010    parity.done = true\\010  end)\\010end\\010\\010-- System facts that set the audio timing: the JACK server's command line,\\010-- the ALSA period and buffer, port latencies, thread priorities, CPU.\\010-- Read-only commands.\\010function parity.sysinfo(name)\\010  local cmds = {\\010    'uname -a',\\010    'cat /proc/device-tree/model 2>/dev/null; echo',\\010    'nproc; cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>&1',\\010    'systemctl cat norns-jack.service 2>&1 | grep -iE \\\"exec|jack\\\"',\\010    'ps -eo pid,cls,rtprio,ni,comm 2>&1 | grep -E \\\"jackd|crone|matron|scsynth|sclang|COMM\\\"',\\010    'cat /proc/asound/cards 2>&1',\\010    'for f in /proc/asound/card*/pcm*/sub0/hw_params; do echo \\\"== $f\\\"; cat $f; done 2>&1',\\010    'jack_samplerate 2>&1; jack_bufsize 2>&1',\\010    'jack_lsp -l 2>&1',\\010  }\\010  local out = {}\\010  for _, c in ipairs(cmds) do\\010    local p = io.popen(c)\\010    out[#out + 1] = '$ ' .. c .. '\") f:close()",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "local f=io.open(_path.dust..'code/parity/parity_audio.lua','a') f:write(\"\\\\n' .. (p:read('a') or '')\\010    p:close()\\010  end\\010  write_file(name .. '.txt', table.concat(out, '\\\\n'))\\010end\\010\") f:close()",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "norns.script.load(_path.code..'parity/parity_audio.lua')",
+   "reply": "# script clear\n# script load: /tmp/claude-0/-home-user/0690d701-1fe0-51d9-a173-0ee2129f8153/scratchpad/we/dust/code/parity/parity_audio.lua\n### initializing data folder\n# script run\nloading engine: PolyPerc\n>> reading PMAP /tmp/claude-0/-home-user/0690d701-1fe0-51d9-a173-0ee2129f8153/scratchpad/we/dust/data/parity/parity_audio/parity_audio.pmap\nm.read: /tmp/claude-0/-home-user/0690d701-1fe0-51d9-a173-0ee2129f8153/scratchpad/we/dust/data/parity/parity_audio/parity_audio.pmap not read, using defaults.\n<ok>\n\nEngine.register_commands; count: 7\n___ engine commands ___\namp\t \tf\ncutoff\t \tf\ngain\t \tf\nhz\t \tf\npan\t \tf\npw\t \tf\nrelease\t \tf\n___ polls ___\namp_in_l\namp_in_r\namp_out_l\namp_out_r\ncpu_avg\ncpu_peak\npitch_in_l\npitch_in_r\n# script init\n"
+  },
+  {
+   "sent": "print((parity and parity.ready and engine.name=='PolyPerc') and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_YES\n<ok>\n\n"
+  },
+  {
+   "wait": 1.0,
+   "reply": ""
+  },
+  {
+   "sent": "parity.mix()",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "parity.engine('a-engine', 24, 0.2)",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_YES\n<ok>\n\n"
+  },
+  {
+   "sent": "parity.softcut('b-softcut')",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_YES\n<ok>\n\n"
+  },
+  {
+   "sent": "parity.timing('c-timing', 500, 0.01)",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_NO\n<ok>\n\n"
+  },
+  {
+   "sent": "print((parity.done) and 'PARITY_YES' or 'PARITY_NO')",
+   "reply": "PARITY_YES\n<ok>\n\n"
+  },
+  {
+   "sent": "parity.sysinfo('d-sysinfo')",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "norns.script.clear()",
+   "reply": "# script clear\n<ok>\n\n"
+  },
+  {
+   "sent": "params:bang()",
+   "reply": "<ok>\n\n"
+  },
+  {
+   "sent": "print('mix restored: output '..params:get('output_level')..' dB, reverb '..params:string('reverb')..', compressor '..params:string('compressor'))",
+   "reply": "mix restored: output 0.0 dB, reverb ON, compressor OFF\n<ok>\n\n"
+  }
+ ]
+}

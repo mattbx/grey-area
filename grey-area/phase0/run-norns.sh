@@ -1,0 +1,23 @@
+#!/bin/bash
+# Boots the built norns headless: Xvfb, jackd (dummy driver, 48 kHz, 128 frames like the
+# device), crone, sclang, then matron inside ws-wrapper on port 5555 as on the device.
+# Usage: [NORNS_BUILD=build-portable] run-norns.sh <work dir>    (stop with: pkill -f ws-wrapper; pkill sclang; pkill scsynth; pkill crone; pkill jackd)
+W=${1:?work dir}
+B=${NORNS_BUILD:-build}   # waf out dir in the norns tree: build-portable for the emulator port
+WE=$W/we
+mkdir -p $WE/dust/code $WE/dust/audio $WE/dust/data $WE/.local/share/SuperCollider/Extensions $W/logs
+ln -sfn $W/norns $WE/norns
+cp $W/norns/sc/norns-config.sc $WE/.local/share/SuperCollider/Extensions/
+printf "function init_desktop()\n  _boot.add_io('screen:sdl', {})\nend\ninit_desktop()\n" > $WE/matronrc.lua
+export HOME=$WE DISPLAY=:99 QT_QPA_PLATFORM=offscreen QTWEBENGINE_DISABLE_SANDBOX=1 QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox
+pgrep Xvfb >/dev/null || (Xvfb :99 -screen 0 800x600x24 > $W/logs/xvfb.log 2>&1 &)
+jackd -d dummy -r 48000 -p 128 > $W/logs/jack.log 2>&1 &
+sleep 2
+$WE/norns/$B/crone/crone > $W/logs/crone.log 2>&1 &
+sleep 1
+rm -f $W/sclang.in; mkfifo $W/sclang.in; (tail -f /dev/null > $W/sclang.in &)
+sclang < $W/sclang.in > $W/logs/sclang.log 2>&1 &
+sleep 10   # the first boot adds the norns class paths; on a fresh home, restart sclang once
+cd $WE && setsid nohup $WE/norns/$B/ws-wrapper/ws-wrapper 'ws://*:5555' $WE/norns/$B/matron/matron > $W/logs/matron.log 2>&1 < /dev/null &
+sleep 8
+tail -3 $W/logs/matron.log

@@ -4,7 +4,11 @@
 #include <stdint.h>
 
 #include "device_common.h"
+#if !defined(NORNS_PORTABLE)
 #include <libevdev/libevdev.h>
+#else
+struct libevdev; // HID input comes later in the emulator (GameController / IOHID)
+#endif
 
 #define DEV_GUID_LEN 33
 

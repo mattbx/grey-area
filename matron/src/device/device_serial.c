@@ -1,6 +1,5 @@
 #include <errno.h>
 #include <fcntl.h>
-#include <linux/input.h>
 #include <lualib.h>
 #include <math.h>
 #include <stdio.h>

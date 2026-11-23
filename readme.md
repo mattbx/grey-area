@@ -1,3 +1,5 @@
+> **Grey Area** - a port of norns to the Mac (later the iPad), forked from monome/norns at v2.9.4. `main` is the unmodified upstream import; our changes sit on top as commits. See [CLAUDE.md](CLAUDE.md) and [grey-area/phase0/README.md](grey-area/phase0/README.md). GPL-3, like norns. The rest of this file is upstream's.
+
 # norns
 _changes. travels. is open to possibilities._
 

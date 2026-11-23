@@ -10,6 +10,7 @@
 #include "clock.h"
 #include "clock_internal.h"
 #include "clock_scheduler.h"
+#include "platform/psleep.h"
 
 #define CLOCK_INTERNAL_TICKS_PER_BEAT 24
 
@@ -62,7 +63,7 @@ static void clock_internal_sleep(double seconds) {
     ts.tv_sec = sec;
     ts.tv_nsec = nsec;
 
-    clock_nanosleep(CLOCK_MONOTONIC, 0, &ts, NULL);
+    psleep_for(&ts);
 }
 
 static void *clock_internal_thread_run(void *p) {

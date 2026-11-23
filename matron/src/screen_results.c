@@ -1,4 +1,5 @@
-#include <semaphore.h>
+#include <pthread.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -9,11 +10,18 @@
 // i think for the moment it is enough,
 // since only one blocking request can be in flight at a time
 static union screen_results_data *results_data;
-static sem_t sem_results;
+// a binary semaphore from a mutex and a condition variable: sem_init() is not
+// implemented on Darwin (emulator port; same behaviour as the sem_t it replaces,
+// whose count never exceeds 1 here because one request is in flight at a time)
+static pthread_mutex_t results_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t results_cond = PTHREAD_COND_INITIALIZER;
+static int results_count = 0;
 
 void screen_results_init() {
     results_data = NULL;
-    sem_init(&sem_results, 0, 0);
+    pthread_mutex_lock(&results_lock);
+    results_count = 0;
+    pthread_mutex_unlock(&results_lock);
 }
 
 void screen_results_deinit() {
@@ -21,7 +29,12 @@ void screen_results_deinit() {
 }
 
 void screen_results_wait() {
-    sem_wait(&sem_results);
+    pthread_mutex_lock(&results_lock);
+    while (results_count == 0) {
+        pthread_cond_wait(&results_cond, &results_lock);
+    }
+    results_count--;
+    pthread_mutex_unlock(&results_lock);
 }
 
 void screen_results_post(union screen_results_data *data) {
@@ -32,7 +45,10 @@ void screen_results_post(union screen_results_data *data) {
         screen_results_free();
     }
     results_data = data;
-    sem_post(&sem_results);
+    pthread_mutex_lock(&results_lock);
+    results_count++;
+    pthread_cond_signal(&results_cond);
+    pthread_mutex_unlock(&results_lock);
 }
 
 union screen_results_data *screen_results_data_new(screen_results_t type) {

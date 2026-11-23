@@ -55,8 +55,7 @@ def build(bld):
                      'ALSA',
                      'LIBLO',
                  ],
-                 lib=[
-                     'atomic',
+                 lib=(['atomic'] if not bld.env.NORNS_DARWIN else []) + [
                      'jack',
                      'pthread',
                      'm',
