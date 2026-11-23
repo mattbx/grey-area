@@ -37,7 +37,7 @@ python3 grey-area/phase0/parity.py run grey-area/phase0/scenarios/draw.json --ho
 python3 grey-area/phase0/parity.py compare /tmp/draw grey-area/phase0/runs/device-draw
 ```
 
-The Mac build is not set up yet. On macOS, `--portable` is on by default.
+Mac: see `grey-area/mac/README.md` (deps in a private prefix, SuperCollider 3.13 on JACK, `run-norns-mac.sh`). On macOS, `--portable` is on by default.
 
 ## Hard rules
 
