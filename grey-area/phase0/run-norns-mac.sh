@@ -69,14 +69,19 @@ export PATH
 rm -f "$WE/pids"
 
 # audio: GA_AUDIO=mac (default) plays through the Mac's own audio with JACK's CoreAudio driver,
-# on the default input and output devices (GA_JACK_DEVICE names another; `jackd -d coreaudio -l`
-# lists them). GA_AUDIO=dummy is the silent dummy driver the parity runs use. Both run 48 kHz,
-# 128 frames, as the device does. The first CoreAudio run may ask to let Terminal use the
-# microphone (norns' inputs); saying no only silences the inputs.
+# output only: norns' inputs stay silent and the microphone is never opened (it picks up typing
+# and touches on the Mac). GA_MIC=on opens the default input too (macOS may then ask to let
+# Terminal use the microphone). GA_JACK_DEVICE names another output device (`jackd -d coreaudio
+# -l` lists them; with GA_MIC=on it is used for both). GA_AUDIO=dummy is the silent dummy driver
+# the parity runs use. All run 48 kHz, 128 frames, as the device does.
 case "${GA_AUDIO:-mac}" in
   dummy) jackd -d dummy -r 48000 -p 128 > "$WE/logs/jack.log" 2>&1 & ;;
   mac)
-    if [ -n "${GA_JACK_DEVICE:-}" ]; then
+    # (no arrays: macOS's bash 3.2 with set -u rejects an empty one)
+    if [ "${GA_MIC:-off}" != on ]; then
+      # -P alone opens playback only; "none" means the default output device
+      jackd -d coreaudio -r 48000 -p 128 -P "${GA_JACK_DEVICE:-none}" > "$WE/logs/jack.log" 2>&1 &
+    elif [ -n "${GA_JACK_DEVICE:-}" ]; then
       jackd -d coreaudio -r 48000 -p 128 -d "$GA_JACK_DEVICE" > "$WE/logs/jack.log" 2>&1 &
     else
       jackd -d coreaudio -r 48000 -p 128 > "$WE/logs/jack.log" 2>&1 &

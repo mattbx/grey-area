@@ -164,7 +164,9 @@ class Client {
                                             JackPortIsPhysical | JackPortIsOutput);
 
         if (ports == nullptr) {
-            throw std::runtime_error("no ADC ports found");
+            // JACK opened without inputs (the Mac build's default: no microphone)
+            std::cerr << "no ADC ports; inputs left unconnected" << std::endl;
+            return;
         }
 
         for (int i = 0; i < NumIns; ++i) {
