@@ -10,7 +10,6 @@
 #include "device_midi.h"
 #include "device_midi_parse.h"
 
-
 unsigned int dev_midi_port_count(const char *path) {
     int card;
     int alsa_dev;

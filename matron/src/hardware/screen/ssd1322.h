@@ -12,12 +12,12 @@
 #include <linux/types.h>
 #endif
 #include <math.h>
-#include <stdbool.h>
-#include <stdlib.h>
 #include <pthread.h>
 #include <stdarg.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
@@ -105,13 +105,13 @@ uint8_t *ssd1322_resize_buffer(size_t);
 // shows. pixels: the 128x64 bytes as sent over SPI (4-bit level doubled into
 // both nibbles); the rest: the panel settings last written.
 typedef struct {
-    uint8_t gray_table[15];    // GS1..GS15 drive levels (0-112), from set_gamma
-    bool gray_table_linear;    // true until set_gamma is first called
-    uint8_t contrast;          // SET_CONTRAST_CURRENT
-    uint8_t precharge;         // SET_PRECHARGE_VOLTAGE (brightness)
+    uint8_t gray_table[15]; // GS1..GS15 drive levels (0-112), from set_gamma
+    bool gray_table_linear; // true until set_gamma is first called
+    uint8_t contrast;       // SET_CONTRAST_CURRENT
+    uint8_t precharge;      // SET_PRECHARGE_VOLTAGE (brightness)
     ssd1322_display_mode_t mode;
-    bool on;                   // false until the first refresh, as on the device
-    uint32_t frame;            // counts refreshes that sent pixels
+    bool on;        // false until the first refresh, as on the device
+    uint32_t frame; // counts refreshes that sent pixels
 } ssd1322_panel_t;
 
 void ssd1322_panel_get(uint8_t *pixels, ssd1322_panel_t *panel);

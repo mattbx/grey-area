@@ -26,8 +26,8 @@
 #include "midi_backend.h"
 
 typedef struct {
-    MIDIEndpointRef src;      // 0 if none
-    MIDIEndpointRef dst;      // 0 if none
+    MIDIEndpointRef src; // 0 if none
+    MIDIEndpointRef dst; // 0 if none
     MIDIPortRef in_port;
     MIDIEndpointRef virt_src; // virtual port only: what we send from
     MIDIEndpointRef virt_dst; // virtual port only: what others send to

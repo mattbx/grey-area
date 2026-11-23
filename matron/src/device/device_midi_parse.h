@@ -174,4 +174,3 @@ static inline ssize_t dev_midi_consume_buffer(midi_input_state_t *state, ssize_t
 
     return i;
 }
-

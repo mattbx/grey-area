@@ -82,7 +82,8 @@ static bool remember(device_t type, const char *path) {
 }
 
 static void add_serial(const serial_info_t *si) {
-    device_t type = is_monome(si) ? DEV_TYPE_MONOME : is_crow(si) ? DEV_TYPE_CROW : DEV_TYPE_SERIAL;
+    device_t type = is_monome(si) ? DEV_TYPE_MONOME : is_crow(si) ? DEV_TYPE_CROW
+                                                                  : DEV_TYPE_SERIAL;
     if (!remember(type, si->path)) {
         return;
     }

@@ -12,15 +12,25 @@
 #include "i2c.h"
 #include "stat.h"
 
-void battery_init(void) {}
-void battery_deinit(void) {}
+void battery_init(void) {
+}
+void battery_deinit(void) {
+}
 
-void stat_init(void) {}
-void stat_deinit(void) {}
+void stat_init(void) {
+}
+void stat_deinit(void) {
+}
 
-void i2c_init(void) {}
-void i2c_deinit(void) {}
+void i2c_init(void) {
+}
+void i2c_deinit(void) {
+}
 // headphone gain is done in software later (the emulator's output stage)
-void i2c_hp(int level) { (void)level; }
+void i2c_hp(int level) {
+    (void)level;
+}
 // 0 = no ADC, as on a shield
-int adc_rev(void) { return 0; }
+int adc_rev(void) {
+    return 0;
+}
