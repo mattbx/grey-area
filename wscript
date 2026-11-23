@@ -1,3 +1,5 @@
+import sys
+
 from waflib.Build import BuildContext
 from waflib.Tools import waf_unit_test
 
@@ -22,6 +24,12 @@ def options(opt):
     opt.load('compiler_c compiler_cxx waf_unit_test')
     opt.add_option('--desktop', action='store_true', default=False)
     opt.add_option('--release', action='store_true', default=False)
+    # emulator port: build without the Linux-only device layer (ALSA MIDI, udev,
+    # evdev, GPIO, SPI, I2C). On by default on macOS.
+    opt.add_option('--portable', action='store_true', default=False)
+    # emulator port: use the nanosleep fallback in platform/psleep.c on any
+    # system, to test the path non-Linux systems take
+    opt.add_option('--psleep-fallback', action='store_true', default=False)
     opt.add_option('--enable-ableton-link', action='store_true', default=True)
     opt.add_option('--profile-matron', action='store_true', default=False)
     # ensure doctest prints success lines by default
@@ -56,16 +64,30 @@ def configure(conf):
     conf.env.append_unique('CXXFLAGS', ['-std=c++14'])
     conf.define('_GNU_SOURCE', 1)
 
-    conf.check_cfg(package='alsa', args=['--cflags', '--libs'])
-    conf.check_cfg(package='libudev', args=['--cflags', '--libs'])
-    conf.check_cfg(package='libevdev', args=['--cflags', '--libs'])
-    conf.check_cfg(package='libgpiod', args=['--cflags', '--libs'])
+    conf.env.NORNS_DARWIN = sys.platform == 'darwin'
+    conf.env.NORNS_PORTABLE = conf.options.portable or conf.env.NORNS_DARWIN
+    if conf.env.NORNS_PORTABLE:
+        conf.define('NORNS_PORTABLE', True)
+    if conf.env.NORNS_DARWIN:
+        conf.define('NORNS_DARWIN', True)
+    if conf.options.psleep_fallback:
+        conf.define('NORNS_PSLEEP_FALLBACK', True)
+
+    if not conf.env.NORNS_PORTABLE:
+        conf.check_cfg(package='alsa', args=['--cflags', '--libs'])
+        conf.check_cfg(package='libudev', args=['--cflags', '--libs'])
+        conf.check_cfg(package='libevdev', args=['--cflags', '--libs'])
+        conf.check_cfg(package='libgpiod', args=['--cflags', '--libs'])
     conf.check_cfg(package='liblo', args=['--cflags', '--libs'])
     conf.check_cfg(package='cairo', args=['--cflags', '--libs'])
     conf.check_cfg(package='cairo-ft', args=['--cflags', '--libs'])
     conf.check_cfg(package='lua53', args=['--cflags', '--libs'])
     conf.check_cfg(package='nanomsg', args=['--cflags', '--libs'])
-    conf.check_cfg(package='avahi-compat-libdns_sd', args=['--cflags', '--libs'])
+    if conf.env.NORNS_DARWIN:
+        # Bonjour is part of the system on macOS
+        conf.check_cc(header_name='dns_sd.h', uselib_store='AVAHI-COMPAT-LIBDNS_SD')
+    else:
+        conf.check_cfg(package='avahi-compat-libdns_sd', args=['--cflags', '--libs'])
     conf.check_cfg(package='sndfile', args=['--cflags', '--libs'])
     conf.check_cfg(package='jack', args=['--cflags', '--libs'])
 
@@ -96,7 +118,8 @@ def build(bld):
     bld.recurse('ws-wrapper')
     bld.recurse('crone')
     bld.recurse('third-party')
-    bld.recurse('watcher')
+    if not bld.env.NORNS_PORTABLE:
+        bld.recurse('watcher')  # the device's udev/evdev watchdog
 
 def test(bld):
     bld.recurse('tests')

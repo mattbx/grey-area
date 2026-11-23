@@ -4,6 +4,7 @@
 
 #include "event_types.h"
 #include "events.h"
+#include "platform/psleep.h"
 
 static int spidev_fd = 0;
 static bool display_dirty = false;
@@ -11,15 +12,20 @@ static bool should_translate_color = false;
 static bool should_turn_on = true;
 static uint8_t *spidev_buffer = NULL;
 static uint32_t *surface_buffer = NULL;
+#if !defined(NORNS_PORTABLE)
 static struct gpiod_chip *gpio_0;
 static struct gpiod_line *gpio_dc;
 static struct gpiod_line *gpio_reset;
+#else
+static ssd1322_panel_t panel = {.gray_table_linear = true, .mode = SSD1322_DISPLAY_MODE_NORMAL};
+#endif
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t ssd1322_pthread_t;
 
 #define SPIDEV_BUFFER_LEN SSD1322_PIXEL_WIDTH *SSD1322_PIXEL_HEIGHT * sizeof(uint8_t)
 #define SURFACE_BUFFER_LEN SSD1322_PIXEL_WIDTH *SSD1322_PIXEL_HEIGHT * sizeof(uint32_t)
 
+#if !defined(NORNS_PORTABLE)
 int open_spi() {
     uint8_t mode = SPI_MODE_0;
     uint8_t bits_per_word = SPI0_BUS_WIDTH;
@@ -42,7 +48,63 @@ int open_spi() {
 
     return fd;
 }
+#endif
 
+#if defined(NORNS_PORTABLE)
+// no panel: remember what the commands set (emulator port)
+int ssd1322_write_command(uint8_t command, uint8_t data_len, ...) {
+    va_list args;
+    uint8_t data_buf[256] = {0};
+    va_start(args, data_len);
+    for (uint8_t i = 0; i < data_len; i++) {
+        data_buf[i] = va_arg(args, int);
+    }
+    va_end(args);
+    pthread_mutex_lock(&lock);
+    switch (command) {
+    case SSD1322_SET_CONTRAST_CURRENT:
+        panel.contrast = data_buf[0];
+        break;
+    case SSD1322_SET_PRECHARGE_VOLTAGE:
+        panel.precharge = data_buf[0];
+        break;
+    case SSD1322_SET_GRAYSCALE_TABLE:
+        memcpy(panel.gray_table, data_buf, 15);
+        panel.gray_table_linear = false;
+        break;
+    case SSD1322_SET_DEFAULT_LINEAR_GRAY_SCALE:
+        panel.gray_table_linear = true;
+        break;
+    case SSD1322_SET_DISPLAY_MODE_ALL_OFF:
+    case SSD1322_SET_DISPLAY_MODE_ALL_ON:
+    case SSD1322_SET_DISPLAY_MODE_NORMAL:
+    case SSD1322_SET_DISPLAY_MODE_INVERSE:
+        panel.mode = (ssd1322_display_mode_t)(command - SSD1322_SET_DISPLAY_MODE_ALL_OFF);
+        break;
+    case SSD1322_SET_DISPLAY_ON:
+        panel.on = true;
+        break;
+    case SSD1322_SET_DISPLAY_OFF:
+        panel.on = false;
+        break;
+    default:
+        break;
+    }
+    pthread_mutex_unlock(&lock);
+    return 0;
+}
+
+void ssd1322_panel_get(uint8_t *pixels, ssd1322_panel_t *out) {
+    pthread_mutex_lock(&lock);
+    if (pixels != NULL && spidev_buffer != NULL) {
+        memcpy(pixels, spidev_buffer, SPIDEV_BUFFER_LEN);
+    }
+    if (out != NULL) {
+        *out = panel;
+    }
+    pthread_mutex_unlock(&lock);
+}
+#else
 int ssd1322_write_command(uint8_t command, uint8_t data_len, ...) {
     va_list args;
     uint8_t cmd_buf[1];
@@ -94,6 +156,7 @@ fail:
     pthread_mutex_unlock(&lock);
     return -1;
 }
+#endif
 
 #ifndef NUMARGS
 #define NUMARGS(...) (sizeof((int[]){__VA_ARGS__}) / sizeof(int))
@@ -122,7 +185,7 @@ static void *ssd1322_thread_run(void *p) {
         // at a weird sync point with the hardware refresh.
         event_post(event_data_new(EVENT_SCREEN_REFRESH));
 
-        clock_nanosleep(CLOCK_MONOTONIC, 0, &ts, NULL);
+        psleep_for(&ts);
     }
 
     return NULL;
@@ -147,6 +210,11 @@ void ssd1322_init() {
         return;
     }
 
+#if defined(NORNS_PORTABLE)
+    // no SPI or GPIO: the commands below only set the panel record, and the
+    // thread still runs, so refresh() and the 60 Hz cadence match the device
+    spidev_fd = 1;
+#else
     spidev_fd = open_spi(SPIDEV_0_0_PATH);
     if (spidev_fd < 0) {
         fprintf(stderr, "%s: couldn't open %s.\n", __func__, SPIDEV_0_0_PATH);
@@ -163,6 +231,7 @@ void ssd1322_init() {
     // SSD1322 Reference Document (v1.2) P 16/60
     // "Keep this pin pull HIGH during normal operation"
     gpiod_line_set_value(gpio_reset, 1);
+#endif
 
     // All values copied from fbtft-ssd1322.c from monome/linux repo.
     write_command(SSD1322_SET_DISPLAY_OFF);
@@ -206,6 +275,15 @@ void ssd1322_init() {
 
 void ssd1322_deinit() {
     if (spidev_fd > 0) {
+#if defined(NORNS_PORTABLE)
+        pthread_mutex_lock(&lock);
+        uint8_t *b = spidev_buffer;
+        spidev_buffer = NULL; // ends the refresh thread's loop
+        pthread_mutex_unlock(&lock);
+        pthread_join(ssd1322_pthread_t, NULL);
+        free(b);
+        spidev_fd = 0;
+#else
         // Drive RST low to turn off screen.
         gpiod_line_set_value(gpio_reset, 0);
 
@@ -218,6 +296,7 @@ void ssd1322_deinit() {
 
         free(spidev_buffer);
         spidev_buffer = NULL;
+#endif
     }
 }
 
@@ -251,7 +330,9 @@ early_return:
 }
 
 void ssd1322_refresh() {
+#if !defined(NORNS_PORTABLE)
     struct spi_ioc_transfer transfer = {0};
+#endif
 
     if (spidev_fd <= 0) {
         fprintf(stderr, "%s: spidev not yet opened.\n", __func__);
@@ -322,6 +403,9 @@ void ssd1322_refresh() {
     }
 #endif
 
+#if defined(NORNS_PORTABLE)
+    panel.frame++;
+#else
     gpiod_line_set_value(gpio_dc, 1);
 
     const uint32_t spidev_bufsize = 8192; // Max is defined in /boot/config.txt
@@ -337,6 +421,7 @@ void ssd1322_refresh() {
     }
 
 early_return:
+#endif
     pthread_mutex_unlock(&lock);
     return;
 }

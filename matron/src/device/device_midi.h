@@ -1,14 +1,28 @@
 #pragma once
 
+#if !defined(NORNS_PORTABLE)
 #include <alsa/asoundlib.h>
+#endif
+#include <stdbool.h>
+#include <stdint.h>
+#include <sys/types.h>
 
 #include "device_common.h"
 
 struct dev_midi {
     struct dev_common dev;
     bool clock_enabled;
+#if !defined(NORNS_PORTABLE)
     snd_rawmidi_t *handle_in;
     snd_rawmidi_t *handle_out;
+#else
+    // emulator port: the backend (CoreMIDI, or none) writes incoming bytes to
+    // a pipe, and the device's reader thread parses them as on the device
+    void *backend;
+    int pipe_in[2];
+    bool has_in;
+    bool has_out;
+#endif
 };
 
 extern unsigned int dev_midi_port_count(const char *path);

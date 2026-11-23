@@ -8,7 +8,6 @@
 #include <cairo-ft.h>
 #include <cairo.h>
 #include <fcntl.h>
-#include <linux/fb.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>

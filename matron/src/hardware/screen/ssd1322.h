@@ -5,11 +5,15 @@
 #endif
 #include <cairo.h>
 #include <fcntl.h>
+#if !defined(NORNS_PORTABLE)
 #include <gpiod.h>
 #include <linux/gpio.h>
 #include <linux/spi/spidev.h>
 #include <linux/types.h>
+#endif
 #include <math.h>
+#include <stdbool.h>
+#include <stdlib.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -94,3 +98,21 @@ void ssd1322_set_display_mode(ssd1322_display_mode_t);
 void ssd1322_set_gamma(double g);
 void ssd1322_set_refresh_rate(uint8_t hz);
 uint8_t *ssd1322_resize_buffer(size_t);
+
+#if defined(NORNS_PORTABLE)
+// Emulator port (not in monome's code): with no panel attached, the driver
+// keeps everything it would have sent, so a window can show what the OLED
+// shows. pixels: the 128x64 bytes as sent over SPI (4-bit level doubled into
+// both nibbles); the rest: the panel settings last written.
+typedef struct {
+    uint8_t gray_table[15];    // GS1..GS15 drive levels (0-112), from set_gamma
+    bool gray_table_linear;    // true until set_gamma is first called
+    uint8_t contrast;          // SET_CONTRAST_CURRENT
+    uint8_t precharge;         // SET_PRECHARGE_VOLTAGE (brightness)
+    ssd1322_display_mode_t mode;
+    bool on;                   // false until the first refresh, as on the device
+    uint32_t frame;            // counts refreshes that sent pixels
+} ssd1322_panel_t;
+
+void ssd1322_panel_get(uint8_t *pixels, ssd1322_panel_t *panel);
+#endif

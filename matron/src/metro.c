@@ -21,6 +21,7 @@
 // norns
 #include "events.h"
 #include "metro.h"
+#include "platform/psleep.h"
 
 #define MAX_NUM_METROS_OK 36
 
@@ -234,7 +235,7 @@ void metro_sleep(struct metro *t) {
     t->time += t->delta;
     ts.tv_sec = t->time / 1000000000;
     ts.tv_nsec = t->time % 1000000000;
-    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL);
+    psleep_until(&ts);
 }
 
 void metro_wait(int idx) {

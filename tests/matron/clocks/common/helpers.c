@@ -161,3 +161,20 @@ __attribute__((weak)) union event_data *event_data_new(event_t t) {
 __attribute__((weak)) void event_post(union event_data *ev) {
     free(ev);
 }
+
+// -----------------------------------------------------------------------------
+// emulator port: where clock_nanosleep isn't what matron calls (macOS, or the
+// --psleep-fallback build), matron sleeps through psleep_*; send those to the
+// clock_nanosleep stub above so virtual time still advances
+// -----------------------------------------------------------------------------
+#if defined(__APPLE__) || defined(NORNS_PSLEEP_FALLBACK)
+#ifndef TIMER_ABSTIME
+#define TIMER_ABSTIME 1
+#endif
+void psleep_for(const struct timespec *rel) {
+    clock_nanosleep(CLOCK_MONOTONIC, 0, rel, NULL);
+}
+void psleep_until(const struct timespec *abs) {
+    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, abs, NULL);
+}
+#endif
