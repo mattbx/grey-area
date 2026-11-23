@@ -48,7 +48,7 @@ python3 $WAF build
 python3 $WAF test
 grey-area/phase0/run-norns-mac.sh                   # jackd (CoreAudio), crone, sclang + scsynth, matron; REPL on localhost:5555
 open http://127.0.0.1:5557                          # the face window (grey-area/face/README.md)
-grey-area/phase0/run-norns-mac.sh "" stop
+grey-area/phase0/run-norns-mac.sh "" stop            # saves norns' state first; "" restart does stop then start
 ```
 
 To get a stack sample without turning on Developer Mode, re-sign matron with the `com.apple.security.get-task-allow` entitlement (`codesign -s - -f --entitlements <plist> build-mac/matron/matron`); `sample <pid> 3` then works. Any rebuild drops the entitlement.
@@ -61,6 +61,23 @@ For a quick check, SELECT > GREY-AREA-HELLO (`grey-area/scripts/hello`, copied i
 
 crone used to abort unless JACK had two physical inputs; it now connects what there is (none, or the one channel of a Mac's built-in microphone).
 
+## Your files and setup
+
+Your norns files live in **`~/Documents/Grey Area`** (`GA_USER_DIR` moves it). It is norns' `dust`: `code` for scripts, `data` for settings and PSETs, `audio` for samples and `audio/tape` for TAPE recordings. Drop a script folder into `code` with Finder and it shows in SELECT. The work dir's `dust` is a link to it, so norns' own paths (`~/dust/...`) are unchanged.
+
+The first start after this change moves an existing work dir `dust` into the folder (it only moves into a missing or empty one; if the folder already has files, the old `dust` is renamed `dust.before-user-folder` and left for you to copy from).
+
+The setup is remembered the way the device remembers it. norns saves its state (last script, mix, reverb, compressor, clock) on SLEEP and RESTART, and at the next boot resumes the last script only after such a save. Here:
+
+- `run-norns-mac.sh "" stop` asks matron to do SLEEP's save first (through the REPL, with `grey-area/mac/norns-lua.py`), then stops. The next start comes back to the same script and mix. `stop-nosave` skips the save, like pulling the power.
+- **SLEEP** in the menu stops Grey Area (after norns' own save).
+- **RESTART** restarts all of it, with no script loaded and the mix kept, as on the device.
+- **RESET** clears the settings and restarts.
+
+They work through `grey-area/mac/bin/sudo`, which stands in for sudo on PATH: norns runs those three as `sudo shutdown now` and `sudo systemctl restart ...`. The stand-in turns them into `run-norns-mac.sh stop-nosave` or `restart-nosave`, detached from matron, and still refuses every other sudo command (the update and password screens), so the Mac's own sudo never asks for a password. What it did is in `<work dir>/logs/lifecycle.log`.
+
+If iCloud's "Desktop & Documents" is on, the folder syncs, and "Optimize Mac Storage" can leave a file in the cloud until it is opened, which then waits for the download (not checked yet with norns: a long sample might stall a script's load). If that bites, turn optimizing off or set `GA_USER_DIR` to a folder outside Documents.
+
 ## Results (2026-11-23)
 
 - C tests 10 of 10, Lua tests all pass.
@@ -72,6 +89,6 @@ crone used to abort unless JACK had two physical inputs; it now connects what th
 
 - **Lua timing jitter.** `clock.sleep(0.01)` sd 0.41 ms (device 0.049), metro at 10 ms sd 2.03 ms, range 5.5-14.9 ms (device 0.025). A 16.67 ms `mach_wait_until` takes about 23 ms. Likely macOS timer coalescing on ordinary threads; thread QoS or real-time policy for the timing threads is the next design step.
 - The face window (`grey-area/face`) is a browser page for now; a native window around it comes later.
-- SLEEP, RESET, RESTART, the update screen and the password screen do nothing: norns runs them through sudo (`shutdown now`, `systemctl restart`, ...), and `run-norns-mac.sh` puts `grey-area/mac/bin/sudo` first on PATH, which refuses them with a line in `logs/matron.log`. Without it, sudo asks for the Mac's password in the terminal, and SLEEP would shut the Mac down. Making SLEEP stop the emulator and RESET restart it is a later step.
+- The update and password screens do nothing: `grey-area/mac/bin/sudo` refuses them (see "Your files and setup"). Without it, sudo would ask for the Mac's password in the terminal.
 - `nmcli: command not found` from the WIFI status check (harmless).
 - Seen once: `clock.lua:62: bad argument #1 to 'resume'` after a script clear; looks like a stale clock resume, probably not Mac-specific.
