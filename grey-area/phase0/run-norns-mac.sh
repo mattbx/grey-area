@@ -38,6 +38,14 @@ ln -sfn "$N" "$WE/norns"
 # Cairo surface, so no screen io is needed.
 printf -- "-- Grey Area headless boot (run-norns-mac.sh): no screen or input io\n" > "$WE/matronrc.lua"
 export HOME="$WE" FONTCONFIG_FILE="$P/etc/fonts/fonts.conf"
+# norns' Lua shells out to GNU find (-printf) and uniq (--all-repeated), which macOS's BSD
+# versions reject: put Homebrew's GNU findutils and coreutils first on PATH (brew install
+# findutils coreutils). Only these two gnubin dirs, so everything else stays as it was.
+for g in findutils coreutils; do
+  d="$(brew --prefix)/opt/$g/libexec/gnubin"
+  if [ -d "$d" ]; then PATH="$d:$PATH"; else echo "run-norns-mac.sh: missing $g (brew install $g)" >&2; fi
+done
+export PATH
 rm -f "$WE/pids"
 
 jackd -d dummy -r 48000 -p 128 > "$WE/logs/jack.log" 2>&1 &
