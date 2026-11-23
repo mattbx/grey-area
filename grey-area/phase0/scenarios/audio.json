@@ -1,0 +1,30 @@
+{
+ "name": "audio",
+ "about": "Audio and timing probes. Loads scenarios/lua/parity_audio.lua as a script (engine PolyPerc), mutes the outputs and records through crone's tape: 24 identical PolyPerc notes 0.2 s apart (engine sound and onset jitter), softcut playing a noise burst at rates 1, 0.5, -1 and 1.37, then Lua clock and metro wake-up times and system audio facts. Cleanup clears the script and re-applies the device's own mix settings with params:bang().",
+ "steps": [
+  {"lua": "norns.script.clear()", "settle": 1.0},
+  {"lua": "_menu.showstats=false _menu.m['HOME'].pos=1 _menu.panel=3 _menu.set_mode(true) _menu.set_page('HOME')", "settle": 0.5},
+  {"put": "lua/parity_audio.lua", "as": "code/parity/parity_audio.lua"},
+  {"lua": "norns.script.load(_path.code..'parity/parity_audio.lua')", "settle": 1.0},
+  {"until": "parity and parity.ready and engine.name=='PolyPerc'", "timeout": 30},
+  {"wait": 1.0},
+  {"lua": "parity.mix()", "settle": 1.0},
+  {"lua": "parity.engine('a-engine', 24, 0.2)"},
+  {"until": "parity.done", "timeout": 30},
+  {"lua": "parity.softcut('b-softcut')"},
+  {"until": "parity.done", "timeout": 30},
+  {"lua": "parity.timing('c-timing', 500, 0.01)"},
+  {"until": "parity.done", "timeout": 30},
+  {"lua": "parity.sysinfo('d-sysinfo')", "settle": 2.0},
+  {"fetch": "a-engine.wav"},
+  {"fetch": "a-engine.csv"},
+  {"fetch": "b-softcut.wav"},
+  {"fetch": "c-timing.csv"},
+  {"fetch": "d-sysinfo.txt"}
+ ],
+ "cleanup": [
+  {"lua": "norns.script.clear()", "settle": 1.0},
+  {"lua": "params:bang()", "settle": 0.5},
+  {"print": "'mix restored: output '..params:get('output_level')..' dB, reverb '..params:string('reverb')..', compressor '..params:string('compressor')"}
+ ]
+}

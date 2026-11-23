@@ -1,0 +1,104 @@
+$ uname -a
+Linux vm 6.18.44-fc-v726 #1 SMP PREEMPT_DYNAMIC @0 x86_64 x86_64 x86_64 GNU/Linux
+
+$ cat /proc/device-tree/model 2>/dev/null; echo
+
+
+$ nproc; cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>&1
+4
+cat: /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor: No such file or directory
+
+$ systemctl cat norns-jack.service 2>&1 | grep -iE "exec|jack"
+
+$ ps -eo pid,cls,rtprio,ni,comm 2>&1 | grep -E "jackd|crone|matron|scsynth|sclang|COMM"
+  PID CLS RTPRIO  NI COMMAND
+  428  TS      -   0 jackd
+  438  TS      -   0 crone
+  452  TS      -   0 sclang
+  487  FF      1   - scsynth
+  515  TS      -   0 matron
+
+$ cat /proc/asound/cards 2>&1
+cat: /proc/asound/cards: No such file or directory
+
+$ for f in /proc/asound/card*/pcm*/sub0/hw_params; do echo "== $f"; cat $f; done 2>&1
+== /proc/asound/card*/pcm*/sub0/hw_params
+cat: '/proc/asound/card*/pcm*/sub0/hw_params': No such file or directory
+
+$ jack_samplerate 2>&1; jack_bufsize 2>&1
+48000
+128
+
+$ jack_lsp -l 2>&1
+system:capture_1
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 128 128 ] frames
+system:capture_2
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 128 128 ] frames
+system:playback_1
+	port playback latency = [ 256 256 ] frames
+	port capture latency = [ 0 128 ] frames
+system:playback_2
+	port playback latency = [ 256 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:input_1
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 128 128 ] frames
+crone:input_2
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 128 128 ] frames
+crone:input_3
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:input_4
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:input_5
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:input_6
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:output_1
+	port playback latency = [ 256 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:output_2
+	port playback latency = [ 256 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:output_3
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:output_4
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:output_5
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+crone:output_6
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+softcut:input_1
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+softcut:input_2
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+softcut:output_1
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+softcut:output_2
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+SuperCollider:in_1
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+SuperCollider:in_2
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+SuperCollider:out_1
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames
+SuperCollider:out_2
+	port playback latency = [ 0 256 ] frames
+	port capture latency = [ 0 128 ] frames

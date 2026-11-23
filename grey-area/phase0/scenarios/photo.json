@@ -1,0 +1,13 @@
+{
+ "name": "photo",
+ "about": "Puts a still test pattern on the norns screen for photos (levels, single pixels, lines, a block, text) and leaves it there. Loads dust/code/parity/parity_photo.lua as the script; load another script afterwards as usual.",
+ "steps": [
+  {"lua": "norns.script.clear()", "settle": 1.0},
+  {"lua": "_menu.showstats=false _menu.m['HOME'].pos=1 _menu.panel=3 _menu.set_mode(true) _menu.set_page('HOME')", "settle": 0.5},
+  {"put": "lua/parity_photo.lua", "as": "code/parity/parity_photo.lua"},
+  {"lua": "norns.script.load(_path.code..'parity/parity_photo.lua')", "settle": 3.0},
+  {"lua": "_menu.set_mode(false)", "settle": 0.5},
+  {"lua": "redraw()", "settle": 0.5},
+  {"shot": "photo-pattern"}
+ ]
+}

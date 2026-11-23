@@ -1,0 +1,50 @@
+{
+ "name": "draw",
+ "about": "Direct screen drawing with an empty test script loaded and the menu closed, so nothing redraws over it: levels, lines with aa off and on, norns.ttf text at whole and half-pixel positions (the Cairo 1.16 vs 1.18 difference shows up here).",
+ "steps": [
+  {
+   "lua": "norns.script.clear()",
+   "settle": 1.0
+  },
+  {
+   "lua": "_menu.showstats=false _menu.m['HOME'].pos=1 _menu.panel=3 _menu.set_mode(true) _menu.set_page('HOME')",
+   "settle": 0.5
+  },
+  {
+   "lua": "local d=_path.code..'parity' util.make_dir(d) local f=io.open(d..'/parity.lua','w') f:write('-- parity test script: draws nothing itself\\nfunction init() end\\nfunction redraw() end\\n') f:close()"
+  },
+  {
+   "lua": "norns.script.load(_path.code..'parity/parity.lua')",
+   "settle": 3.0
+  },
+  {
+   "lua": "_menu.set_mode(false)",
+   "settle": 0.5
+  },
+  {
+   "lua": "screen.clear() for i=0,15 do screen.level(i) screen.rect(i*8,0,8,8) screen.fill() end screen.update()"
+  },
+  {
+   "shot": "10-levels"
+  },
+  {
+   "lua": "screen.clear() screen.aa(0) screen.level(15) screen.move(0,10) screen.line(127,60) screen.stroke() screen.aa(1) screen.move(0,60) screen.line(127,12) screen.stroke() screen.circle(64,32,20) screen.stroke() screen.update()"
+  },
+  {
+   "shot": "11-lines-aa"
+  },
+  {
+   "lua": "screen.clear() screen.aa(0) screen.font_face(1) screen.font_size(8) screen.level(15) screen.move(2,10) screen.text('norns 260102') screen.move(2.5,22) screen.text('half pixel x') screen.move(2,33.5) screen.text('half pixel y') screen.move(2.375,44) screen.text('3/8 pixel x') screen.level(6) screen.move(2,56) screen.text('level 6') screen.update()"
+  },
+  {
+   "shot": "12-text"
+  },
+  {
+   "lua": "screen.clear() screen.update()"
+  },
+  {
+   "lua": "norns.script.clear()",
+   "settle": 1.0
+  }
+ ]
+}

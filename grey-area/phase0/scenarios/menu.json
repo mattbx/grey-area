@@ -1,0 +1,110 @@
+{
+ "name": "menu",
+ "about": "System menu pages from a cleared script. The prelude resets menu state that persists in a running norns (the stats toggle on K2, the remembered home position, the panel), so both sides start the same.",
+ "steps": [
+  {
+   "lua": "norns.script.clear()",
+   "settle": 1.0
+  },
+  {
+   "lua": "_menu.showstats=false _menu.m['HOME'].pos=1 _menu.panel=3 _menu.set_mode(true) _menu.set_page('HOME')",
+   "settle": 0.5
+  },
+  {
+   "shot": "00-no-script"
+  },
+  {
+   "key": [
+    1,
+    1
+   ]
+  },
+  {
+   "key": [
+    1,
+    0
+   ]
+  },
+  {
+   "shot": "01-menu-home"
+  },
+  {
+   "enc": [
+    2,
+    1
+   ]
+  },
+  {
+   "shot": "02-home-e2-1"
+  },
+  {
+   "enc": [
+    2,
+    1
+   ]
+  },
+  {
+   "shot": "03-home-e2-2"
+  },
+  {
+   "enc": [
+    2,
+    1
+   ]
+  },
+  {
+   "shot": "04-home-e2-3"
+  },
+  {
+   "enc": [
+    2,
+    -3
+   ]
+  },
+  {
+   "shot": "05-home-back-to-top"
+  },
+  {
+   "enc": [
+    1,
+    1
+   ]
+  },
+  {
+   "shot": "06-e1-next-page"
+  },
+  {
+   "enc": [
+    1,
+    1
+   ]
+  },
+  {
+   "shot": "07-e1-next-page-2"
+  },
+  {
+   "enc": [
+    1,
+    -2
+   ]
+  },
+  {
+   "shot": "08-e1-back"
+  },
+  {
+   "key": [
+    1,
+    1
+   ]
+  },
+  {
+   "key": [
+    1,
+    0
+   ]
+  },
+  {
+   "shot": "09-menu-closed"
+  }
+ ]
+}
