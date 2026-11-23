@@ -49,22 +49,32 @@ save_state() {
 # a pid that still exists. (Not ps's state: Linux shows a process whose main thread has
 # returned as a zombie while its other threads are still shutting down, and jackd does that.)
 alive() { kill -0 "$1" 2>/dev/null; }
-# ours: what start wrote to the pids file, matron and sclang (children of ws-wrapper), and the
-# scsynth that sclang starts itself, matched by the prefix path so SuperCollider.app's is never
-# touched (sclang runs it as .../Contents/Resources/../Resources/scsynth, hence the .*)
+# ours: what start wrote to the pids file, and every process start runs, found by its command
+# line too, so a copy whose pids file was lost (two starts at once, before the lock below) is
+# still found. Each pattern names this work dir, the deps prefix or this clone, so nothing else
+# on the Mac matches: SuperCollider.app's sclang and scsynth live elsewhere (sclang runs our
+# scsynth as .../Contents/Resources/../Resources/scsynth, hence the .*). jackd is matched by the
+# exact arguments start gives it.
 our_pids() {
   [ -f "$WE/pids" ] && cat "$WE/pids"
+  pgrep -f "^jackd -d (coreaudio|dummy) -r 48000 -p 128" 2>/dev/null
+  pgrep -f "$WE/norns/$B/crone/crone" 2>/dev/null
   pgrep -f "$WE/norns/$B/ws-wrapper/ws-wrapper" 2>/dev/null
   pgrep -f "$WE/norns/$B/matron/matron" 2>/dev/null
   [ "$SCLANG" != none ] && pgrep -f "^$SCLANG" 2>/dev/null
+  pgrep -f "^$P/.*sclang -i maiden" 2>/dev/null
   pgrep -f "$P/SuperCollider/SuperCollider.app/Contents/Resources/.*scsynth" 2>/dev/null
+  pgrep -f "$P/maiden/maiden server" 2>/dev/null
+  pgrep -f "http.server .*--directory $N/grey-area/face" 2>/dev/null
   return 0
 }
-# wait up to $1 tenths of a second for all of them to end
+running() { for pid in $(our_pids); do alive "$pid" && return 0; done; return 1; }
+# wait up to $1 tenths of a second for the pids after it to end
 wait_gone() {
-  for _ in $(seq 1 "$1"); do
+  n=$1; shift
+  for _ in $(seq 1 "$n"); do
     left=0
-    for pid in $(our_pids); do alive "$pid" && left=1; done
+    for pid in "$@"; do alive "$pid" && left=1; done
     [ "$left" = 0 ] && return 0
     sleep 0.1
   done
@@ -72,17 +82,47 @@ wait_gone() {
 }
 # TERM, then KILL whatever is left after 5 s. It waits until they have really ended, because a
 # restart that starts jackd while the old one is still going fails ("server already active").
+# It waits on the pids it found before the TERM, not on a fresh search: a process that is
+# ending has no command line left to match (on Linux jackd sits like that for a moment, a
+# zombie with its threads still closing the server), so a fresh search misses it.
 stop() {
-  for pid in $(our_pids); do kill "$pid" 2>/dev/null; done
-  if ! wait_gone 50; then
-    for pid in $(our_pids); do kill -9 "$pid" 2>/dev/null; done
-    wait_gone 30 || echo "run-norns-mac.sh: some processes didn't stop: $(our_pids | tr '\n' ' ')" >&2
+  pids=$(our_pids | sort -un | tr '\n' ' ')
+  for pid in $pids; do kill "$pid" 2>/dev/null; done
+  if ! wait_gone 50 $pids; then
+    pids=$(echo $pids $(our_pids) | tr ' ' '\n' | sort -un | tr '\n' ' ')
+    for pid in $pids; do kill -9 "$pid" 2>/dev/null; done
+    wait_gone 30 $pids || echo "run-norns-mac.sh: some processes didn't stop: $(for p in $pids; do alive "$p" && printf "%s " "$p"; done)" >&2
   fi
   rm -f "$WE/pids"
   return 0
 }
+# one start, stop or restart at a time: a second one (a menu RESTART while you start it by hand,
+# say) would otherwise start a second copy over the first. mkdir is atomic, so it is the lock;
+# one left by a run that was killed is taken over.
+LOCK="$WE/run.lock"
+take_lock() {
+  mkdir -p "$WE"
+  if ! mkdir "$LOCK" 2>/dev/null; then
+    holder=$(cat "$LOCK/pid" 2>/dev/null)
+    if [ -n "$holder" ] && alive "$holder"; then
+      echo "run-norns-mac.sh: another start, stop or restart is running (pid $holder); try again once it's done" >&2
+      exit 1
+    fi
+    rm -rf "$LOCK"
+    mkdir "$LOCK" || { echo "run-norns-mac.sh: can't make $LOCK" >&2; exit 1; }
+  fi
+  echo $$ > "$LOCK/pid"
+  trap 'rm -rf "$LOCK"' EXIT
+}
+take_lock
+
 case "$CMD" in
-  start) ;;
+  start)
+    # already running: stop that copy first (saving its state), rather than start a second one
+    if running; then
+      echo "run-norns-mac.sh: Grey Area is already running; stopping it first"
+      save_state; stop
+    fi ;;
   stop) save_state; stop; exit 0 ;;
   stop-nosave) stop; exit 0 ;;
   restart) save_state; stop ;;

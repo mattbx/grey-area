@@ -52,6 +52,8 @@ open http://127.0.0.1:5559                          # maiden, once built (see "m
 grey-area/phase0/run-norns-mac.sh "" stop            # saves norns' state first; "" restart does stop then start
 ```
 
+Starting it while it is already running stops the running copy first (saving its state), so there is only ever one. Only one start, stop or restart runs at a time: a second one, say a menu RESTART while you start it by hand, says so and does nothing.
+
 To get a stack sample without turning on Developer Mode, re-sign matron with the `com.apple.security.get-task-allow` entitlement (`codesign -s - -f --entitlements <plist> build-mac/matron/matron`); `sample <pid> 3` then works. Any rebuild drops the entitlement.
 
 ## Sound
