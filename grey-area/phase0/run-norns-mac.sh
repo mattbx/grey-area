@@ -224,6 +224,14 @@ if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
   SCDIR="$WE/Library/Application Support/SuperCollider"
   mkdir -p "$SCDIR/Extensions"
   cp "$N/sc/norns-config.sc" "$SCDIR/Extensions/"
+  # sc3-plugins, which the norns image installs too and many engines need (grey-area/mac/
+  # build-sc3-plugins.sh). Without it those engines fail and their scripts hang on "loading...".
+  # (On Linux, for the cloud checks, the user Extensions folder is under ~/.local/share.)
+  for ext in "$SCDIR/Extensions" $( [ "$(uname)" = Darwin ] || echo "$WE/.local/share/SuperCollider/Extensions" ); do
+    mkdir -p "$ext"
+    if [ -d "$P/sc3-plugins" ]; then ln -sfn "$P/sc3-plugins" "$ext/SC3plugins"; else rm -f "$ext/SC3plugins"; fi
+  done
+  [ -d "$P/sc3-plugins" ] || echo "run-norns-mac.sh: no sc3-plugins in $P (grey-area/mac/build-sc3-plugins.sh); engines that need it won't load" >&2
   : > "$WE/logs/sclang.log"
   if [ ! -f "$SCDIR/sclang_conf.yaml" ]; then
     # first boot: norns-config.sc adds ~/norns/sc/core, ~/norns/sc/engines and ~/dust as include

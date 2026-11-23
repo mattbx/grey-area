@@ -23,6 +23,7 @@ Built into `$P`, at the device's versions where it matters for pixels or sound:
 | libmonome | 1.4.11 | Its own waf, run with python3 |
 | SuperCollider | 3.13.0 (tag `Version-3.13.0`, 3188503) | JACK build, see below |
 | jack-example-tools | 4 | For `jack_connect`, `jack_lsp`, `jack_disconnect` (Homebrew's jack ships only jackd); Crone.sc calls jack_connect |
+| sc3-plugins | 3.13.0 (tag `Version-3.13.0`) | Community UGens the norns image installs too; many engines need them. `grey-area/mac/build-sc3-plugins.sh`, see below |
 
 ## SuperCollider 3.13.0 on JACK
 
@@ -63,6 +64,16 @@ To get a stack sample without turning on Developer Mode, re-sign matron with the
 For a quick check, SELECT > GREY-AREA-HELLO (`grey-area/scripts/hello`, copied into dust at each boot) plays PolyPerc: K2 plays a note, K3 starts a little tune, E2 sets the pitch and E3 the brightness.
 
 crone used to abort unless JACK had two physical inputs; it now connects what there is (none, or the one channel of a Mac's built-in microphone).
+
+## sc3-plugins
+
+The norns image installs sc3-plugins next to SuperCollider, and many engines use its UGens (Benjolis needs `PulseDPW`, for one). Without it such an engine fails to build, never reports back, and its script sits on "loading..." for good; every script loaded after it hangs too, until a RESTART, exactly as on the device. To build it:
+
+```
+grey-area/mac/build-sc3-plugins.sh     # about a minute; needs cmake (brew install cmake)
+```
+
+It clones sc3-plugins at tag `Version-3.13.0` into `grey-area-deps/src/sc3-plugins`, compiles it against the SuperCollider 3.13.0 source already in `grey-area-deps/src/sc-3.13.0`, and installs it in `$P/sc3-plugins`. The run script links that folder into SuperCollider's Extensions folder at each start, so restart Grey Area after building. Without it the run script says so at start.
 
 ## maiden
 

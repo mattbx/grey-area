@@ -1,0 +1,73 @@
+# Grey Area learnings
+
+Gotchas we hit and the rule each one taught, so nobody finds them twice. Each is "when you do
+X, do Y, because Z", with the evidence. Add one in the same commit as the fix that needed it.
+Diary entries and things the code already says don't belong here.
+
+## Processes, start and stop
+
+- **When you check whether a process has ended on Linux, use `kill -0`, not ps's state.** A
+  process whose main thread has returned shows as a zombie (Z) while its other threads still
+  run; jackd does that while it closes its server. A restart that trusted Z started a new
+  jackd too early: "default server already active". (run-norns-mac.sh `alive`, PR 6)
+- **When you wait for processes to end, wait on the pids you found before the kill, not on a
+  fresh search by command line.** An ending process has an empty command line, so `pgrep -f`
+  stops seeing it while it still holds its resources. A start with a lost pids file raced the
+  old jackd this way and crone crashed. (PR 7)
+- **When the script starts anything, it must be findable without the pids file.** Two starts at
+  once (or a menu RESTART during a start by hand) lost the first copy's pids, left it running,
+  and the second copy's crone segfaulted. Now: one start or stop at a time (a mkdir lock),
+  start stops a running copy first, and every process is matched by command line too. (PR 7)
+- **When you match sclang on the Mac, match its resolved path too.** `$P/bin/sclang` is a
+  wrapper that execs `.../SuperCollider.app/Contents/MacOS/sclang`, so the running command line
+  never shows the wrapper's path. (PR 7)
+- **When matron must stop cleanly, save through the REPL first.** matron has no SIGTERM handler
+  and its atexit cleanup doesn't run on a kill, so nothing is saved. `norns.state.save()` with
+  `clean_shutdown = true` is what lets the next boot resume the script. `hook` is a local in
+  norns.lua, so reach it with `require('core/hook')`. (PR 6)
+- **When something is started from matron and outlives it (the restart behind RESTART), detach
+  it with closed file descriptors and a new session.** Otherwise it inherits matron's sockets,
+  holds the OSC port, and the new matron can't bind it (liblo "cannot find free port"). (PR 6)
+- **Never let norns' sudo calls reach the real sudo.** SLEEP is `sudo shutdown now`; on the Mac
+  the real sudo asks for a password in the terminal, and typing it would shut the Mac down.
+  `grey-area/mac/bin/sudo` stands in and refuses all but SLEEP, RESTART and RESET. (PR 4, 6)
+
+## SuperCollider and engines
+
+- **When a script sits on "loading..." forever, look in sclang.log for "Class ... not found"
+  or an ERROR during the engine's alloc.** A failed engine never reports back, so
+  `engine.is_loading` stays true and norns refuses every later engine load too: the next script
+  hangs as well, until a RESTART. The device does exactly the same; it is stock norns.
+- **When an engine needs a UGen that isn't in SuperCollider itself, it is usually sc3-plugins.**
+  The norns image installs it next to SuperCollider 3.13.0; Benjolis needs its PulseDPW.
+  `grey-area/mac/build-sc3-plugins.sh` builds tag Version-3.13.0 into the prefix and the run
+  script links it into the user Extensions folder. On Linux it needs libfftw3-dev; macOS uses
+  Accelerate. (PR 7)
+- **When you check that an engine makes sound, read its defaults first.** Benjolis starts with
+  amp 0, so silence right after loading is correct; set its amp before polling `amp_out_l`.
+- **When you run sclang through a symlink, it can't find its class library.** `$P/bin/sclang`
+  and `scsynth` are small wrapper scripts that exec the real path. (PR 3)
+- **When you send code to sclang's REPL (port 5556), end it with ESC (`\x1b`), as maiden does.**
+  Without it nothing comes back.
+- **When sclang runs as root in the cloud, set `QT_QPA_PLATFORM=offscreen`,
+  `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox` and `QTWEBENGINE_DISABLE_SANDBOX=1`.** It aborts
+  otherwise. Cloud only.
+
+## macOS
+
+- **When code relies on a zeroed pthread mutex, initialise it.** A zeroed mutex is valid on
+  Linux and invalid on macOS, where the event loops spun at full CPU. (PR 2)
+- **Avoid port 5000 for anything local.** macOS AirPlay Receiver holds it. Our ports are 5555
+  matron REPL, 5556 SuperCollider REPL, 5557 face page, 5558 face link, 5559 maiden. (PR 7)
+- **When you build maiden's web app on current Node, pass `--ignore-optional`.** fsevents 1.x
+  (a dev-server file watcher) no longer compiles and floods the log; the built app is
+  byte-identical without it. (PR 7)
+- **To get a stack sample of matron without Developer Mode, re-sign it with
+  `com.apple.security.get-task-allow`.** Any rebuild drops the entitlement.
+
+## Checking against the device
+
+- **When a scenario runs on a norns that has been used, reset the menu state and load then
+  clear an empty test script first.** A running norns keeps menu state between runs, and
+  `_menu.locked` is only true on a fresh boot.
+- **Screens are 0 px only with Cairo 1.16.0 and FreeType 2.10.4**, the device's versions.
