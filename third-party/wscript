@@ -18,7 +18,7 @@ def build_link(bld):
             '-Wno-psabi',
         ],
         defines=[
-            'LINK_PLATFORM_LINUX'
+            'LINK_PLATFORM_MACOSX' if bld.env.NORNS_DARWIN else 'LINK_PLATFORM_LINUX'
         ],
         name='LIBLINK_C')
 

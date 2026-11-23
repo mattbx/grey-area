@@ -54,6 +54,8 @@ def build(bld):
                  use=[
                      'ALSA',
                      'LIBLO',
+                     'JACK',
+                     'SNDFILE',
                  ],
                  lib=(['atomic'] if not bld.env.NORNS_DARWIN else []) + [
                      'jack',

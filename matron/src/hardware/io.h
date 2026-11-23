@@ -2,6 +2,7 @@
 
 #include <cairo.h>
 #include <lualib.h>
+#include <pthread.h>
 #include <sys/queue.h>
 
 typedef enum _matron_io_type {
