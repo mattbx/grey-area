@@ -8,7 +8,13 @@ WE=$W/we
 mkdir -p $WE/dust/code $WE/dust/audio $WE/dust/data $WE/.local/share/SuperCollider/Extensions $W/logs
 ln -sfn $W/norns $WE/norns
 cp $W/norns/sc/norns-config.sc $WE/.local/share/SuperCollider/Extensions/
-printf "function init_desktop()\n  _boot.add_io('screen:sdl', {})\nend\ninit_desktop()\n" > $WE/matronrc.lua
+# a --desktop build gets the SDL screen; without it, screen_update feeds the ssd1322 driver,
+# which the face window (grey-area/face, ws://127.0.0.1:5556) shows
+if grep -q "NORNS_DESKTOP = True" $WE/norns/$B/c4che/_cache.py 2>/dev/null; then
+  printf "function init_desktop()\n  _boot.add_io('screen:sdl', {})\nend\ninit_desktop()\n" > $WE/matronrc.lua
+else
+  printf -- "-- no screen io: the face window shows the panel\n" > $WE/matronrc.lua
+fi
 export HOME=$WE DISPLAY=:99 QT_QPA_PLATFORM=offscreen QTWEBENGINE_DISABLE_SANDBOX=1 QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox
 pgrep Xvfb >/dev/null || (Xvfb :99 -screen 0 800x600x24 > $W/logs/xvfb.log 2>&1 &)
 jackd -d dummy -r 48000 -p 128 > $W/logs/jack.log 2>&1 &
