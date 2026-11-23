@@ -35,8 +35,10 @@ git checkout -q --detach "$MAIDEN_COMMIT"
 # the server, with the version maiden reports (as monome's Makefile sets it)
 go build -ldflags="-X github.com/monome/maiden/cmd.version=$(git describe --tags) -X github.com/monome/maiden/cmd.compileTime=$(date -u +%Y-%m-%dT%H:%M)" -o maiden-built .
 
-# the web app (gen-version.sh writes src/version.js from git describe)
-(cd web && rm -rf build && $YARN install --frozen-lockfile && $YARN build)
+# the web app (gen-version.sh writes src/version.js from git describe). --ignore-optional skips
+# fsevents 1.x, a file watcher for the dev server only, which no longer compiles against current
+# Node and fills the log with C++ errors; the built app is byte-identical without it
+(cd web && rm -rf build && $YARN install --frozen-lockfile --ignore-optional && $YARN build)
 git checkout -q -- web/src/version.js 2>/dev/null || true
 
 D="$P/maiden"
