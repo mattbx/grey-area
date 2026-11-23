@@ -1,0 +1,44 @@
+# ignore objects and archives
+*.[oa]
+
+# ignore emacs cruft
+\#*\#
+.\#*
+*.*~
+
+# vim
+*.swp
+*.swo
+
+# waf
+.lock-waf*
+.waf*
+build/
+
+# build
+maiden/maiden
+
+# xcode
+*.xcbkptlist
+*.xcuserstate
+
+# vscode
+.vscode/
+
+crone/\.idea/
+
+crone/cmake-build-debug/
+
+crone/build-debinfo/
+
+crone/build-release/
+
+# Jekyll
+_site
+
+# maiden-repl bin
+maiden-repl/maiden-repl
+
+# macos finder droppings
+.DS_Store
+._.DS_Store
