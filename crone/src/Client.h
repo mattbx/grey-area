@@ -164,11 +164,19 @@ class Client {
                                             JackPortIsPhysical | JackPortIsOutput);
 
         if (ports == nullptr) {
-            throw std::runtime_error("no ADC ports found");
+            // JACK opened without inputs (the Mac build's default: no microphone)
+            std::cerr << "no ADC ports; inputs left unconnected" << std::endl;
+            return;
         }
 
         for (int i = 0; i < NumIns; ++i) {
             if (i > 1) {
+                break;
+            }
+            // a Mac's built-in microphone is one channel (the device's codec has two):
+            // connect what there is, rather than pass jack_connect a null port name
+            if (ports[i] == nullptr) {
+                std::cerr << "only " << i << " ADC port(s); input " << i << " left unconnected" << std::endl;
                 break;
             }
             if (jack_connect(client, ports[i], jack_port_name(inPort[i]))) {
@@ -190,6 +198,10 @@ class Client {
 
         for (int i = 0; i < NumOuts; ++i) {
             if (i > 1) {
+                break;
+            }
+            if (ports[i] == nullptr) {
+                std::cerr << "only " << i << " DAC port(s); output " << i << " left unconnected" << std::endl;
                 break;
             }
             if (jack_connect(client, jack_port_name(outPort[i]), ports[i])) {

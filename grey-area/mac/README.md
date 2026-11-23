@@ -46,12 +46,20 @@ source grey-area/mac/env-mac.sh
 python3 $WAF configure --portable -o build-mac      # no --desktop yet: SDL windows need the main thread on macOS
 python3 $WAF build
 python3 $WAF test
-grey-area/phase0/run-norns-mac.sh                   # jackd (dummy), crone, sclang + scsynth, matron; REPL on localhost:5555
+grey-area/phase0/run-norns-mac.sh                   # jackd (CoreAudio), crone, sclang + scsynth, matron; REPL on localhost:5555
 open http://127.0.0.1:5557                          # the face window (grey-area/face/README.md)
 grey-area/phase0/run-norns-mac.sh "" stop
 ```
 
 To get a stack sample without turning on Developer Mode, re-sign matron with the `com.apple.security.get-task-allow` entitlement (`codesign -s - -f --entitlements <plist> build-mac/matron/matron`); `sample <pid> 3` then works. Any rebuild drops the entitlement.
+
+## Sound
+
+`run-norns-mac.sh` runs JACK on CoreAudio, output only, through the Mac's default output (`GA_JACK_DEVICE=<name>` picks another; `jackd -d coreaudio -l` lists them). The microphone stays closed by default, since it picks up typing and touches on the Mac: norns' inputs are then silent. `GA_MIC=on` opens the default input as well (macOS may ask to let Terminal use the microphone). `GA_AUDIO=dummy` gives the silent dummy driver, which the parity runs use, so the audio references stay comparable.
+
+For a quick check, SELECT > GREY-AREA-HELLO (`grey-area/scripts/hello`, copied into dust at each boot) plays PolyPerc: K2 plays a note, K3 starts a little tune, E2 sets the pitch and E3 the brightness.
+
+crone used to abort unless JACK had two physical inputs; it now connects what there is (none, or the one channel of a Mac's built-in microphone).
 
 ## Results (2026-11-23)
 

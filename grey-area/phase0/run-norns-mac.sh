@@ -1,6 +1,6 @@
 #!/bin/bash
-# Mac version of run-norns.sh: boots the built norns headless on macOS. jackd (dummy driver,
-# 48 kHz, 128 frames like the device, so the real audio device is never opened), crone, then
+# Mac version of run-norns.sh: boots the built norns on macOS. jackd (CoreAudio, or the dummy
+# driver with GA_AUDIO=dummy; 48 kHz, 128 frames like the device), crone, then
 # sclang (which boots scsynth on JACK) if SuperCollider is installed in the deps prefix, then
 # matron inside ws-wrapper on port 5555 as on the device, but bound to localhost only.
 # No Xvfb, no SDL window: the face window (grey-area/face) is served on http://127.0.0.1:5557
@@ -41,6 +41,9 @@ stop() {
 
 mkdir -p "$WE/dust/code" "$WE/dust/audio" "$WE/dust/data" "$WE/logs"
 ln -sfn "$N" "$WE/norns"
+# Grey Area's own sound check (SELECT > GREY-AREA-HELLO), copied fresh each boot; its own folder, so nothing of yours is touched
+rm -rf "$WE/dust/code/grey-area-hello"
+cp -R "$N/grey-area/scripts/hello" "$WE/dust/code/grey-area-hello"
 # no screen or input io: the default matronrc adds the device's GPIO keys and encoders, which
 # the portable build doesn't have, and the desktop one adds screen:sdl. The face window gets
 # frames and sends keys through matron's face link instead, and screenshots read matron's own
@@ -65,7 +68,26 @@ PATH="$N/grey-area/mac/bin:$PATH"
 export PATH
 rm -f "$WE/pids"
 
-jackd -d dummy -r 48000 -p 128 > "$WE/logs/jack.log" 2>&1 &
+# audio: GA_AUDIO=mac (default) plays through the Mac's own audio with JACK's CoreAudio driver,
+# output only: norns' inputs stay silent and the microphone is never opened (it picks up typing
+# and touches on the Mac). GA_MIC=on opens the default input too (macOS may then ask to let
+# Terminal use the microphone). GA_JACK_DEVICE names another output device (`jackd -d coreaudio
+# -l` lists them; with GA_MIC=on it is used for both). GA_AUDIO=dummy is the silent dummy driver
+# the parity runs use. All run 48 kHz, 128 frames, as the device does.
+case "${GA_AUDIO:-mac}" in
+  dummy) jackd -d dummy -r 48000 -p 128 > "$WE/logs/jack.log" 2>&1 & ;;
+  mac)
+    # (no arrays: macOS's bash 3.2 with set -u rejects an empty one)
+    if [ "${GA_MIC:-off}" != on ]; then
+      # -P alone opens playback only; "none" means the default output device
+      jackd -d coreaudio -r 48000 -p 128 -P "${GA_JACK_DEVICE:-none}" > "$WE/logs/jack.log" 2>&1 &
+    elif [ -n "${GA_JACK_DEVICE:-}" ]; then
+      jackd -d coreaudio -r 48000 -p 128 -d "$GA_JACK_DEVICE" > "$WE/logs/jack.log" 2>&1 &
+    else
+      jackd -d coreaudio -r 48000 -p 128 > "$WE/logs/jack.log" 2>&1 &
+    fi ;;
+  *) echo "run-norns-mac.sh: GA_AUDIO is mac or dummy" >&2; exit 1 ;;
+esac
 echo $! >> "$WE/pids"
 sleep 2
 "$WE/norns/$B/crone/crone" > "$WE/logs/crone.log" 2>&1 &
