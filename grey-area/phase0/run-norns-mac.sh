@@ -1,11 +1,13 @@
 #!/bin/bash
 # Mac version of run-norns.sh: boots the built norns on macOS. jackd (CoreAudio, or the dummy
 # driver with GA_AUDIO=dummy; 48 kHz, 128 frames like the device), crone, then
-# sclang (which boots scsynth on JACK) if SuperCollider is installed in the deps prefix, then
-# matron inside ws-wrapper on port 5555 as on the device, but bound to localhost only.
+# sclang (which boots scsynth on JACK) inside ws-wrapper on port 5556 if SuperCollider is
+# installed in the deps prefix, then matron inside ws-wrapper on port 5555, both as on the
+# device but bound to localhost only.
 # No Xvfb, no SDL window: the face window (grey-area/face) is served on http://127.0.0.1:5557
-# and talks to matron on ws://127.0.0.1:5556 (GA_FACE_PORT moves the page, GA_FACE_PORT=none
-# skips it).
+# and talks to matron on ws://127.0.0.1:5558 (GA_FACE_PORT moves the page, GA_FACE_PORT=none
+# skips it). maiden, if built (grey-area/mac/build-maiden.sh), is on http://127.0.0.1:5559
+# (GA_MAIDEN_PORT moves it, none skips it).
 #
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
 #        run-norns-mac.sh [work dir] stop       save norns' state, then stop everything it started
@@ -27,6 +29,7 @@ CMD=${2:-start}
 B=${NORNS_BUILD:-build-mac}
 P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
 U=${GA_USER_DIR:-$HOME/Documents/Grey Area}
+SCLANG=${GA_SCLANG:-$P/bin/sclang}
 
 # norns saves its state (the last script, the mix and reverb, the clock) only on SLEEP or
 # RESTART, and next time resumes the last script only if it was saved that way. matron has no
@@ -46,13 +49,14 @@ save_state() {
 # a pid that still exists. (Not ps's state: Linux shows a process whose main thread has
 # returned as a zombie while its other threads are still shutting down, and jackd does that.)
 alive() { kill -0 "$1" 2>/dev/null; }
-# ours: what start wrote to the pids file, matron (a child of ws-wrapper), and the scsynth that
-# sclang starts itself, matched by the prefix path so SuperCollider.app's is never touched
-# (sclang runs it as .../Contents/Resources/../Resources/scsynth, hence the .*)
+# ours: what start wrote to the pids file, matron and sclang (children of ws-wrapper), and the
+# scsynth that sclang starts itself, matched by the prefix path so SuperCollider.app's is never
+# touched (sclang runs it as .../Contents/Resources/../Resources/scsynth, hence the .*)
 our_pids() {
   [ -f "$WE/pids" ] && cat "$WE/pids"
   pgrep -f "$WE/norns/$B/ws-wrapper/ws-wrapper" 2>/dev/null
   pgrep -f "$WE/norns/$B/matron/matron" 2>/dev/null
+  [ "$SCLANG" != none ] && pgrep -f "^$SCLANG" 2>/dev/null
   pgrep -f "$P/SuperCollider/SuperCollider.app/Contents/Resources/.*scsynth" 2>/dev/null
   return 0
 }
@@ -167,13 +171,11 @@ sleep 2
 echo $! >> "$WE/pids"
 sleep 1
 
-SCLANG=${GA_SCLANG:-$P/bin/sclang}
+# sclang inside ws-wrapper, as the device's norns-sclang service runs it ("-i maiden" too): its
+# REPL is on 5556, where maiden and maiden-repl look for it; this Mac only (GA_SC_WS_URL)
 start_sclang() {
-  rm -f "$WE/sclang.in"
-  mkfifo "$WE/sclang.in"
-  tail -f /dev/null > "$WE/sclang.in" &   # holds the fifo open, so sclang's stdin never ends
-  echo $! >> "$WE/pids"
-  "$SCLANG" < "$WE/sclang.in" >> "$WE/logs/sclang.log" 2>&1 &
+  "$WE/norns/$B/ws-wrapper/ws-wrapper" "${GA_SC_WS_URL:-ws://127.0.0.1:5556}" "$SCLANG" -i maiden \
+    >> "$WE/logs/sclang.log" 2>&1 < /dev/null &
   SCLANG_PID=$!
   echo $SCLANG_PID >> "$WE/pids"
 }
@@ -190,6 +192,7 @@ if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
     for _ in $(seq 1 30); do [ -f "$SCDIR/sclang_conf.yaml" ] && break; sleep 1; done
     sleep 1
     kill "$SCLANG_PID" 2>/dev/null
+    pkill -f "^$SCLANG" 2>/dev/null
     sleep 1
     echo "run-norns-mac.sh: first sclang boot stored the norns include paths, restarting it" >> "$WE/logs/sclang.log"
   fi
@@ -212,6 +215,27 @@ if [ "$FACE_PORT" != none ]; then
   FACE_PID=$!
   echo $FACE_PID >> "$WE/pids"
 fi
+# maiden, monome's web editor: scripts, the matron and sclang REPLs, and the community catalog.
+# Built by grey-area/mac/build-maiden.sh into the prefix. listen-local.py hands it a socket on
+# this Mac only, as systemd does on the device (maiden reads and writes all of dust, unchecked).
+MAIDEN_PORT=${GA_MAIDEN_PORT:-5559}
+MAIDEN_DIR="$P/maiden"
+if [ "$MAIDEN_PORT" != none ] && [ -x "$MAIDEN_DIR/maiden" ]; then
+  # what monome's project-setup.sh does on the device: the catalog sources go into dust/data,
+  # without replacing ones already there
+  mkdir -p "$U/data/sources" "$U/data/catalogs"
+  for f in "$MAIDEN_DIR"/dist/sources/*.json; do
+    [ -e "$U/data/sources/$(basename "$f")" ] || cp "$f" "$U/data/sources/"
+  done
+  nohup python3 "$N/grey-area/mac/listen-local.py" "$MAIDEN_PORT" "$MAIDEN_DIR/maiden" server --fd 3 \
+    --config "$MAIDEN_DIR/maiden.yaml" --app "$MAIDEN_DIR/app/build" --data "$WE/dust/" --doc "$N/doc" \
+    > "$WE/logs/maiden.log" 2>&1 < /dev/null &
+  MAIDEN_PID=$!
+  echo $MAIDEN_PID >> "$WE/pids"
+else
+  MAIDEN_PORT=none
+fi
+
 sleep "${GA_BOOT_WAIT:-8}"
 tail -5 "$WE/logs/matron.log"
 if [ "$FACE_PORT" != none ]; then
@@ -220,6 +244,13 @@ if [ "$FACE_PORT" != none ]; then
   else
     # most often the port is still held by an earlier run that wasn't stopped
     echo "run-norns-mac.sh: the face page server didn't start, see $WE/logs/face.log" >&2
+  fi
+fi
+if [ "$MAIDEN_PORT" != none ]; then
+  if kill -0 "$MAIDEN_PID" 2>/dev/null; then
+    echo "maiden: open http://127.0.0.1:$MAIDEN_PORT"
+  else
+    echo "run-norns-mac.sh: maiden didn't start, see $WE/logs/maiden.log" >&2
   fi
 fi
 echo "your files: $U"

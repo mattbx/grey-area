@@ -48,6 +48,7 @@ python3 $WAF build
 python3 $WAF test
 grey-area/phase0/run-norns-mac.sh                   # jackd (CoreAudio), crone, sclang + scsynth, matron; REPL on localhost:5555
 open http://127.0.0.1:5557                          # the face window (grey-area/face/README.md)
+open http://127.0.0.1:5559                          # maiden, once built (see "maiden" below)
 grey-area/phase0/run-norns-mac.sh "" stop            # saves norns' state first; "" restart does stop then start
 ```
 
@@ -60,6 +61,23 @@ To get a stack sample without turning on Developer Mode, re-sign matron with the
 For a quick check, SELECT > GREY-AREA-HELLO (`grey-area/scripts/hello`, copied into dust at each boot) plays PolyPerc: K2 plays a note, K3 starts a little tune, E2 sets the pitch and E3 the brightness.
 
 crone used to abort unless JACK had two physical inputs; it now connects what there is (none, or the one channel of a Mac's built-in microphone).
+
+## maiden
+
+maiden is monome's web editor for norns: browse and edit the scripts in your folder, run them, type into the matron and SuperCollider REPLs, and install scripts from the norns community catalog. It lives in its own repo (github.com/monome/maiden), so it is built once into the deps prefix rather than kept here:
+
+```
+brew install go node yarn
+grey-area/mac/build-maiden.sh          # clones maiden at the pinned commit next to the prefix, builds it into $GA_PREFIX/maiden
+```
+
+After that, `run-norns-mac.sh` starts it and prints `maiden: open http://127.0.0.1:5559`. The pin is maiden 1.1.6 plus one commit (5587f24, August 2023), the last before norns 260102, the release Matt's norns runs; later maiden commits follow norns' newer service layout. Not yet confirmed against the device: `curl http://norns.local/api/v1` names the version it runs.
+
+What is the same as on the device: the web app and the server, untouched; catalogs and their sources in `dust/data` (copied there on start, never replacing yours); the matron REPL on 5555 and the SuperCollider REPL on 5556. To match that, sclang now runs inside ws-wrapper with `-i maiden`, as the device's norns-sclang service runs it, and the face window's link moved from 5556 to 5558.
+
+What differs: maiden listens on this Mac only (127.0.0.1:5559, `GA_MAIDEN_PORT` moves it, `none` turns it off). On the device it gets its socket from systemd; here `grey-area/mac/listen-local.py` binds the port and hands it over the same way (`--fd 3`). maiden can read, write and delete anything in your folder and checks nothing, so it must not be reachable from the network. Its restart buttons for matron and SuperCollider ask systemd, which the Mac doesn't have, so they answer with an error; RESTART in the norns menu does the job.
+
+Ports in use, all on this Mac only: 5555 matron REPL, 5556 SuperCollider REPL, 5557 face page, 5558 face link, 5559 maiden.
 
 ## Your files and setup
 
