@@ -39,7 +39,7 @@ jobs:
           # the stock Linux build, as on the device (arm64): our changes must leave it working
           - { build: stock, arch: arm64, runner: ubuntu-24.04-arm, flags: --desktop }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
 
@@ -85,7 +85,7 @@ jobs:
   lua:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: install lua and luacheck
         run: |
           sudo apt-get update -qq
@@ -100,7 +100,7 @@ jobs:
     name: format and our tools
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: clang-format (norns' own style, via clang-format.sh)
         run: |
           sudo apt-get update -qq
