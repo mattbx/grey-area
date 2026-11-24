@@ -12,7 +12,8 @@
  * matron reaches it through serialosc and leaves its serial port alone, because serialosc
  * already has that port open and libmonome doesn't lock it (both reading it splits the
  * grid's bytes). With serialosc not running, grids are opened directly, as on the device.
- * GA_SERIALOSC=off never uses serialosc.
+ * GA_SERIALOSC=off never uses serialosc. Grey Area's own virtual devices (the face window's
+ * grid) answer the same list on another port and are always asked for.
  *
  * Order matches the device: dev_monitor_init() starts the thread, but it
  * waits until main() has called dev_monitor_scan() once, which adds whatever
@@ -177,7 +178,7 @@ static void scan_once(void) {
         use_serialosc = !(e != NULL && strcmp(e, "off") == 0);
     }
     // asked before taking the lock: it waits up to 150 ms for serialosc's replies
-    int ns = use_serialosc ? ga_serialosc_list(sosc, MAX_SERIALOSC) : -1;
+    int ns = ga_serialosc_list(sosc, MAX_SERIALOSC, use_serialosc);
     if (ns < 0) {
         ns = 0;
     }

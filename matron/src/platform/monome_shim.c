@@ -22,6 +22,9 @@
 #include <time.h>
 
 #define SERIALOSC_PORT "12002"
+// Grey Area's own virtual devices (the face window's grid, grey-area/mac/face-server.py)
+// answer the same /serialosc/list here, so they can run beside a real serialosc
+#define GA_DEVICES_PORT "12012"
 #define INFO_TIMEOUT_MS 1000
 
 struct ga_monome {
@@ -123,11 +126,12 @@ static int on_device(const char *path, const char *types, lo_arg **argv, int arg
     return 0;
 }
 
-int ga_serialosc_list(ga_serialosc_device_t *out, int max) {
+int ga_serialosc_list(ga_serialosc_device_t *out, int max, bool with_serialosc) {
     // one server for the life of matron: the device monitor asks twice a second
     static lo_server srv = NULL;
     static list_ctx_t ctx;
     static lo_address server_addr = NULL;
+    static lo_address ga_addr = NULL;
     if (srv == NULL) {
         srv = lo_server_new_with_proto(NULL, LO_UDP, lo_error_quiet);
         if (srv == NULL) {
@@ -135,6 +139,7 @@ int ga_serialosc_list(ga_serialosc_device_t *out, int max) {
         }
         lo_server_add_method(srv, "/serialosc/device", "ssi", on_device, &ctx);
         server_addr = lo_address_new("127.0.0.1", SERIALOSC_PORT);
+        ga_addr = lo_address_new("127.0.0.1", GA_DEVICES_PORT);
     }
     ctx.out = out;
     ctx.max = max;
@@ -143,7 +148,10 @@ int ga_serialosc_list(ga_serialosc_device_t *out, int max) {
         // drop late answers to the last ask
     }
     ctx.count = 0;
-    lo_send_from(server_addr, srv, LO_TT_IMMEDIATE, "/serialosc/list", "si", "127.0.0.1", lo_server_get_port(srv));
+    if (with_serialosc) {
+        lo_send_from(server_addr, srv, LO_TT_IMMEDIATE, "/serialosc/list", "si", "127.0.0.1", lo_server_get_port(srv));
+    }
+    lo_send_from(ga_addr, srv, LO_TT_IMMEDIATE, "/serialosc/list", "si", "127.0.0.1", lo_server_get_port(srv));
     // answers come within a millisecond or two on the same machine; stop 50 ms after the last
     long end = now_ms() + 150;
     while (now_ms() < end) {
