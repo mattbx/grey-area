@@ -70,16 +70,25 @@ def run(cmd):
 # ---- this Mac ----
 
 def usb_devices():
-    """(vendor, product, serial) for every USB device ioreg lists. macOS only."""
+    """(vendor, product, serial, ids) for every USB device ioreg lists; None off macOS, and
+    "error" if ioreg gave nothing readable (so that isn't mistaken for "nothing plugged in").
+    Asks for IOUSBHostDevice objects in the service plane: the old IOUSB plane can be empty on
+    Apple silicon. Falls back to that plane if the class finds nothing."""
     if not MAC:
         return None
-    raw = run(["ioreg", "-a", "-p", "IOUSB", "-l", "-w0"])
-    if not raw:
-        return []
-    try:
-        root = plistlib.loads(raw)
-    except Exception:
-        return []
+    roots = []
+    for cmd in (["ioreg", "-a", "-r", "-c", "IOUSBHostDevice", "-l", "-w0"],
+                ["ioreg", "-a", "-p", "IOUSB", "-l", "-w0"]):
+        raw = run(cmd)
+        if not raw.strip():
+            continue
+        try:
+            roots.append(plistlib.loads(raw))
+        except Exception:
+            continue
+        break
+    if not roots:
+        return "error"
     out = []
 
     def first(d, *keys):
@@ -97,14 +106,17 @@ def usb_devices():
                 vid, pid = node.get("idVendor"), node.get("idProduct")
                 ids = f"{vid:04x}:{pid:04x}" if isinstance(vid, int) and isinstance(pid, int) else "?"
                 serial = first(node, "USB Serial Number", "kUSBSerialNumberString") or ""
-                out.append((str(vendor or "?"), str(product or "?"), str(serial), ids))
+                entry = (str(vendor or "?"), str(product or "?"), str(serial), ids)
+                if entry not in out:
+                    out.append(entry)
             for child in node.get("IORegistryEntryChildren", []):
                 walk(child)
         elif isinstance(node, list):
             for n in node:
                 walk(n)
 
-    walk(root)
+    for root in roots:
+        walk(root)
     return out
 
 
@@ -231,6 +243,8 @@ def main():
     usb = usb_devices()
     if usb is None:
         print("  USB devices: (ioreg is macOS only)")
+    elif usb == "error":
+        print("  USB devices: ioreg gave nothing readable (please paste: ioreg -r -c IOUSBHostDevice | head -40)")
     elif not usb:
         print("  USB devices: none found")
     else:
