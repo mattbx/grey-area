@@ -149,6 +149,21 @@ It lists the Mac's USB devices and serial ports with the programs that have each
 
 Going through serialosc instead, so the grid can be shared with Max, is a later option (plan section 6.5).
 
+**Checks**, with Grey Area started (both clear any loaded script first):
+
+```
+python3 grey-area/mac/norns-lua.py --until "check done" --timeout 40 "norns.script.clear() dofile(_path.home..'/norns/grey-area/phase0/scenarios/lua/grid_check.lua')"
+python3 grey-area/mac/norns-lua.py --until "check done" --timeout 40 "norns.script.clear() dofile(_path.home..'/norns/grey-area/phase0/scenarios/lua/midi_check.lua')"
+```
+
+`grid_check.lua` lights a brightness ramp, then for 20 s lights and prints every key you press and counts presses against releases. `midi_check.lua` sends CC 0-15 on channel 1 as a ramp (a Midi Fighter Twister's rings show it) and prints every message that comes in for 20 s.
+
+**Tried on Matt's Mac (2026-11-24):**
+- A monome grid 128 (FTDI, 2016-18, `/dev/cu.usbserial-m1001240`): found with no changes to the PR 1 scan, 16x8 on port 1, keys and LEDs in the right places, 16 brightness levels, every press with its release, awake with the grid the same as on the norns.
+- A Midi Fighter Twister, plugged into the AudioFuse's USB hub: MIDI port 1, CCs in (861 in 20 s, no gaps seen), CCs out (the rings follow). The AudioFuse's own MIDI shows up too, on port 2. Knobs set to the Twister's relative encoder mode send only 63 and 65 and their rings don't follow a value; that's the Twister's setup, not Grey Area.
+- Plugging in and out while running: the grid came back by itself under awake (as a new device on the same port), and the Twister left (its MIDI port kept the name, "not connected", as on a norns) and came back on port 1.
+- Not tried yet: an arc (none on hand) and serialosc running alongside (it was not running).
+
 ## Results (2026-11-23)
 
 - C tests 10 of 10, Lua tests all pass.

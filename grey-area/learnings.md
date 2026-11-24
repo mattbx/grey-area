@@ -122,6 +122,15 @@ Diary entries and things the code already says don't belong here.
   installer runs it as a user agent that is started again when it exits. (C1, unconfirmed:
   `devices` prints the label it finds.)
 
+- **When a MIDI controller's knob sends only 63 and 65, it is in relative (encoder) mode**: 63
+  is one step down, 65 one step up, so it has no value for an LED ring or a norns param to
+  follow. On Matt's Twister two knobs did that while the rest sent 0-127; it's the controller's
+  setup (Midi Fighter Utility), not Grey Area. `midi_check.lua` prints the raw values. (C1)
+- **When you test a check against real hands, let a held key finish.** grid_check's first run
+  counted 36 presses and 35 releases: the last press landed as the 20 s ended and its release
+  came after the handler was gone. A false alarm from the check, fixed by waiting for held keys.
+  (C1)
+
 ## Debugging
 
 - **When you test anything by hand, run `run-norns-mac.sh "" logs` in a second Terminal.** It
