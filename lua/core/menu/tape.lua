@@ -2,6 +2,7 @@ local fileselect = require 'fileselect'
 local textentry = require 'textentry'
 local listselect = require 'listselect'
 local util = require 'util'
+local grey_area = require 'grey_area'
 
 -- ensure audio.tape has been initialized
 assert(audio and audio.tape and audio.tape.constants,
@@ -258,7 +259,7 @@ local function draw_play_file_info()
 
   screen.level(2)
   screen.move(0, 10)
-  screen.text(m.play.file)
+  screen.text(grey_area.fit(m.play.file, "PLAY", 128))
 
   -- position and length
   screen.move(0, 24)
@@ -322,7 +323,7 @@ local function draw_rec_file_info()
   if rec_state ~= C.TAPE_REC_STATE_EMPTY and rec_file then
     screen.level(1)
     screen.move(0, 48)
-    screen.text(rec_file)
+    screen.text(grey_area.fit(rec_file, "REC", 128))
     screen.level(2)
     screen.move(0, 62)
     screen.text(m.rec.pos_str)

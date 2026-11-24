@@ -1,5 +1,6 @@
 local fileselect = require 'fileselect'
 local textentry = require 'textentry'
+local grey_area = require 'grey_area'
 
 local mSELECT = 0
 local mEDIT = 1
@@ -487,7 +488,7 @@ m.redraw = function()
               screen.fill()
             end
           else
-            screen.text_right(params:string(p))
+            screen.text_right(grey_area.fit(params:string(p), params:get_name(p), 127))
           end
         end
       end
