@@ -18,7 +18,7 @@
 // - GLOW: GS1 is 0, but the panel still pre-charges any lit pixel, so level 1
 //   shows on the device. The amount is a guess until we photograph the real
 //   screen (grey-area/phase0/scenarios/photo.json). It was 0.004, which left
-//   level 1 all but black; Matt sees awake's level-1 lines clearly on his norns,
+//   level 1 all but black; awake's level-1 lines show clearly on the reference norns,
 //   so it is now 0.03 (level 1 about a third of level 2's light). ?glow=N on the
 //   face page overrides it, to match the device by eye side by side.
 // - NOT MODELLED YET: pre-charge (screen.brightness, SYSTEM > DISPLAY

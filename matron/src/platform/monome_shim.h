@@ -36,7 +36,7 @@ void ga_serialosc_remember(const char *path, const char *id, const char *type);
 int ga_serialosc_is_path(const char *path);
 
 typedef struct {
-    char id[64];   // serial, e.g. m1001240
+    char id[64];   // serial, e.g. m1000000
     char type[64]; // e.g. "monome 128", "monome arc 4"
     int port;      // the device's own OSC port
 } ga_serialosc_device_t;

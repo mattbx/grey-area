@@ -1,6 +1,6 @@
 # norns emulator - phase 0 kit
 
-The reference rig from the plan (project files `research/norns-emulator-plan.md`), phase 0: stock norns `v2.9.4` (Matt's 260102) built and booted off the device, and a parity driver that runs the same scripted scenario on the real norns and on the build, then compares the screens.
+The reference rig from the plan (project files `research/norns-emulator-plan.md`), phase 0: stock norns `v2.9.4` (release 260102, as on the reference device) built and booted off the device, and a parity driver that runs the same scripted scenario on the real norns and on the build, then compares the screens.
 
 Now part of Grey Area (this repo). A copy also lives in project files `norns-emu/phase0/`. The kit is our own code; the patch is a diff against monome's GPL-3 sources, and the same change is a commit on this repo's branch.
 
@@ -18,7 +18,7 @@ Now part of Grey Area (this repo). A copy also lives in project files `norns-emu
 | `scenarios/photo.json` + `scenarios/lua/parity_photo.lua` | Leaves a still test pattern on the screen, for photos |
 | `scenarios/draw.json` | Direct drawing: the 16 levels, lines with aa off and on, norns.ttf text at whole, half and 3/8 pixel positions |
 | `runs/cloud-c116/` | The cloud build's runs of both scenarios (Cairo 1.16), ready to compare against the device |
-| `runs/device-menu/`, `runs/device-draw/` | The device's own runs of both screen scenarios (Matt's norns, 260102): the reference the builds are compared against |
+| `runs/device-menu/`, `runs/device-draw/` | The device's own runs of both screen scenarios (the reference norns, 260102): the reference the builds are compared against |
 | `runs/device-audio/`, `runs/cloud-audio-1/` | The audio scenario on the device and in the cloud; `runs/device-vs-cloud-audio.txt` is the comparison (a second cloud take, the null case, stayed in project files) |
 | `runs/cloud-c118-draw/` | The same draw run on Ubuntu's Cairo 1.18, kept to show the difference |
 | `text-118-vs-116.png` | That difference, side by side |
@@ -31,12 +31,12 @@ Now part of Grey Area (this repo). A copy also lives in project files `norns-emu
 - **Screens:** the parity driver captures 13 screens. Between Ubuntu's Cairo 1.18 and the device's 1.16, the menu and the shape screens are identical, and **only text at fractional positions differs (150 px)**: 1.18 draws it bold, 1.16 draws it crisp and one pixel along. That is the Weft finding again, now seen inside real matron, and why the build links 1.16.
 
 - **Null case:** a second cloud run of both scenarios is identical to the first (13 of 13 screens), so the driver itself is deterministic.
-- **Device run (2026-11-23, Matt's official norns, 260102, run from his Mac): all 13 screens identical to the cloud build, 0 pixels different.** That includes the 16 levels, aa-on lines and circle, and norns.ttf text at half and 3/8 pixel positions, so the cloud build with Cairo 1.16.0 and FreeType 2.10.4 draws exactly what the device draws. Menu behaviour matches too (the first E2 detent on the home menu doesn't move the selection on either side).
+- **Device run (2026-11-23, the reference norns, 260102, run from the test Mac): all 13 screens identical to the cloud build, 0 pixels different.** That includes the 16 levels, aa-on lines and circle, and norns.ttf text at half and 3/8 pixel positions, so the cloud build with Cairo 1.16.0 and FreeType 2.10.4 draws exactly what the device draws. Menu behaviour matches too (the first E2 detent on the home menu doesn't move the selection on either side).
 - **First device run lesson:** the first attempt differed on every screen, and none of it was drawing. A running norns keeps menu state between sessions: the stats view (K2 on the home menu), the remembered home position, and the open panel (the MIX page redraws its meters continuously and painted over the test drawing). The scenarios now reset that state first, and the draw scenario loads an empty test script (`dust/code/parity/parity.lua`) and closes the menu before drawing, then clears the script at the end.
 
 ## Audio and timing (2026-11-23, device and cloud)
 
-`scenarios/audio.json` loads a test script (engine PolyPerc), mutes the outputs and records through crone's tape, which taps the mix before the output level, so nothing is heard. Cleanup clears the script and runs `params:bang()`, which re-applies the device's own mix (it lives in `norns.state.mix`, which the test never touches). On Matt's norns it came back as before: output -7.57 dB, reverb on, compressor off.
+`scenarios/audio.json` loads a test script (engine PolyPerc), mutes the outputs and records through crone's tape, which taps the mix before the output level, so nothing is heard. Cleanup clears the script and runs `params:bang()`, which re-applies the device's own mix (it lives in `norns.state.mix`, which the test never touches). On the reference norns it came back as before: output -7.57 dB, reverb on, compressor off.
 
 - **softcut: bit-identical, device vs cloud.** A 0.5 s burst of integer noise played at rates 1, 0.5, -1 and 1.37: every sample of all four passes matches (0 LSB of 24-bit). At rates 1 and -1 the output is the noise itself times 0.707099 (centre pan), residual -130 dB, so the interpolation passes whole samples through untouched.
 - **Engine (PolyPerc in scsynth): -134 dB residual**, 99.5 % of samples bit-identical; the rest differ by about 1 LSB of 24-bit (ARM vs x86 floating point and maths library). Every note is bit-identical to every other note in the same run, on both sides.
@@ -44,7 +44,7 @@ Now part of Grey Area (this repo). A copy also lives in project files `norns-emu
 - **Lua timing.** `clock.sleep(0.01)` wakes every 10.674 ms on average (sd 0.05): sleep doesn't correct for its own overshoot, so loops built on it run slow by about 0.67 ms per wake on the device (0.88 in the cloud). `metro` at 10 ms averages 10.000 ms (sd 0.025) with no drift. The emulator has to keep both behaviours.
 - **JACK on the device:** `jackd -R -P 95 -d alsa -d hw:sndrpimonome -r 48000 -n 3 -p 128 -S -s`. ALSA period 128, buffer 384, **S16_LE (16-bit) at the codec** both ways. JACK reports 384 frames (8 ms) playback and 128 frames (2.7 ms) capture latency, so 10.7 ms round trip before the codec's own converter delay. Measuring that needs a cable from output to input; optional.
 - **Device:** Raspberry Pi Compute Module 3+, 4 cores, armv7l, kernel 5.10.92, governor `performance`.
-- **Cloud caveats:** the null case (two cloud runs) is bit-identical for softcut. In one cloud engine take a single 128-frame period came out wrong (scsynth missed its deadline, since containers get no real-time scheduling). The device take has no such glitch. Matt's installed mods (fx mods) didn't change the result.
+- **Cloud caveats:** the null case (two cloud runs) is bit-identical for softcut. In one cloud engine take a single 128-frame period came out wrong (scsynth missed its deadline, since containers get no real-time scheduling). The device take has no such glitch. The reference norns' installed mods (fx mods) didn't change the result.
 
 ```sh
 python3 parity.py run scenarios/audio.json --host norns.local --out runs/device/audio

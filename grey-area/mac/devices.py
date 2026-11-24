@@ -257,7 +257,7 @@ def main():
         print("  serial ports: none (a grid or arc shows up here as /dev/cu.usb...)")
     for port in ports:
         # a Mac serial device has two nodes, cu.* and tty.*. matron opens cu; serialosc-device
-        # never showed on cu on Matt's Mac (2026-11-24), so look at tty too
+        # never showed on cu on the test Mac (2026-11-24), so look at tty too
         held = holders(port)
         tty = port.replace("/dev/cu.", "/dev/tty.", 1)
         if tty != port and os.path.exists(tty):
