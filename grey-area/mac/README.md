@@ -165,7 +165,7 @@ python3 grey-area/mac/norns-lua.py --until "check done" --timeout 40 "norns.scri
 - A monome grid 128 (FTDI, 2016-18, `/dev/cu.usbserial-m1001240`): found with no changes to the PR 1 scan, 16x8 on port 1, keys and LEDs in the right places, 16 brightness levels, every press with its release, awake with the grid the same as on the norns.
 - A Midi Fighter Twister, plugged into the AudioFuse's USB hub: MIDI port 1, CCs in (861 in 20 s, no gaps seen), CCs out (the rings follow). The AudioFuse's own MIDI shows up too, on port 2. Knobs set to the Twister's relative encoder mode send only 63 and 65 and their rings don't follow a value; that's the Twister's setup, not Grey Area.
 - Plugging in and out while running: the grid came back by itself under awake (as a new device on the same port), and the Twister left (its MIDI port kept the name, "not connected", as on a norns) and came back on port 1.
-- Grid through serialosc (Homebrew serialosc, 2026-11-24): after a replug, matron dropped the direct port and claimed the grid through serialosc (16x8, prefix /monome), still on port 1.
+- Grid through serialosc (Homebrew serialosc, 2026-11-24): after a replug, matron dropped the direct port and claimed the grid through serialosc (16x8, prefix /monome), still on port 1. grid_check: ramp right, 43 presses and 43 releases, keys right; awake plays as on the device. Taking turns with another app not tried yet (no Max installed).
 - Not tried yet on hardware: an arc (none on hand; tried in the cloud against `fake-serialosc.py`: rings, deltas and presses).
 
 ## Results (2026-11-23)
