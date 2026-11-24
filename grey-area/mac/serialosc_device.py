@@ -12,6 +12,10 @@ virtual grid has no fixed way up, so it is simply drawn that way round.
 Grid LED messages handled (serialosc's grid set, levels and on/off): led/level/map,
 led/level/set, led/level/all, led/level/row, led/level/col, led/set, led/all, led/map,
 led/row, led/col, led/intensity. matron sends only level/map and intensity.
+
+An arc keeps 64 LEDs per ring, levels 0-15, LED 0 at the top and counting clockwise (serialosc's
+ring set: ring/set, ring/all, ring/map, ring/range, plus ring/intensity, which matron sends).
+Rings past the arc's own (ring 2 and 3 on an arc 2) are ignored, as on the hardware.
 """
 import socket
 import struct
@@ -61,13 +65,15 @@ def parse(data):
 
 
 class Device:
-    """A grid (cols x rows) or an arc (0 x 0, as serialosc reports arcs) on its own UDP port.
+    """A grid (cols x rows) or an arc (0 x 0, as serialosc reports arcs, with rings
+    encoders) on its own UDP port.
 
     on_led() is called (on the caller's thread of handle()) after any LED change;
     on_msg(rest, args) after any message under the prefix, for logging.
     """
 
-    def __init__(self, dev_id, dev_type, cols, rows, prefix="/monome", on_led=None, on_msg=None, on_sys=None):
+    def __init__(self, dev_id, dev_type, cols, rows, prefix="/monome", on_led=None, on_msg=None, on_sys=None,
+                 rings=0):
         self.id, self.type = dev_id, dev_type
         self.cols0, self.rows0 = cols, rows
         self.host, self.port, self.prefix, self.rotation = "127.0.0.1", 8000, prefix, 0
@@ -75,7 +81,8 @@ class Device:
         self.claimed = False  # some app has sent /sys/port since this device appeared
         self.on_led, self.on_msg, self.on_sys = on_led, on_msg, on_sys
         self.lock = threading.Lock()
-        self.levels = [0] * (cols * rows)
+        self.rings = rings if cols == 0 else 0  # an arc's encoders; its LEDs are 64 per ring
+        self.levels = [0] * (cols * rows) if cols else [0] * (64 * self.rings)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))
         self.dev_port = self.sock.getsockname()[1]
@@ -128,6 +135,8 @@ class Device:
             rest = addr[len(self.prefix) + 1:]
             if rest.startswith("grid/led/") and self.cols0 > 0:
                 self.grid_led(rest[len("grid/led/"):], args)
+            elif rest.startswith("ring/") and self.rings > 0:
+                self.ring_led(rest[len("ring/"):], args)
             if self.on_msg:
                 self.on_msg(rest, args)
         elif self.on_msg:
@@ -157,7 +166,7 @@ class Device:
             self.prefix = str(args[0])
         elif addr == "/sys/rotation" and args:
             r = int(args[0])
-            if r in (0, 90, 180, 270) and r != self.rotation:
+            if r in (0, 90, 180, 270) and r != self.rotation and self.cols0 > 0:
                 with self.lock:
                     self.rotation = r
                     self.levels = [0] * (self.cols0 * self.rows0)
@@ -221,6 +230,41 @@ class Device:
                 for i, bits in enumerate(args[2:]):
                     for r in range(8):
                         put(x, y0 + i * 8 + r, 15 if bits & (1 << r) else 0)
+            elif what == "intensity" and ints(1):
+                v = max(0, min(15, args[0]))
+                if v != self.intensity:
+                    self.intensity, changed = v, True
+        if changed and self.on_led:
+            self.on_led()
+
+    def ring_led(self, what, args):
+        changed = False
+        with self.lock:
+            def ints(n):
+                return len(args) >= n and all(isinstance(a, int) for a in args[:n])
+
+            def put(n, x, v):
+                nonlocal changed
+                if 0 <= n < self.rings:
+                    i = n * 64 + x % 64
+                    v = max(0, min(15, int(v)))
+                    if self.levels[i] != v:
+                        self.levels[i] = v
+                        changed = True
+
+            if what == "set" and ints(3):
+                put(args[0], args[1], args[2])
+            elif what == "all" and ints(2):
+                for x in range(64):
+                    put(args[0], x, args[1])
+            elif what == "map" and ints(65):
+                for x in range(64):
+                    put(args[0], x, args[1 + x])
+            elif what == "range" and ints(4):
+                # x1 to x2 inclusive, clockwise, wrapping past 63 back to 0 (serialosc's ring/range)
+                x1, x2 = args[1] % 64, args[2] % 64
+                for k in range((x2 - x1) % 64 + 1):
+                    put(args[0], x1 + k, args[3])
             elif what == "intensity" and ints(1):
                 v = max(0, min(15, args[0]))
                 if v != self.intensity:

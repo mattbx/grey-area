@@ -152,7 +152,7 @@ It lists the Mac's USB devices and serial ports with the programs that have each
 - **Taking turns.** That's serialosc's model: a grid sends its keys to the app that claimed it last. Grey Area claims a grid when it appears. If Max (or another app) takes it, unplug and replug the grid to bring it back. Grey Area doesn't change serialosc's prefix for the grid (serialosc saves it per grid, and other apps may rely on it); it reads it and uses it.
 - To stop serialosc instead: the monome installer runs it as a launchd agent that restarts when it quits, so killing it isn't enough. `devices` prints the agent's label and the command, usually `launchctl bootout gui/$(id -u)/org.monome.serialosc` (it starts again at the next login). Installed with Homebrew: `brew services stop serialosc`.
 
-**A virtual grid** (64, 128 or 256) can go under the face window: see `grey-area/face/README.md`, "Virtual grid". Scripts see it as "monome 128 virtual", beside any real grid and with or without serialosc running.
+**A virtual grid** (64, 128 or 256) and **a virtual arc** (2 or 4) can go under the face window: see `grey-area/face/README.md`, "Virtual grid" and "Virtual arc". Scripts see them as "monome 128 virtual" and "monome arc 4 virtual", beside any real grid or arc and with or without serialosc running.
 
 **Without hardware:** `grey-area/mac/fake-serialosc.py` stands in for serialosc with one grid (or `--type "monome arc 4" --size 0 0` for an arc): it prints every LED message Grey Area sends, and `key X Y S`, `enc N D` or `enckey N S` typed into it send presses and turns (0-based, as serialosc's are). It takes serialosc's port, so quit the real one first.
 

@@ -41,6 +41,16 @@ Under the files bar, **virtual grid: off · 64 · 128 · 256** puts a monome gri
 
 How: face-server.py runs the grid as a serialosc device (`grey-area/mac/serialosc_device.py`, shared with `fake-serialosc.py`) and answers serialosc's `/serialosc/list` on UDP `127.0.0.1:12012`, where matron asks besides serialosc's own 12002 (`matron/src/platform/monome_shim.c`). So matron opens it the same way as a real grid through serialosc and has no grid code of its own, and the virtual grid works beside a running serialosc and a real grid. The page reads the LEDs from `GET /api/grid/events` (server-sent events, at most 60 updates a second) and presses keys with `POST /api/grid/key`. If 12012 is taken (a second Grey Area), there is no virtual grid and the bar stays hidden.
 
+## Virtual arc
+
+Under the grid bar, **virtual arc: off · 2 · 4** puts a monome arc under the norns (`arc.js`), the same way: scripts see "monome arc 2/4 virtual" in `arc.devices`, on the first free arc port, and it can be on together with the virtual grid. Its rings draw 64 LEDs each, LED 0 at the top counting clockwise, with the same levels and colours as the grid.
+
+- **Turn a ring** with the scroll wheel or a trackpad over it, the same way round as the face's knobs (about a full turn per 1000 px of scroll), or by dragging around it, which follows the pointer's angle one to one. A turn is 1024 ticks, as on a real arc.
+- **Push a ring** by clicking its middle; shift-click latches the push. Arcs differ in their keys, so **push: each ring · one key · none** on the bar picks which arc it acts like: each ring is the 2011 arc (a key in each encoder, keys 1-4, the default), one key is the 2025 arc (any middle sends key 1), none is the 2012, 2016 and 2019 arcs (no keys; the middle turns like the rest). The choice is remembered in the browser. Editions per monome's norns study 4b.
+- Big turns reach matron as several deltas of at most 8 ticks (`ARC_MAX_STEP` in face-server.py), because a real arc reports small deltas often and some scripts act once per delta. 8 is a guess, not measured on an arc.
+
+The page turns rings with `POST /api/arc/enc?n=&d=`, pushes with `POST /api/arc/key`, and reads the rings from `GET /api/arc/events`. The arc is listed on 12012 beside the grid, one `/serialosc/device` answer each.
+
 ## The link
 
 matron's portable build listens on `ws://127.0.0.1:5558` (`GA_FACE_URL` changes it, `none` turns it off), a nanomsg bus socket like the REPL's. See `matron/src/platform/face_link.h`.
