@@ -25,7 +25,9 @@ const WIDTH = { 2: 380, 4: 760 }; // px at most, as wide as the grid 64 and 128
 const TICKS = 1024; // a real arc's encoders: ticks per turn
 const TICKS_PER_PX = 1; // scroll: about a full turn per 1000 px, close to the face's knobs
 const CELL = 100; // each ring's square in the SVG
-const R_LED = 38; // radius of the LED circle
+const R_LED_IN = 29; // each LED is a thin rounded bar pointing out from the middle,
+const R_LED_OUT = 39; // from this radius to this one, as on a real arc
+const LED_W = 1.6; // its width
 const R_CAP = 22; // the middle: click here to push
 const NS = "http://www.w3.org/2000/svg";
 
@@ -219,8 +221,15 @@ function build(/** @type {number} */ n) {
     const cx = (r + 0.5) * CELL, cy = CELL / 2;
     // LED 0 at the top, counting clockwise, as on the hardware
     for (let i = 0; i < 64; i++) {
-      const a = (i / 64) * 2 * Math.PI;
-      const dot = el("circle", { class: "led", cx: cx + R_LED * Math.sin(a), cy: cy - R_LED * Math.cos(a), r: 1.55 });
+      const dot = el("rect", {
+        class: "led",
+        x: cx - LED_W / 2,
+        y: cy - R_LED_OUT,
+        width: LED_W,
+        height: R_LED_OUT - R_LED_IN,
+        rx: LED_W / 2,
+        transform: `rotate(${(i * 360) / 64} ${cx} ${cy})`,
+      });
       frag.appendChild(dot);
       leds.push(dot);
       shown.push(-1);
