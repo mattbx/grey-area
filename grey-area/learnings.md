@@ -97,6 +97,14 @@ Diary entries and things the code already says don't belong here.
   norns-config.sc only in the macOS folder, so the cloud's sclang never compiled norns' classes
   and matron stopped at "SUPERCOLLIDER FAIL". (This PR)
 
+- **When a level looks wrong after a chain of stages, measure each stage on its own.** A 0.5
+  sine looped in with ga-input recorded into softcut at 0.593 (+1.5 dB) on both channels, a
+  constant error; jack_rec on ga-input's own ports read 0.4999, so the gain is in norns' input to
+  softcut path, stock code, not ours (not yet compared with the device). Stopped there.
+- **When a helper you start must find JACK, let it retry for a few seconds.** ga-input once
+  failed with "jack server is not running" (status 0x11) on a first boot although jackd and
+  crone were up; the next start was fine. It now tries for 10 s.
+
 ## Debugging
 
 - **When you test anything by hand, run `run-norns-mac.sh "" logs` in a second Terminal.** It

@@ -35,6 +35,10 @@ B=${NORNS_BUILD:-build-mac}
 P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
 U=${GA_USER_DIR:-$HOME/Documents/Grey Area}
 SCLANG=${GA_SCLANG:-$P/bin/sclang}
+# the default sound for GA_INPUT=file (below): sc-kit's piano loop, which the SuperCollider
+# playgrounds use too, if sc-kit is next to this clone; else the wave in monome's common audio
+INPUT_FILE=${GA_INPUT_FILE:-$HOME/Github/audio-apps/sc-kit/audio/piano-loop.wav}
+[ -n "${GA_INPUT_FILE:-}" ] || [ -f "$INPUT_FILE" ] || INPUT_FILE="$U/audio/common/waves/01.wav"
 
 # norns saves its state (the last script, the mix and reverb, the clock) only on SLEEP or
 # RESTART, and next time resumes the last script only if it was saved that way. matron has no
@@ -64,6 +68,7 @@ our_pids() {
   [ -f "$WE/pids" ] && cat "$WE/pids"
   pgrep -f "^jackd -d (coreaudio|dummy) -r 48000 -p 128" 2>/dev/null
   pgrep -f "$WE/norns/$B/crone/crone" 2>/dev/null
+  pgrep -f "^$WE/bin/ga-input" 2>/dev/null
   pgrep -f "$WE/norns/$B/ws-wrapper/ws-wrapper" 2>/dev/null
   pgrep -f "$WE/norns/$B/matron/matron" 2>/dev/null
   [ "$SCLANG" != none ] && pgrep -f "^$SCLANG" 2>/dev/null
@@ -245,6 +250,31 @@ sleep 2
 "$WE/norns/$B/crone/crone" > "$WE/logs/crone.log" 2>&1 &
 echo $! >> "$WE/pids"
 sleep 1
+
+# norns' inputs: silent unless GA_MIC=on, as above. GA_INPUT=file loops a sound file into them
+# instead, like a cable from another instrument, so loopers and delays have something to work
+# on: GA_INPUT_FILE picks the file (default: sc-kit's piano loop, else the wave loop in monome's
+# common audio; any rate, mono or stereo). It is
+# grey-area/mac/ga-input.c, a small JACK client, built here into <work dir>/bin when missing
+# or older than its source (needs pkg-config, jack and libsndfile, which the norns build has).
+# With GA_MIC=on too, both are heard.
+if [ "${GA_INPUT:-none}" = file ]; then
+  GI="$WE/bin/ga-input"
+  if [ ! -x "$GI" ] || [ "$N/grey-area/mac/ga-input.c" -nt "$GI" ]; then
+    mkdir -p "$WE/bin"
+    # shellcheck disable=SC2046
+    cc -O2 -o "$GI" "$N/grey-area/mac/ga-input.c" $(pkg-config --cflags --libs jack sndfile) -lm \
+      > "$WE/logs/ga-input.log" 2>&1 || echo "run-norns-mac.sh: couldn't build ga-input, see $WE/logs/ga-input.log" >&2
+  fi
+  if [ -x "$GI" ] && [ -f "$INPUT_FILE" ]; then
+    "$GI" "$INPUT_FILE" >> "$WE/logs/ga-input.log" 2>&1 &
+    echo $! >> "$WE/pids"
+  else
+    echo "run-norns-mac.sh: GA_INPUT=file, but no file at $INPUT_FILE (GA_INPUT_FILE names one); inputs stay silent" >&2
+  fi
+elif [ "${GA_INPUT:-none}" != none ]; then
+  echo "run-norns-mac.sh: GA_INPUT is file or none" >&2
+fi
 
 # sclang inside ws-wrapper, as the device's norns-sclang service runs it ("-i maiden" too): its
 # REPL is on 5556, where maiden and maiden-repl look for it; this Mac only (GA_SC_WS_URL)

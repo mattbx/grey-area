@@ -123,7 +123,9 @@ TAPE and scripts that load sound files work as on the device: crone and matron r
   ```
   python3 grey-area/mac/norns-lua.py --until "check done" --timeout 20 "dofile(_path.home..'/norns/grey-area/phase0/scenarios/lua/audio_files_check.lua')"
   ```
-- **With the microphone off** (the default), norns' inputs are silent. TAPE still records the output, and scripts that play files work fully; scripts that record or process the input (loopers, delays) run but hear silence. `GA_MIC=on` opens the Mac's input.
+- **With the microphone off** (the default), norns' inputs are silent. TAPE still records the output, and scripts that play files work fully; scripts that record or process the input (loopers, delays) run but hear silence. Two ways to feed them:
+  - **A sound file as the input:** `GA_INPUT=file grey-area/phase0/run-norns-mac.sh` loops a sound file into norns' inputs, as if another instrument were plugged in. The default is sc-kit's piano loop (the SuperCollider playgrounds' default too), or monome's common wave if sc-kit isn't in `~/Github/audio-apps`. `GA_INPUT_FILE=/path/to/any.wav` picks another file; any sample rate (it is converted to 48 kHz), mono or stereo, up to 5 minutes. It's `grey-area/mac/ga-input.c`, a small JACK client that the run script builds on first use.
+  - **The Mac's microphone:** `GA_MIC=on` (macOS may ask to let Terminal use it). With both set, you hear both.
 
 If iCloud's "Desktop & Documents" is on, the folder syncs, and "Optimize Mac Storage" can leave a file in the cloud until it is opened, which then waits for the download (not checked yet with norns: a long sample might stall a script's load). If that bites, turn optimizing off or set `GA_USER_DIR` to a folder outside Documents.
 
