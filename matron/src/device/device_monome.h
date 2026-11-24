@@ -6,6 +6,10 @@
 
 #include "device_common.h"
 #include <monome.h>
+#if defined(NORNS_PORTABLE)
+// emulator port: grids through serialosc when it runs (see platform/monome_shim.h)
+#include "platform/monome_shim.h"
+#endif
 
 typedef enum {
     DEVICE_MONOME_TYPE_GRID,

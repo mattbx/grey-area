@@ -8,6 +8,12 @@
  * removed through device_list, exactly as the udev monitor does, and serial
  * ports are told apart with the same tests (is_dev_monome_grid, is_dev_crow).
  *
+ * serialosc (portable builds only, platform/monome_shim.h): when serialosc lists a grid or arc,
+ * matron reaches it through serialosc and leaves its serial port alone, because serialosc
+ * already has that port open and libmonome doesn't lock it (both reading it splits the
+ * grid's bytes). With serialosc not running, grids are opened directly, as on the device.
+ * GA_SERIALOSC=off never uses serialosc.
+ *
  * Order matches the device: dev_monitor_init() starts the thread, but it
  * waits until main() has called dev_monitor_scan() once, which adds whatever
  * is plugged in at startup before the Lua startup handlers run.
@@ -24,11 +30,13 @@
 #include "device_monitor.h"
 #include "events.h"
 #include "platform/midi_backend.h"
+#include "platform/monome_shim.h"
 #include "platform/psleep.h"
 #include "platform/serial_scan.h"
 
 #define MAX_KNOWN 64
 #define MAX_SERIAL 32
+#define MAX_SERIALOSC 16
 #define POLL_NS 500000000L
 
 typedef struct {
@@ -108,6 +116,15 @@ static void add_serial(const serial_info_t *si) {
     }
 }
 
+static void mark_midi(const char *path, char *name, void *ctx) {
+    (void)ctx;
+    known_t *k = find(DEV_TYPE_MIDI, path);
+    if (k != NULL) {
+        k->seen = true;
+    }
+    free(name);
+}
+
 static void add_midi(const char *path, char *name, void *ctx) {
     (void)ctx;
     if (!remember(DEV_TYPE_MIDI, path)) {
@@ -118,18 +135,71 @@ static void add_midi(const char *path, char *name, void *ctx) {
     dev_list_add(DEV_TYPE_MIDI, path, name, NULL);
 }
 
+// the serial port of a device serialosc offers (it has the port open): leave it to serialosc
+static bool held_by_serialosc(const serial_info_t *si, const ga_serialosc_device_t *sosc, int n) {
+    if (!is_monome(si) || si->serial[0] == '\0') {
+        return false;
+    }
+    for (int i = 0; i < n; i++) {
+        if (strcmp(sosc[i].id, si->serial) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void add_serialosc(const ga_serialosc_device_t *d) {
+    char path[GA_SERIALOSC_PATH_MAX];
+    ga_serialosc_path(d->port, path, sizeof(path));
+    ga_serialosc_remember(path, d->id, d->type);
+    if (!remember(DEV_TYPE_MONOME, path)) {
+        return;
+    }
+    fprintf(stderr, "dev_monitor: %s %s through serialosc (port %d)\n", d->type, d->id, d->port);
+    dev_list_add(DEV_TYPE_MONOME, path, strdup(d->type), NULL);
+}
+
 static void scan_once(void) {
     static serial_info_t serial[MAX_SERIAL];
+    static ga_serialosc_device_t sosc[MAX_SERIALOSC];
+    static int use_serialosc = -1;
+    if (use_serialosc < 0) {
+        const char *e = getenv("GA_SERIALOSC");
+        use_serialosc = !(e != NULL && strcmp(e, "off") == 0);
+    }
+    // asked before taking the lock: it waits up to 150 ms for serialosc's replies
+    int ns = use_serialosc ? ga_serialosc_list(sosc, MAX_SERIALOSC) : -1;
+    if (ns < 0) {
+        ns = 0;
+    }
     pthread_mutex_lock(&lock);
     for (int i = 0; i < known_count; i++) {
         known[i].seen = false;
     }
     int n = serial_scan(serial, MAX_SERIAL);
+    // a grid moving between direct and serialosc is removed before it is added the other way,
+    // so Lua never sees the same grid twice: mark what is still here first, add the rest after
     for (int i = 0; i < n; i++) {
-        add_serial(&serial[i]);
+        if (held_by_serialosc(&serial[i], sosc, ns)) {
+            continue;
+        }
+        device_t type = is_monome(&serial[i]) ? DEV_TYPE_MONOME : is_crow(&serial[i]) ? DEV_TYPE_CROW
+                                                                                    : DEV_TYPE_SERIAL;
+        known_t *k = find(type, serial[i].path);
+        if (k != NULL) {
+            k->seen = true;
+        }
     }
-    midi_backend_scan(add_midi, NULL);
-    // anything not seen this time was unplugged
+    for (int i = 0; i < ns; i++) {
+        char path[GA_SERIALOSC_PATH_MAX];
+        ga_serialosc_path(sosc[i].port, path, sizeof(path));
+        known_t *k = find(DEV_TYPE_MONOME, path);
+        if (k != NULL) {
+            k->seen = true;
+        }
+    }
+    midi_backend_scan(mark_midi, NULL);
+    // anything not seen this time was unplugged (or moved to or from serialosc)
     for (int i = 0; i < known_count;) {
         if (!known[i].seen) {
             dev_list_remove(known[i].type, known[i].path);
@@ -139,6 +209,15 @@ static void scan_once(void) {
             i++;
         }
     }
+    for (int i = 0; i < n; i++) {
+        if (!held_by_serialosc(&serial[i], sosc, ns)) {
+            add_serial(&serial[i]);
+        }
+    }
+    for (int i = 0; i < ns; i++) {
+        add_serialosc(&sosc[i]);
+    }
+    midi_backend_scan(add_midi, NULL);
     pthread_mutex_unlock(&lock);
 }
 
