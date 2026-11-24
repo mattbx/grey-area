@@ -172,6 +172,25 @@ fi
 mkdir -p "$U/code" "$U/data" "$U/audio/tape" || { echo "run-norns-mac.sh: can't make $U" >&2; exit 1; }
 ln -sfn "$U" "$WE/dust"
 
+# monome's common audio (808, 606 and 909 kits, a wave): every norns has it in dust/audio/common,
+# and scripts load samples from it by path. norns' own update.sh downloads it from the v2.7.1
+# release when the folder is missing; this does the same, checked against the file's sha256, so
+# it is fetched once and never replaces yours. Offline, it says so and tries again next start.
+COMMON_URL=https://github.com/monome/norns/releases/download/v2.7.1/dust-audio-common.tgz
+COMMON_SHA=b411ab07f9bd7bcb0f7452776368de791ab0a6df5ba3f8a84d903fb6c3502240
+if [ ! -d "$U/audio/common" ]; then
+  tgz="$WE/dust-audio-common.tgz"
+  if curl -sfL --max-time 60 -o "$tgz" "$COMMON_URL" \
+      && [ "$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$tgz")" = "$COMMON_SHA" ] \
+      && tar xzf "$tgz" -C "$U/audio"; then
+    echo "run-norns-mac.sh: added monome's common audio to $U/audio/common"
+  else
+    rm -rf "$U/audio/common"
+    echo "run-norns-mac.sh: couldn't fetch or check monome's common audio (offline?); will try again next start" >&2
+  fi
+  rm -f "$tgz"
+fi
+
 # Grey Area's own sound check (SELECT > GREY-AREA-HELLO), copied fresh each boot; its own folder, so nothing of yours is touched
 rm -rf "$U/code/grey-area-hello"
 cp -R "$N/grey-area/scripts/hello" "$U/code/grey-area-hello"
@@ -236,24 +255,26 @@ start_sclang() {
   echo $SCLANG_PID >> "$WE/pids"
 }
 if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
-  # Platform.userExtensionDir and userConfigDir with HOME=$WE (macOS paths, not ~/.local/share)
-  SCDIR="$WE/Library/Application Support/SuperCollider"
-  mkdir -p "$SCDIR/Extensions"
-  cp "$N/sc/norns-config.sc" "$SCDIR/Extensions/"
+  # Platform.userExtensionDir and userConfigDir with HOME=$WE: both in Application Support on
+  # macOS; on Linux (the cloud checks) ~/.local/share/SuperCollider/Extensions and
+  # ~/.config/SuperCollider, as on the device
+  if [ "$(uname)" = Darwin ]; then
+    SCCONF="$WE/Library/Application Support/SuperCollider"; SCEXT="$SCCONF/Extensions"
+  else
+    SCCONF="$WE/.config/SuperCollider"; SCEXT="$WE/.local/share/SuperCollider/Extensions"
+  fi
+  mkdir -p "$SCEXT"
+  cp "$N/sc/norns-config.sc" "$SCEXT/"
   # sc3-plugins, which the norns image installs too and many engines need (grey-area/mac/
   # build-sc3-plugins.sh). Without it those engines fail and their scripts hang on "loading...".
-  # (On Linux, for the cloud checks, the user Extensions folder is under ~/.local/share.)
-  for ext in "$SCDIR/Extensions" $( [ "$(uname)" = Darwin ] || echo "$WE/.local/share/SuperCollider/Extensions" ); do
-    mkdir -p "$ext"
-    if [ -d "$P/sc3-plugins" ]; then ln -sfn "$P/sc3-plugins" "$ext/SC3plugins"; else rm -f "$ext/SC3plugins"; fi
-  done
+  if [ -d "$P/sc3-plugins" ]; then ln -sfn "$P/sc3-plugins" "$SCEXT/SC3plugins"; else rm -f "$SCEXT/SC3plugins"; fi
   [ -d "$P/sc3-plugins" ] || echo "run-norns-mac.sh: no sc3-plugins in $P (grey-area/mac/build-sc3-plugins.sh); engines that need it won't load" >&2
   : > "$WE/logs/sclang.log"
-  if [ ! -f "$SCDIR/sclang_conf.yaml" ]; then
+  if [ ! -f "$SCCONF/sclang_conf.yaml" ]; then
     # first boot: norns-config.sc adds ~/norns/sc/core, ~/norns/sc/engines and ~/dust as include
     # paths and stores them in sclang_conf.yaml; the classes there compile on the next start
     start_sclang
-    for _ in $(seq 1 30); do [ -f "$SCDIR/sclang_conf.yaml" ] && break; sleep 1; done
+    for _ in $(seq 1 30); do [ -f "$SCCONF/sclang_conf.yaml" ] && break; sleep 1; done
     sleep 1
     kill "$SCLANG_PID" 2>/dev/null
     pkill -f "^$SCLANG" 2>/dev/null
