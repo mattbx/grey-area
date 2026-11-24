@@ -110,6 +110,21 @@ Diary entries and things the code already says don't belong here.
   failed with "jack server is not running" (status 0x11) on a first boot although jackd and
   crone were up; the next start was fine. It now tries for 10 s.
 
+## Sound out (JACK on CoreAudio)
+
+- **When you want JACK on CoreAudio to open the output only, give it the device's UID with -P,
+  never `-P none`.** With no UID, jack2 1.9.22 (JackCoreAudioDriver.mm, SetupDevices) asks for
+  the default duplex device; when the default input and output are different devices (a
+  display's microphone and its speakers) it builds a private aggregate of both, so the
+  microphone is opened after all. jack.log says "Cannot open default device in duplex mode, so
+  aggregate default input and default output". grey-area/mac/audio-device.c finds the UID.
+- **When JACK's log ends with "Jack main caught signal 2" and nobody pressed Ctrl-C, its
+  CoreAudio device changed under it.** jack2 sends itself SIGINT, with nothing else in its log,
+  when the device's sample rate changes (DeviceNotificationCallback); an aggregate quits when
+  either half changes. Everything after it is fallout: crone floods "failed to post a command
+  (queue full, most likely)", engines never load, scripts hang at init. jack-watch.sh now says
+  so in jack.log, on the face and in a notification.
+
 ## Controllers
 
 - **When serialosc runs on the same Mac, expect it and matron to share a grid badly, not to

@@ -27,6 +27,10 @@ Under the controls is a files bar (`files.js`), shown only when the page is serv
 
 The server's `/api/` answers only the face page itself: the Host must be `127.0.0.1` or `localhost`, an Origin must be its own, and the page sends an `X-Grey-Area` header that another site's page can't add without a CORS preflight, which the server never approves. File names are cut down to a plain name with a sound extension, so nothing lands outside `audio/`. With any other static server the bar stays hidden and the face works as before. None of it sends norns events. When the Grey Area panel (plan section 17) is designed, these links move into it.
 
+## When the sound stops
+
+If jackd quits while Grey Area runs (most often because its output device changed sample rate under it), a red banner above the face says so, until the next start: there is no sound, engines won't load and scripts may hang at init, while the screen carries on. `status.js` asks the face server's `/api/status` every 2 s; `grey-area/mac/jack-watch.sh` writes what it reports. SYSTEM > RESTART brings the sound back. With any other static server nothing shows.
+
 ## Virtual grid
 
 Under the files bar, **virtual grid: off · 64 · 128 · 256** puts a monome grid under the norns (`grid.js`), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.

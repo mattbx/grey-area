@@ -3,12 +3,15 @@
 
 run-norns-mac.sh runs it in place of `python3 -m http.server`:
 
-  face-server.py <port> <face folder> <user folder>
+  face-server.py <port> <face folder> <user folder> [audio status file]
 
 It serves the face folder as static files, as before, and adds a small API under /api/
 for the page's files bar (grey-area/face/files.js):
 
   GET  /api/info              {"audio": true, "open": true/false}
+  GET  /api/status            {"audio": "stopped", "at": "HH:MM:SS"} once JACK has stopped on
+                              its own (grey-area/mac/jack-watch.sh writes the status file),
+                              else {"audio": "on"}; the page shows a banner from it (status.js)
   POST /api/audio?name=FILE   the request body is a sound file; it is saved as
                               <user folder>/audio/FILE (never over an existing file: a
                               number is added) and the answer says where, and its sample
@@ -228,6 +231,7 @@ class Grid:
 
 class Handler(SimpleHTTPRequestHandler):
     user_dir = ""
+    status_file = ""
     port = 0
     grid = None
 
@@ -265,6 +269,8 @@ class Handler(SimpleHTTPRequestHandler):
             if url.path == "/api/info":
                 return self.reply(200, {"audio": True, "open": sys.platform == "darwin",
                                         "grid": bool(self.grid and self.grid.available)})
+            if url.path == "/api/status":
+                return self.reply(200, self.audio_status())
             return self.reply(404, {"error": "no such call"})
         return super().do_GET()
 
@@ -319,6 +325,17 @@ class Handler(SimpleHTTPRequestHandler):
         finally:
             self.grid.unwatch(q)
 
+    def audio_status(self):
+        """What jack-watch.sh last wrote, or "on" when it has written nothing."""
+        try:
+            with open(self.status_file) as f:
+                status = json.load(f)
+            if isinstance(status, dict) and status.get("audio") == "stopped":
+                return {"audio": "stopped", "at": str(status.get("at", ""))}
+        except (OSError, ValueError):
+            pass
+        return {"audio": "on"}
+
     def save_audio(self, raw_name):
         name = safe_name(raw_name)
         if not name:
@@ -367,10 +384,11 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
-    if len(sys.argv) != 4:
-        sys.exit("usage: face-server.py <port> <face folder> <user folder>")
+    if len(sys.argv) not in (4, 5):
+        sys.exit("usage: face-server.py <port> <face folder> <user folder> [audio status file]")
     port, face_dir, user_dir = int(sys.argv[1]), sys.argv[2], sys.argv[3]
     Handler.user_dir = user_dir
+    Handler.status_file = sys.argv[4] if len(sys.argv) == 5 else ""
     Handler.port = port
     Handler.grid = Grid()
 

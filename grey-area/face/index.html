@@ -54,10 +54,13 @@
   #grid-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; color: var(--dim); }
   #grid-bar a { color: var(--fg); text-decoration: none; border-bottom: 1px dotted var(--dim); cursor: pointer; }
   #grid-bar a.on { border-bottom: 1px solid var(--fg); font-weight: 600; }
+  #audio-alert { max-width: 640px; padding: 8px 14px; border: 1px solid var(--err); border-radius: 6px;
+    color: var(--err); text-align: center; }
 </style>
 </head>
 <body>
 <main>
+  <div id="audio-alert" role="alert" hidden></div>
   <div id="device"></div>
   <div id="grid-wrap" hidden><div id="grid"></div></div>
   <footer>
@@ -79,5 +82,6 @@
 <script type="module" src="face.js"></script>
 <script type="module" src="files.js"></script>
 <script type="module" src="grid.js"></script>
+<script type="module" src="status.js"></script>
 </body>
 </html>
