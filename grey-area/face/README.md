@@ -27,6 +27,10 @@ Under the controls is a files bar (`files.js`), shown only when the page is serv
 
 The server's `/api/` answers only the face page itself: the Host must be `127.0.0.1` or `localhost`, an Origin must be its own, and the page sends an `X-Grey-Area` header that another site's page can't add without a CORS preflight, which the server never approves. File names are cut down to a plain name with a sound extension, so nothing lands outside `audio/`. With any other static server the bar stays hidden and the face works as before. None of it sends norns events. When the Grey Area panel (plan section 17) is designed, these links move into it.
 
+## When the sound stops
+
+If jackd quits while Grey Area runs (most often because its output device changed sample rate under it), a red banner above the face says so, until the next start: there is no sound, engines won't load and scripts may hang at init, while the screen carries on. `status.js` asks the face server's `/api/status` every 2 s; `grey-area/mac/jack-watch.sh` writes what it reports. SYSTEM > RESTART brings the sound back. With any other static server nothing shows.
+
 ## The link
 
 matron's portable build listens on `ws://127.0.0.1:5558` (`GA_FACE_URL` changes it, `none` turns it off), a nanomsg bus socket like the REPL's. See `matron/src/platform/face_link.h`.

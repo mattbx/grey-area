@@ -80,6 +80,7 @@ our_pids() {
   pgrep -f "^jackd -d (coreaudio|dummy) -r 48000 -p 128" 2>/dev/null
   pgrep -f "$WE/norns/$B/crone/crone" 2>/dev/null
   pgrep -f "^$WE/bin/ga-input" 2>/dev/null
+  pgrep -f "jack-watch.sh $WE " 2>/dev/null
   pgrep -f "$WE/norns/$B/ws-wrapper/ws-wrapper" 2>/dev/null
   pgrep -f "$WE/norns/$B/matron/matron" 2>/dev/null
   [ "$SCLANG" != none ] && pgrep -f "^$SCLANG" 2>/dev/null
@@ -107,6 +108,8 @@ wait_gone() {
 # ending has no command line left to match (on Linux jackd sits like that for a moment, a
 # zombie with its threads still closing the server), so a fresh search misses it.
 stop() {
+  # tells jack-watch.sh that this jackd is ending on purpose, so it doesn't report it
+  touch "$WE/stopping"
   pids=$(our_pids | sort -un | tr '\n' ' ')
   for pid in $pids; do kill "$pid" 2>/dev/null; done
   if ! wait_gone 50 $pids; then
@@ -261,23 +264,57 @@ rm -f "$WE/pids"
 # audio: GA_AUDIO=mac (default) plays through the Mac's own audio with JACK's CoreAudio driver,
 # output only: norns' inputs stay silent and the microphone is never opened (it picks up typing
 # and touches on the Mac). GA_MIC=on opens the default input too (macOS may then ask to let
-# Terminal use the microphone). GA_JACK_DEVICE names another output device (`jackd -d coreaudio
-# -l` lists them; with GA_MIC=on it is used for both). GA_AUDIO=dummy is the silent dummy driver
-# the parity runs use. All run 48 kHz, 128 frames, as the device does.
+# Terminal use the microphone). GA_JACK_DEVICE names another output device, by its name in
+# Sound settings or the UID `jackd -d coreaudio -l` shows (with GA_MIC=on it is used for both).
+# GA_AUDIO=dummy is the silent dummy driver the parity runs use. All run 48 kHz, 128 frames, as
+# the device does.
+# Output only needs the device's UID: given `-P none`, jack2 asks for the default duplex device,
+# and when the default input and output are different devices (a display's microphone and its
+# speakers) it builds an aggregate of both, opening the microphone after all, and quits as soon
+# as either half changes its sample rate. grey-area/mac/audio-device.c (a small CoreAudio tool,
+# built here into <work dir>/bin) finds the UID.
+rm -f "$WE/stopping" "$WE/audio-status.json"
 case "${GA_AUDIO:-mac}" in
   dummy) jackd -d dummy -r 48000 -p 128 > "$WE/logs/jack.log" 2>&1 & ;;
   mac)
+    AD="$WE/bin/audio-device"
+    if [ ! -x "$AD" ] || [ "$N/grey-area/mac/audio-device.c" -nt "$AD" ]; then
+      mkdir -p "$WE/bin"
+      cc -O2 -o "$AD" "$N/grey-area/mac/audio-device.c" -framework CoreAudio -framework CoreFoundation \
+        > "$WE/logs/audio-device.log" 2>&1 || echo "run-norns-mac.sh: couldn't build audio-device, see $WE/logs/audio-device.log" >&2
+    fi
+    dev_info=""
+    if [ -x "$AD" ]; then
+      if [ -n "${GA_JACK_DEVICE:-}" ]; then dev_info=$("$AD" "$GA_JACK_DEVICE"); else dev_info=$("$AD"); fi
+    fi
+    OUT=$(printf '%s\n' "$dev_info" | sed -n 1p)
+    if [ -n "$OUT" ]; then
+      OUT_NAME=$(printf '%s\n' "$dev_info" | sed -n 2p)
+      echo "run-norns-mac.sh: sound out through $OUT_NAME"
+      echo "grey-area: output device '$OUT_NAME', at $(printf '%s\n' "$dev_info" | sed -n 3p) Hz before JACK sets 48000" > "$WE/logs/jack.log"
+    elif [ -n "${GA_JACK_DEVICE:-}" ]; then
+      OUT=$GA_JACK_DEVICE   # not an output device audio-device knows: hand it to JACK as it is
+      : > "$WE/logs/jack.log"
+    else
+      # what Grey Area did before audio-device: JACK may open the microphone with the output
+      OUT=none
+      echo "run-norns-mac.sh: couldn't find the default output's UID; JACK may open the microphone too" >&2
+      : > "$WE/logs/jack.log"
+    fi
     # (no arrays: macOS's bash 3.2 with set -u rejects an empty one)
     if [ "${GA_MIC:-off}" != on ]; then
-      # -P alone opens playback only; "none" means the default output device
-      jackd -d coreaudio -r 48000 -p 128 -P "${GA_JACK_DEVICE:-none}" > "$WE/logs/jack.log" 2>&1 &
+      jackd -d coreaudio -r 48000 -p 128 -P "$OUT" >> "$WE/logs/jack.log" 2>&1 &
     elif [ -n "${GA_JACK_DEVICE:-}" ]; then
-      jackd -d coreaudio -r 48000 -p 128 -d "$GA_JACK_DEVICE" > "$WE/logs/jack.log" 2>&1 &
+      jackd -d coreaudio -r 48000 -p 128 -d "$OUT" >> "$WE/logs/jack.log" 2>&1 &
     else
-      jackd -d coreaudio -r 48000 -p 128 > "$WE/logs/jack.log" 2>&1 &
+      jackd -d coreaudio -r 48000 -p 128 >> "$WE/logs/jack.log" 2>&1 &
     fi ;;
   *) echo "run-norns-mac.sh: GA_AUDIO is mac or dummy" >&2; exit 1 ;;
 esac
+JACK_PID=$!
+echo $JACK_PID >> "$WE/pids"
+# when jackd stops on its own, say so in jack.log, on the face and in a notification
+nohup sh "$N/grey-area/mac/jack-watch.sh" "$WE" "$JACK_PID" > /dev/null 2>&1 < /dev/null &
 echo $! >> "$WE/pids"
 sleep 2
 "$WE/norns/$B/crone/crone" > "$WE/logs/crone.log" 2>&1 &
@@ -367,7 +404,7 @@ echo $! >> "$WE/pids"
 # on the window into audio/ and opens your folders in Finder (grey-area/face/files.js); this Mac only
 FACE_PORT=${GA_FACE_PORT:-5557}
 if [ "$FACE_PORT" != none ]; then
-  nohup python3 "$N/grey-area/mac/face-server.py" "$FACE_PORT" "$N/grey-area/face" "$U" \
+  nohup python3 "$N/grey-area/mac/face-server.py" "$FACE_PORT" "$N/grey-area/face" "$U" "$WE/audio-status.json" \
     > "$WE/logs/face.log" 2>&1 < /dev/null &
   FACE_PID=$!
   echo $FACE_PID >> "$WE/pids"

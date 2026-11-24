@@ -41,10 +41,13 @@
   #files-note[data-state="error"] { color: var(--err); }
   body.dropping main { outline: 2px dashed var(--ok); outline-offset: -10px; }
   body.dropping #files-note::after { content: "drop to add to audio/"; color: var(--ok); }
+  #audio-alert { max-width: 640px; padding: 8px 14px; border: 1px solid var(--err); border-radius: 6px;
+    color: var(--err); text-align: center; }
 </style>
 </head>
 <body>
 <main>
+  <div id="audio-alert" role="alert" hidden></div>
   <div id="device"></div>
   <footer>
     <span id="status" data-state="wait">loading</span>
@@ -59,5 +62,6 @@
 </main>
 <script type="module" src="face.js"></script>
 <script type="module" src="files.js"></script>
+<script type="module" src="status.js"></script>
 </body>
 </html>
