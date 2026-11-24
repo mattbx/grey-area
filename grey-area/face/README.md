@@ -27,6 +27,16 @@ Under the controls is a files bar (`files.js`), shown only when the page is serv
 
 The server's `/api/` answers only the face page itself: the Host must be `127.0.0.1` or `localhost`, an Origin must be its own, and the page sends an `X-Grey-Area` header that another site's page can't add without a CORS preflight, which the server never approves. File names are cut down to a plain name with a sound extension, so nothing lands outside `audio/`. With any other static server the bar stays hidden and the face works as before. None of it sends norns events. When the Grey Area panel (plan section 17) is designed, these links move into it.
 
+## Virtual grid
+
+Under the files bar, **virtual grid: off · 64 · 128 · 256** puts a monome grid under the norns (`grid.js`), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.
+
+- Click and hold a key to press it; shift-click latches a key down (click again to let go), so one mouse can hold several. Touch screens press several keys at once. Leaving the window lets go of held keys.
+- 16 brightness levels and `led/intensity` (`g:intensity`) are drawn; level 1 still shows. The colours are guesses, not matched to a real grid.
+- `g:rotation(1)` on a 128 makes it 8 wide and 16 tall, drawn that way up, as a real grid reached through serialosc would behave (the device's matron sends the same LED data either way).
+
+How: face-server.py runs the grid as a serialosc device (`grey-area/mac/serialosc_device.py`, shared with `fake-serialosc.py`) and answers serialosc's `/serialosc/list` on UDP `127.0.0.1:12012`, where matron asks besides serialosc's own 12002 (`matron/src/platform/monome_shim.c`). So matron opens it the same way as a real grid through serialosc and has no grid code of its own, and the virtual grid works beside a running serialosc and a real grid. The page reads the LEDs from `GET /api/grid/events` (server-sent events, at most 60 updates a second) and presses keys with `POST /api/grid/key`. If 12012 is taken (a second Grey Area), there is no virtual grid and the bar stays hidden.
+
 ## The link
 
 matron's portable build listens on `ws://127.0.0.1:5558` (`GA_FACE_URL` changes it, `none` turns it off), a nanomsg bus socket like the REPL's. See `matron/src/platform/face_link.h`.
