@@ -85,6 +85,13 @@ Diary entries and things the code already says don't belong here.
 - **When something breaks, reproduce it in the cloud first and run the null case there**
   (Benjolis hung the same way without sc3-plugins before the fix was trusted).
 
+## The face window
+
+- **When a dim element shows on the device but not in the face, suspect the light model before
+  the frame.** The frame's levels are exact (0 px against the device); only `light.js` turns
+  them into light, and level 1 is nothing but the pre-charge `GLOW`, a guess. At 0.004 awake's
+  level-1 lines were near black (13/255); 0.03 gives 48/255. Photos of the device settle it.
+
 ## Checking against the device
 
 - **When a scenario runs on a norns that has been used, reset the menu state and load then

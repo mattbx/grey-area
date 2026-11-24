@@ -31,7 +31,7 @@ Frames come from the ssd1322 driver, so matron must be built **without** `--desk
 
 ## Light
 
-`light.js` turns levels into light: the gray table (gamma) and contrast as the SSD1322 datasheet describes them, then sRGB. Two numbers in it are choices, not measurements: `EXPOSURE` (default contrast puts a full level just under white) and `GLOW` (level 1 still glows faintly from pre-charge). Both get calibrated against photos of Matt's norns (`scenarios/photo.json`). Pre-charge (`screen.brightness`, SYSTEM > DISPLAY brightness) isn't modelled yet: the frame carries it, but until the photos show how much it dims, changing it does nothing here while the device dims. `node test-light.mjs` checks the model against numbers worked out by hand.
+`light.js` turns levels into light: the gray table (gamma) and contrast as the SSD1322 datasheet describes them, then sRGB. Two numbers in it are choices, not measurements: `EXPOSURE` (default contrast puts a full level just under white) and `GLOW` (level 1 still glows from pre-charge; raised from 0.004 to 0.03 on 2026-11-24 because awake's level-1 lines were invisible here but clear on Matt's norns; `?glow=0.05` on the page tries another value, for matching the device by eye). Both get calibrated against photos of Matt's norns (`scenarios/photo.json`). Pre-charge (`screen.brightness`, SYSTEM > DISPLAY brightness) isn't modelled yet: the frame carries it, but until the photos show how much it dims, changing it does nothing here while the device dims. `node test-light.mjs` checks the model against numbers worked out by hand.
 
 ## Skins
 

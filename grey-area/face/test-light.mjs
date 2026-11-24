@@ -1,6 +1,6 @@
 // node grey-area/face/test-light.mjs - checks light.js against numbers worked out by hand
 import assert from "node:assert/strict";
-import { FRAME_LEN, HEADER, W, H, parseFrame, levelLight, render, srgb, MODE } from "./light.js";
+import { FRAME_LEN, HEADER, W, H, GLOW, parseFrame, levelLight, render, srgb, MODE } from "./light.js";
 
 function frame({ on = 1, mode = MODE.NORMAL, contrast = 127, linear = 0, gray, pixels } = {}) {
   const b = new Uint8Array(FRAME_LEN);
@@ -35,19 +35,26 @@ assert.deepEqual(f.gray.slice(0, 3), [0, 8, 16]);
   const l = levelLight(f);
   const k = (127 / 255) * 2;
   close(l[0], 0);
-  close(l[15], Math.min(1, (112 / 112 + 0.004) * k));
-  close(l[8], (56 / 112 + 0.004) * k);
-  close(l[1], 0.004 * k); // GS1 = 0: only the pre-charge glow
+  close(l[15], Math.min(1, (112 / 112 + GLOW) * k));
+  close(l[8], (56 / 112 + GLOW) * k);
+  close(l[1], GLOW * k); // GS1 = 0: only the pre-charge glow
+}
+// ?glow= overrides the glow (added to every lit level; it is all of level 1)
+{
+  const k = (127 / 255) * 2;
+  const l = levelLight(f, 0.1);
+  close(l[1], 0.1 * k);
+  close(l[8], (56 / 112 + 0.1) * k);
 }
 // contrast scales light: 64 gives about half of 127
 {
   const l = levelLight(parseFrame(frame({ contrast: 64 })));
-  close(l[8], (56 / 112 + 0.004) * (64 / 255) * 2);
+  close(l[8], (56 / 112 + GLOW) * (64 / 255) * 2);
 }
 // before set_gamma the datasheet linear table applies: GS15 = 28
 {
   const l = levelLight(parseFrame(frame({ linear: 1 })));
-  close(l[15], (28 / 112 + 0.004) * (127 / 255) * 2);
+  close(l[15], (28 / 112 + GLOW) * (127 / 255) * 2);
 }
 // sRGB: the standard's own anchors
 close(srgb(0), 0);
