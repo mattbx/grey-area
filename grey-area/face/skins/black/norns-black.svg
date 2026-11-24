@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -24 1575 1040">
+  <!-- Black norns (2022 on), Grey Area's own drawing. 1 unit = 0.1 mm: the body is
+       157.5 x 101.6 mm (6.2 x 4.0 in, monome's published size). Control and screen
+       positions were measured from a front photo scaled to that size, so they are
+       within about half a millimetre, not measured on a device. Flat colours from
+       the face page's palette, as the virtual grid and arc use. -->
+  <g fill="#0e0e10">
+    <!-- the five jacks on the top edge, seen from the front -->
+    <rect x="110" y="-18" width="81" height="26" rx="6"/>
+    <rect x="284" y="-18" width="81" height="26" rx="6"/>
+    <rect x="458" y="-18" width="81" height="26" rx="6"/>
+    <rect x="632" y="-18" width="81" height="26" rx="6"/>
+    <rect x="808" y="-18" width="81" height="26" rx="6"/>
+  </g>
+  <!-- the milled body -->
+  <rect x="1" y="1" width="1573" height="1014" rx="16" fill="#141416" stroke="#232327" stroke-width="2"/>
+  <!-- the screen's glass; the page draws the 128 x 64 pixels over it -->
+  <rect x="125" y="572" width="687" height="355" rx="6" fill="#0a0a0b" stroke="#26262a" stroke-width="2"/>
+  <!-- encoders: a skirt and a top -->
+  <g>
+    <circle cx="355" cy="403" r="72" fill="#19191c" stroke="#2c2c30" stroke-width="2"/>
+    <circle cx="355" cy="403" r="61" fill="#1f1f22"/>
+    <circle cx="1106" cy="672" r="72" fill="#19191c" stroke="#2c2c30" stroke-width="2"/>
+    <circle cx="1106" cy="672" r="61" fill="#1f1f22"/>
+    <circle cx="1363" cy="672" r="72" fill="#19191c" stroke="#2c2c30" stroke-width="2"/>
+    <circle cx="1363" cy="672" r="61" fill="#1f1f22"/>
+  </g>
+  <!-- keys -->
+  <g fill="#1e1e21" stroke="#2c2c30" stroke-width="2">
+    <circle cx="177" cy="404" r="46"/>
+    <circle cx="976" cy="877" r="46"/>
+    <circle cx="1232" cy="877" r="46"/>
+  </g>
+</svg>
