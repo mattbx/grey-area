@@ -10,7 +10,7 @@
 #
 # maiden is its own repo (github.com/monome/maiden, GPL-3), not part of the norns tree, so it is
 # cloned at a pinned commit into the deps folder, next to the prefix, and never into this repo.
-# The pin is the last commit before norns 260102 (2.9.4, the release Matt's norns runs): later
+# The pin is the last commit before norns 260102 (2.9.4, the release the reference norns runs): later
 # commits follow norns' newer service layout.
 #
 # Needs Go, Node and yarn: brew install go node yarn

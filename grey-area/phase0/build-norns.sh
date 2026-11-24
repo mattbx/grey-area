@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds stock norns v2.9.4 (Matt's 260102) in desktop mode on Ubuntu 24.04 x86_64
+# Builds stock norns v2.9.4 (release 260102, as on the reference device) in desktop mode on Ubuntu 24.04 x86_64
 # (a cloud thread), linked against the device's Cairo 1.16.0 and FreeType 2.10.4.
 # Usage: build-norns.sh <work dir>     (needs root for apt and the libmonome install)
 set -e
