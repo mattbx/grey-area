@@ -199,6 +199,16 @@ Diary entries and things the code already says don't belong here.
   `/serialosc/list` on 12012 and matron asks both. Checked in the cloud with a fake serialosc on
   12002 and the virtual grid on 12012 at once: both listed, keys and LEDs reach the right one.
   (C1)
+- **When page code maps a pointer into an SVG's viewBox with `getBoundingClientRect()`, keep
+  padding and borders off the SVG itself.** The rect includes them but the viewBox fills only the
+  content box, so every angle was off: a quarter turn dragged around an arc ring gave 282 ticks
+  instead of 256. With the padding moved to the wrapper it gives 255 (the fraction carries over).
+  (C1)
+- **When the face still shows the old page after a git pull, check the server before the cache.**
+  One "still the old one" was a `cd` to a path the clone isn't at, so the whole `&&` chain (pull,
+  build, restart) never ran; `/api/info` without `"grid"` showed it. face-server.py now sends
+  `Cache-Control: no-cache` for the page's files anyway, so a reload always revalidates. Write
+  instructions to run from the repo folder, without a `cd` to a guessed path. (C1)
 
 ## Checking against the device
 

@@ -19,18 +19,24 @@ for the page's files bar (grey-area/face/files.js):
   POST /api/open?what=WHAT    opens the user folder (WHAT=folder), its audio folder
                               (audio) or tapes (tape) in Finder; macOS only
 
-and the face window's virtual grid (grey-area/face/grid.js):
+and the face window's virtual grid and arc (grey-area/face/grid.js, arc.js):
 
   GET  /api/grid/events       a live stream (server-sent events) of the grid: whether it is
                               on, its size and its LED level (0-15) per key, sent on change
   POST /api/grid?size=N       turns the virtual grid on as a monome 64, 128 or 256, or off
                               (N=0)
   POST /api/grid/key?x=&y=&z= a key down (z=1) or up (z=0), 0-based as serialosc's
+  GET  /api/arc/events        the same for the arc: its size and 64 LED levels per ring
+  POST /api/arc?size=N        turns the virtual arc on as a monome arc 2 or 4, or off (N=0)
+  POST /api/arc/enc?n=&d=     turns encoder n (0-based) by d ticks (1024 to a turn); sent to
+                              matron in steps of at most ARC_MAX_STEP ticks
+  POST /api/arc/key?n=&z=     encoder n's push key down (z=1) or up (z=0)
 
-The virtual grid is a serialosc device (serialosc_device.py) that answers /serialosc/list on
-UDP 127.0.0.1:12012, where matron asks besides serialosc's own 12002 (platform/monome_shim.c),
-so matron opens it like a grid reached through serialosc and has no grid code of its own. It
-is listed only while it is on; turning it off makes matron remove it within half a second.
+Each is a serialosc device (serialosc_device.py) that answers /serialosc/list on UDP
+127.0.0.1:12012, where matron asks besides serialosc's own 12002 (platform/monome_shim.c),
+so matron opens them like devices reached through serialosc and has no code of its own for
+them. Each is listed only while it is on; turning it off makes matron remove it within half
+a second.
 
 It listens on this Mac only (127.0.0.1). Any web page open in a browser here can still
 send requests to 127.0.0.1, so the API answers only requests that come from the face page
@@ -38,8 +44,8 @@ itself: the Host must be 127.0.0.1 or localhost (a page on another name pointed 
 Mac by DNS can't pass), an Origin, when the browser sends one, must be this server's own,
 and a custom header (X-Grey-Area) must be present, which a page on another origin can't
 add without a CORS preflight that this server never approves (it has no OPTIONS handler). File names are reduced to a plain name with a
-sound file extension, so nothing can be written outside the audio folder. The grid's event
-stream is a GET, which a browser's EventSource can't add a header to; it only reads the LEDs,
+sound file extension, so nothing can be written outside the audio folder. The event
+streams are GETs, which a browser's EventSource can't add a header to; it only reads the LEDs,
 and a page on another origin can't read the stream (no CORS headers), so it checks the Host
 and Origin only.
 """
@@ -117,57 +123,82 @@ def wav_rate(path):
 
 # ---- the virtual grid ----
 
-GRID_LIST_PORT = 12012
+VIRTUAL_PORT = 12012  # where matron asks for Grey Area's own devices
+VIRTUAL_ID = "virtual"  # matron shows them as "monome 128 virtual", "monome arc 4 virtual"
 GRID_SIZES = {64: (8, 8), 128: (16, 8), 256: (16, 16)}
-GRID_ID = "virtual"  # matron shows it as "monome 128 virtual"
+ARC_SIZES = (2, 4)  # encoders
+ARC_MAX_STEP = 8  # ticks per message to matron; a real arc reports small deltas, often
+# and some scripts act once per message, so a big turn from the page goes as several messages
 FRAME_S = 1 / 60  # LED updates to the page at most this often
 
 
-class Grid:
-    """The virtual grid: a serialosc device listed on 12012 while it is on, and the pages
-    watching it."""
+class Virtual:
+    """The virtual grid or arc: a serialosc device while it is on, and the pages watching it."""
 
-    def __init__(self):
+    def __init__(self, kind, available):
+        self.kind = kind  # "grid" or "arc"
+        self.available = available
         self.lock = threading.Lock()
-        self.size = 0  # 0 off, or 64 / 128 / 256
+        self.size = 0  # 0 off; 64 / 128 / 256 for a grid, 2 / 4 for an arc
         self.dev = None
         self.watchers = []  # one queue per open event stream
         self.dirty = threading.Event()
-        self.list_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            self.list_sock.bind(("127.0.0.1", GRID_LIST_PORT))
-            self.available = True
-        except OSError as e:
-            sys.stderr.write(f"face-server: no virtual grid, port {GRID_LIST_PORT} is taken ({e})\n")
-            self.available = False
-        if self.available:
-            threading.Thread(target=self.serve, daemon=True).start()
+        if available:
             threading.Thread(target=self.push, daemon=True).start()
+
+    def sizes(self):
+        return GRID_SIZES if self.kind == "grid" else ARC_SIZES
+
+    def current(self):
+        with self.lock:
+            return self.dev
 
     def set_size(self, size):
         with self.lock:
             if size == self.size:
                 return
             old, self.dev, self.size = self.dev, None, size
-            if size:
+            # a new device (and port) per size, so matron sees the old one go and the new one
+            # arrive rather than a device changing size under a script
+            if size and self.kind == "grid":
                 cols, rows = GRID_SIZES[size]
-                # a new device (and port) per size, so matron sees the old one go and the new
-                # one arrive rather than a grid changing size under a script
-                self.dev = Device(GRID_ID, f"monome {size}", cols, rows, on_led=self.dirty.set)
+                self.dev = Device(VIRTUAL_ID, f"monome {size}", cols, rows, on_led=self.dirty.set)
+            elif size:
+                self.dev = Device(VIRTUAL_ID, f"monome arc {size}", 0, 0, rings=size, on_led=self.dirty.set)
         if old is not None:
             old.close()
-        sys.stderr.write(f"face-server: virtual grid {'monome ' + str(size) if size else 'off'}\n")
+        name = ("monome " if self.kind == "grid" else "monome arc ") + str(size)
+        sys.stderr.write(f"face-server: virtual {self.kind} {name if size else 'off'}\n")
         self.dirty.set()
 
     def key(self, x, y, z):
-        with self.lock:
-            dev = self.dev
-        if dev is None:
+        """a grid key"""
+        dev = self.current()
+        if dev is None or self.kind != "grid":
             return False
         cols, rows = dev.size()
         if not (0 <= x < cols and 0 <= y < rows):
             return False
         dev.key(x, y, 1 if z else 0)
+        return True
+
+    def enc(self, n, d):
+        """an arc encoder turned by d ticks"""
+        dev = self.current()
+        if dev is None or self.kind != "arc" or not 0 <= n < dev.rings:
+            return False
+        while d:
+            step = max(-ARC_MAX_STEP, min(ARC_MAX_STEP, d))
+            dev.enc(n, step)
+            d -= step
+        return True
+
+    def enc_key(self, n, z):
+        """an arc encoder's push key"""
+        dev = self.current()
+        if dev is None or self.kind != "arc" or not 0 <= n < dev.rings:
+            return False
+        dev.enc_key(n, 1 if z else 0)
         return True
 
     def state(self):
@@ -176,33 +207,12 @@ class Grid:
         if dev is None:
             return {"size": 0}
         cols, rows, intensity, levels = dev.snapshot()
-        return {"size": size, "cols": cols, "rows": rows, "intensity": intensity,
-                "claimed": dev.claimed, "levels": "".join("0123456789abcdef"[v] for v in levels)}
-
-    def serve(self):
-        """answer the list while on, and the device's own messages"""
-        while True:
-            with self.lock:
-                dev = self.dev
-            socks = [self.list_sock] + ([dev.sock] if dev is not None else [])
-            try:
-                ready, _, _ = select.select(socks, [], [], 0.25)
-            except (OSError, ValueError):
-                continue  # the device was closed under us by set_size
-            if self.list_sock in ready:
-                data, _ = self.list_sock.recvfrom(2048)
-                addr, args = parse(data)
-                if addr == "/serialosc/list" and len(args) == 2 and dev is not None and dev is self.dev:
-                    try:
-                        self.list_sock.sendto(osc_msg("/serialosc/device", dev.id, dev.type, dev.dev_port),
-                                              (str(args[0]), int(args[1])))
-                    except (OSError, ValueError):
-                        pass
-            if dev is not None and dev.sock in ready:
-                was = dev.claimed
-                dev.recv()
-                if dev.claimed != was:
-                    self.dirty.set()
+        hexes = "".join("0123456789abcdef"[v] for v in levels)
+        if self.kind == "arc":
+            return {"size": size, "rings": dev.rings, "intensity": intensity, "claimed": dev.claimed,
+                    "levels": hexes}
+        return {"size": size, "cols": cols, "rows": rows, "intensity": intensity, "claimed": dev.claimed,
+                "levels": hexes}
 
     def push(self):
         """send the state to every page watching, at most 60 times a second"""
@@ -229,11 +239,67 @@ class Grid:
                 self.watchers.remove(q)
 
 
+class Virtuals:
+    """The grid and the arc, listed together on 12012 (one /serialosc/device each while on)."""
+
+    def __init__(self):
+        self.list_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            self.list_sock.bind(("127.0.0.1", VIRTUAL_PORT))
+            available = True
+        except OSError as e:
+            sys.stderr.write(f"face-server: no virtual grid or arc, port {VIRTUAL_PORT} is taken ({e})\n")
+            available = False
+        self.available = available
+        self.grid = Virtual("grid", available)
+        self.arc = Virtual("arc", available)
+        if available:
+            threading.Thread(target=self.serve, daemon=True).start()
+
+    def get(self, kind):
+        return self.grid if kind == "grid" else self.arc
+
+    def serve(self):
+        """answer the list with what is on, and the devices' own messages"""
+        while True:
+            pairs = [(v, v.current()) for v in (self.grid, self.arc)]
+            devs = [(v, d) for v, d in pairs if d is not None]
+            try:
+                ready, _, _ = select.select([self.list_sock] + [d.sock for _, d in devs], [], [], 0.25)
+            except (OSError, ValueError):
+                continue  # a device was closed under us by set_size
+            if self.list_sock in ready:
+                data, _ = self.list_sock.recvfrom(2048)
+                addr, args = parse(data)
+                if addr == "/serialosc/list" and len(args) == 2:
+                    for v, d in devs:
+                        if d is not v.current():
+                            continue
+                        try:
+                            self.list_sock.sendto(osc_msg("/serialosc/device", d.id, d.type, d.dev_port),
+                                                  (str(args[0]), int(args[1])))
+                        except (OSError, ValueError):
+                            pass
+            for v, d in devs:
+                if d.sock in ready:
+                    was = d.claimed
+                    d.recv()
+                    if d.claimed != was:
+                        v.dirty.set()
+
+
 class Handler(SimpleHTTPRequestHandler):
     user_dir = ""
     status_file = ""
     port = 0
-    grid = None
+    virtual = None  # Virtuals
+
+    def end_headers(self):
+        if not self.path.startswith("/api/"):
+            # the page's own files change with each git pull: the browser asks every time and
+            # gets a 304 when nothing changed, rather than keeping an old grid.js for hours
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
 
     def log_message(self, fmt, *args):
         sys.stderr.write("face-server: " + (fmt % args) + "\n")
@@ -259,16 +325,16 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
-        if url.path == "/api/grid/events":
+        if url.path in ("/api/grid/events", "/api/arc/events"):
             if not self.api_allowed(need_header=False):
                 return self.reply(403, {"error": "not from the face page"})
-            return self.grid_events()
+            return self.virtual_events(url.path.split("/")[2])
         if url.path.startswith("/api/"):
             if not self.api_allowed():
                 return self.reply(403, {"error": "not from the face page"})
             if url.path == "/api/info":
                 return self.reply(200, {"audio": True, "open": sys.platform == "darwin",
-                                        "grid": bool(self.grid and self.grid.available)})
+                                        "grid": self.has_virtual(), "arc": self.has_virtual()})
             if url.path == "/api/status":
                 return self.reply(200, self.audio_status())
             return self.reply(404, {"error": "no such call"})
@@ -283,32 +349,45 @@ class Handler(SimpleHTTPRequestHandler):
             return self.save_audio(q.get("name", [""])[0])
         if url.path == "/api/open":
             return self.open_folder(q.get("what", [""])[0])
-        if url.path in ("/api/grid", "/api/grid/key"):
-            if not (self.grid and self.grid.available):
-                return self.reply(503, {"error": f"no virtual grid (port {GRID_LIST_PORT} is taken)"})
+        if url.path in ("/api/grid", "/api/grid/key", "/api/arc", "/api/arc/enc", "/api/arc/key"):
+            if not self.has_virtual():
+                return self.reply(503, {"error": f"no virtual grid or arc (port {VIRTUAL_PORT} is taken)"})
+            kind, what = (url.path.split("/")[2:] + [""])[:2]
+            v = self.virtual.get(kind)
             try:
-                if url.path == "/api/grid":
+                if not what:
                     size = int(q.get("size", ["0"])[0])
-                    if size and size not in GRID_SIZES:
+                    if size and size not in v.sizes():
                         raise ValueError
-                    self.grid.set_size(size)
+                    v.set_size(size)
                     return self.reply(200, {"size": size})
-                x, y, z = (int(q.get(k, [""])[0]) for k in ("x", "y", "z"))
+                names = {"key": ("x", "y", "z")} if kind == "grid" else {"enc": ("n", "d"), "key": ("n", "z")}
+                nums = [int(q.get(k, [""])[0]) for k in names[what]]
             except ValueError:
                 return self.reply(400, {"error": "bad numbers"})
-            if not self.grid.key(x, y, z):
-                return self.reply(409, {"error": "no such key on the virtual grid"})
+            if kind == "grid":
+                ok = v.key(*nums)
+            elif what == "enc":
+                ok = abs(nums[1]) <= 4096 and v.enc(*nums)
+            else:
+                ok = v.enc_key(*nums)
+            if not ok:
+                return self.reply(409, {"error": f"no such {'key' if kind == 'grid' else 'encoder'} on the virtual {kind}"})
             return self.reply(200, {})
         return self.reply(404, {"error": "no such call"})
 
-    def grid_events(self):
-        if not (self.grid and self.grid.available):
-            return self.reply(503, {"error": "no virtual grid"})
+    def has_virtual(self):
+        return bool(self.virtual and self.virtual.available)
+
+    def virtual_events(self, kind):
+        if not self.has_virtual():
+            return self.reply(503, {"error": "no virtual grid or arc"})
+        v = self.virtual.get(kind)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        q = self.grid.watch()
+        q = v.watch()
         try:
             while True:
                 try:
@@ -323,7 +402,7 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass  # the page went away
         finally:
-            self.grid.unwatch(q)
+            v.unwatch(q)
 
     def audio_status(self):
         """What jack-watch.sh last wrote, or "on" when it has written nothing."""
@@ -390,7 +469,7 @@ def main():
     Handler.user_dir = user_dir
     Handler.status_file = sys.argv[4] if len(sys.argv) == 5 else ""
     Handler.port = port
-    Handler.grid = Grid()
+    Handler.virtual = Virtuals()
 
     def handler(*a, **kw):
         return Handler(*a, directory=face_dir, **kw)
