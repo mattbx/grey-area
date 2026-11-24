@@ -152,7 +152,7 @@ async function loadSkin() {
     } else {
       const marker = document.createElementNS(SVGNS, "circle");
       marker.setAttribute("cx", "0");
-      marker.setAttribute("cy", String(-c.r * 0.72));
+      marker.setAttribute("cy", String(-c.r * 0.64));
       marker.setAttribute("r", String(c.r * 0.08));
       marker.setAttribute("class", "marker");
       const spin = document.createElementNS(SVGNS, "g");
