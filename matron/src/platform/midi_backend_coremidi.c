@@ -215,6 +215,20 @@ void *midi_backend_open(const char *path, unsigned int port, int fd_in, bool *ha
     return h;
 }
 
+// a fixed unique ID for a virtual endpoint, from its name, so a DAW finds "norns virtual" again
+// after Grey Area restarts (CoreMIDI picks a new random one otherwise; Apple's docs ask virtual
+// endpoints to set their own). If it clashes with another endpoint, CoreMIDI refuses it and the
+// endpoint keeps its random one.
+static void set_fixed_id(MIDIEndpointRef e, const char *name, char kind) {
+    uint32_t h = 2166136261u; // FNV-1a
+    for (const char *c = name; *c != '\0'; c++) {
+        h = (h ^ (uint8_t)*c) * 16777619u;
+    }
+    h = (h ^ (uint8_t)kind) * 16777619u;
+    SInt32 id = (SInt32)(h & 0x7fffffff);
+    MIDIObjectSetIntegerProperty(e, kMIDIPropertyUniqueID, id != 0 ? id : 1);
+}
+
 void *midi_backend_open_virtual(const char *name, int fd_in) {
     if (midi_backend_init() != 0) {
         return NULL;
@@ -236,6 +250,8 @@ void *midi_backend_open_virtual(const char *name, int fd_in) {
         free(h);
         return NULL;
     }
+    set_fixed_id(h->virt_src, name, 's');
+    set_fixed_id(h->virt_dst, name, 'd');
     return h;
 }
 
