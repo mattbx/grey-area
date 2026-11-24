@@ -1,18 +1,25 @@
 #!/bin/bash
 # Mac version of run-norns.sh: boots the built norns on macOS. jackd (CoreAudio, or the dummy
 # driver with GA_AUDIO=dummy; 48 kHz, 128 frames like the device), crone, then
-# sclang (which boots scsynth on JACK) if SuperCollider is installed in the deps prefix, then
-# matron inside ws-wrapper on port 5555 as on the device, but bound to localhost only.
+# sclang (which boots scsynth on JACK) inside ws-wrapper on port 5556 if SuperCollider is
+# installed in the deps prefix, then matron inside ws-wrapper on port 5555, both as on the
+# device but bound to localhost only.
 # No Xvfb, no SDL window: the face window (grey-area/face) is served on http://127.0.0.1:5557
-# and talks to matron on ws://127.0.0.1:5556 (GA_FACE_PORT moves the page, GA_FACE_PORT=none
-# skips it).
+# and talks to matron on ws://127.0.0.1:5558 (GA_FACE_PORT moves the page, GA_FACE_PORT=none
+# skips it). maiden, if built (grey-area/mac/build-maiden.sh), is on http://127.0.0.1:5559
+# (GA_MAIDEN_PORT moves it, none skips it).
 #
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
 #        run-norns-mac.sh [work dir] stop       save norns' state, then stop everything it started
 #        run-norns-mac.sh [work dir] restart    the same stop, then start
 #        (stop-nosave and restart-nosave skip the save: SLEEP and RESET use them, see mac/bin/sudo)
+#        run-norns-mac.sh [work dir] logs       follow all the logs live, errors in red
+#                                               (logs --errors: only errors and warnings)
+#        run-norns-mac.sh [work dir] sweep      load every installed script in turn, list what
+#                                               fails (sweep NAME...: only those; Grey Area running)
 # The work dir (default ~/Github/audio-apps/grey-area-deps/we) becomes HOME, with a link
-# norns -> this clone. Logs go to <work dir>/logs.
+# norns -> this clone. Logs go to <work dir>/logs; each start moves the last run's into
+# <work dir>/logs/previous, so a restart doesn't wipe what led up to it.
 # Your files live in the user folder, ~/Documents/Grey Area (GA_USER_DIR moves it): it is
 # norns' dust (code, data, audio, audio/tape), and <work dir>/dust links to it. The first start
 # moves an existing <work dir>/dust there.
@@ -27,6 +34,7 @@ CMD=${2:-start}
 B=${NORNS_BUILD:-build-mac}
 P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
 U=${GA_USER_DIR:-$HOME/Documents/Grey Area}
+SCLANG=${GA_SCLANG:-$P/bin/sclang}
 
 # norns saves its state (the last script, the mix and reverb, the clock) only on SLEEP or
 # RESTART, and next time resumes the last script only if it was saved that way. matron has no
@@ -46,21 +54,32 @@ save_state() {
 # a pid that still exists. (Not ps's state: Linux shows a process whose main thread has
 # returned as a zombie while its other threads are still shutting down, and jackd does that.)
 alive() { kill -0 "$1" 2>/dev/null; }
-# ours: what start wrote to the pids file, matron (a child of ws-wrapper), and the scsynth that
-# sclang starts itself, matched by the prefix path so SuperCollider.app's is never touched
-# (sclang runs it as .../Contents/Resources/../Resources/scsynth, hence the .*)
+# ours: what start wrote to the pids file, and every process start runs, found by its command
+# line too, so a copy whose pids file was lost (two starts at once, before the lock below) is
+# still found. Each pattern names this work dir, the deps prefix or this clone, so nothing else
+# on the Mac matches: SuperCollider.app's sclang and scsynth live elsewhere (sclang runs our
+# scsynth as .../Contents/Resources/../Resources/scsynth, hence the .*). jackd is matched by the
+# exact arguments start gives it.
 our_pids() {
   [ -f "$WE/pids" ] && cat "$WE/pids"
+  pgrep -f "^jackd -d (coreaudio|dummy) -r 48000 -p 128" 2>/dev/null
+  pgrep -f "$WE/norns/$B/crone/crone" 2>/dev/null
   pgrep -f "$WE/norns/$B/ws-wrapper/ws-wrapper" 2>/dev/null
   pgrep -f "$WE/norns/$B/matron/matron" 2>/dev/null
+  [ "$SCLANG" != none ] && pgrep -f "^$SCLANG" 2>/dev/null
+  pgrep -f "^$P/.*sclang -i maiden" 2>/dev/null
   pgrep -f "$P/SuperCollider/SuperCollider.app/Contents/Resources/.*scsynth" 2>/dev/null
+  pgrep -f "$P/maiden/maiden server" 2>/dev/null
+  pgrep -f "http.server .*--directory $N/grey-area/face" 2>/dev/null
   return 0
 }
-# wait up to $1 tenths of a second for all of them to end
+running() { for pid in $(our_pids); do alive "$pid" && return 0; done; return 1; }
+# wait up to $1 tenths of a second for the pids after it to end
 wait_gone() {
-  for _ in $(seq 1 "$1"); do
+  n=$1; shift
+  for _ in $(seq 1 "$n"); do
     left=0
-    for pid in $(our_pids); do alive "$pid" && left=1; done
+    for pid in "$@"; do alive "$pid" && left=1; done
     [ "$left" = 0 ] && return 0
     sleep 0.1
   done
@@ -68,25 +87,66 @@ wait_gone() {
 }
 # TERM, then KILL whatever is left after 5 s. It waits until they have really ended, because a
 # restart that starts jackd while the old one is still going fails ("server already active").
+# It waits on the pids it found before the TERM, not on a fresh search: a process that is
+# ending has no command line left to match (on Linux jackd sits like that for a moment, a
+# zombie with its threads still closing the server), so a fresh search misses it.
 stop() {
-  for pid in $(our_pids); do kill "$pid" 2>/dev/null; done
-  if ! wait_gone 50; then
-    for pid in $(our_pids); do kill -9 "$pid" 2>/dev/null; done
-    wait_gone 30 || echo "run-norns-mac.sh: some processes didn't stop: $(our_pids | tr '\n' ' ')" >&2
+  pids=$(our_pids | sort -un | tr '\n' ' ')
+  for pid in $pids; do kill "$pid" 2>/dev/null; done
+  if ! wait_gone 50 $pids; then
+    pids=$(echo $pids $(our_pids) | tr ' ' '\n' | sort -un | tr '\n' ' ')
+    for pid in $pids; do kill -9 "$pid" 2>/dev/null; done
+    wait_gone 30 $pids || echo "run-norns-mac.sh: some processes didn't stop: $(for p in $pids; do alive "$p" && printf "%s " "$p"; done)" >&2
   fi
   rm -f "$WE/pids"
   return 0
 }
+# one start, stop or restart at a time: a second one (a menu RESTART while you start it by hand,
+# say) would otherwise start a second copy over the first. mkdir is atomic, so it is the lock;
+# one left by a run that was killed is taken over.
+LOCK="$WE/run.lock"
+take_lock() {
+  mkdir -p "$WE"
+  if ! mkdir "$LOCK" 2>/dev/null; then
+    holder=$(cat "$LOCK/pid" 2>/dev/null)
+    if [ -n "$holder" ] && alive "$holder"; then
+      echo "run-norns-mac.sh: another start, stop or restart is running (pid $holder); try again once it's done" >&2
+      exit 1
+    fi
+    rm -rf "$LOCK"
+    mkdir "$LOCK" || { echo "run-norns-mac.sh: can't make $LOCK" >&2; exit 1; }
+  fi
+  echo $$ > "$LOCK/pid"
+  trap 'rm -rf "$LOCK"' EXIT
+}
+if [ "$CMD" = logs ]; then
+  mkdir -p "$WE/logs"
+  exec python3 "$N/grey-area/mac/watch-logs.py" "$WE/logs" "${@:3}"
+fi
+if [ "$CMD" = sweep ]; then
+  exec python3 "$N/grey-area/mac/sweep-scripts.py" "$WE" "$0" "${@:3}"
+fi
+take_lock
+
 case "$CMD" in
-  start) ;;
+  start)
+    # already running: stop that copy first (saving its state), rather than start a second one
+    if running; then
+      echo "run-norns-mac.sh: Grey Area is already running; stopping it first"
+      save_state; stop
+    fi ;;
   stop) save_state; stop; exit 0 ;;
   stop-nosave) stop; exit 0 ;;
   restart) save_state; stop ;;
   restart-nosave) stop ;;
-  *) echo "run-norns-mac.sh: the command is start, stop or restart" >&2; exit 1 ;;
+  *) echo "run-norns-mac.sh: the command is start, stop, restart, logs or sweep" >&2; exit 1 ;;
 esac
 
-mkdir -p "$WE/logs"
+# keep the last run's logs (lifecycle.log runs on across starts: SLEEP and RESTART write it)
+mkdir -p "$WE/logs/previous"
+for f in "$WE"/logs/*.log; do
+  [ -f "$f" ] && [ "$(basename "$f")" != lifecycle.log ] && mv -f "$f" "$WE/logs/previous/"
+done
 ln -sfn "$N" "$WE/norns"
 
 # the user folder. Only a real folder at <work dir>/dust is moved, and only into an empty or
@@ -167,13 +227,11 @@ sleep 2
 echo $! >> "$WE/pids"
 sleep 1
 
-SCLANG=${GA_SCLANG:-$P/bin/sclang}
+# sclang inside ws-wrapper, as the device's norns-sclang service runs it ("-i maiden" too): its
+# REPL is on 5556, where maiden and maiden-repl look for it; this Mac only (GA_SC_WS_URL)
 start_sclang() {
-  rm -f "$WE/sclang.in"
-  mkfifo "$WE/sclang.in"
-  tail -f /dev/null > "$WE/sclang.in" &   # holds the fifo open, so sclang's stdin never ends
-  echo $! >> "$WE/pids"
-  "$SCLANG" < "$WE/sclang.in" >> "$WE/logs/sclang.log" 2>&1 &
+  "$WE/norns/$B/ws-wrapper/ws-wrapper" "${GA_SC_WS_URL:-ws://127.0.0.1:5556}" "$SCLANG" -i maiden \
+    >> "$WE/logs/sclang.log" 2>&1 < /dev/null &
   SCLANG_PID=$!
   echo $SCLANG_PID >> "$WE/pids"
 }
@@ -182,6 +240,14 @@ if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
   SCDIR="$WE/Library/Application Support/SuperCollider"
   mkdir -p "$SCDIR/Extensions"
   cp "$N/sc/norns-config.sc" "$SCDIR/Extensions/"
+  # sc3-plugins, which the norns image installs too and many engines need (grey-area/mac/
+  # build-sc3-plugins.sh). Without it those engines fail and their scripts hang on "loading...".
+  # (On Linux, for the cloud checks, the user Extensions folder is under ~/.local/share.)
+  for ext in "$SCDIR/Extensions" $( [ "$(uname)" = Darwin ] || echo "$WE/.local/share/SuperCollider/Extensions" ); do
+    mkdir -p "$ext"
+    if [ -d "$P/sc3-plugins" ]; then ln -sfn "$P/sc3-plugins" "$ext/SC3plugins"; else rm -f "$ext/SC3plugins"; fi
+  done
+  [ -d "$P/sc3-plugins" ] || echo "run-norns-mac.sh: no sc3-plugins in $P (grey-area/mac/build-sc3-plugins.sh); engines that need it won't load" >&2
   : > "$WE/logs/sclang.log"
   if [ ! -f "$SCDIR/sclang_conf.yaml" ]; then
     # first boot: norns-config.sc adds ~/norns/sc/core, ~/norns/sc/engines and ~/dust as include
@@ -190,6 +256,7 @@ if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
     for _ in $(seq 1 30); do [ -f "$SCDIR/sclang_conf.yaml" ] && break; sleep 1; done
     sleep 1
     kill "$SCLANG_PID" 2>/dev/null
+    pkill -f "^$SCLANG" 2>/dev/null
     sleep 1
     echo "run-norns-mac.sh: first sclang boot stored the norns include paths, restarting it" >> "$WE/logs/sclang.log"
   fi
@@ -212,6 +279,27 @@ if [ "$FACE_PORT" != none ]; then
   FACE_PID=$!
   echo $FACE_PID >> "$WE/pids"
 fi
+# maiden, monome's web editor: scripts, the matron and sclang REPLs, and the community catalog.
+# Built by grey-area/mac/build-maiden.sh into the prefix. listen-local.py hands it a socket on
+# this Mac only, as systemd does on the device (maiden reads and writes all of dust, unchecked).
+MAIDEN_PORT=${GA_MAIDEN_PORT:-5559}
+MAIDEN_DIR="$P/maiden"
+if [ "$MAIDEN_PORT" != none ] && [ -x "$MAIDEN_DIR/maiden" ]; then
+  # what monome's project-setup.sh does on the device: the catalog sources go into dust/data,
+  # without replacing ones already there
+  mkdir -p "$U/data/sources" "$U/data/catalogs"
+  for f in "$MAIDEN_DIR"/dist/sources/*.json; do
+    [ -e "$U/data/sources/$(basename "$f")" ] || cp "$f" "$U/data/sources/"
+  done
+  nohup python3 "$N/grey-area/mac/listen-local.py" "$MAIDEN_PORT" "$MAIDEN_DIR/maiden" server --fd 3 \
+    --config "$MAIDEN_DIR/maiden.yaml" --app "$MAIDEN_DIR/app/build" --data "$WE/dust/" --doc "$N/doc" \
+    > "$WE/logs/maiden.log" 2>&1 < /dev/null &
+  MAIDEN_PID=$!
+  echo $MAIDEN_PID >> "$WE/pids"
+else
+  MAIDEN_PORT=none
+fi
+
 sleep "${GA_BOOT_WAIT:-8}"
 tail -5 "$WE/logs/matron.log"
 if [ "$FACE_PORT" != none ]; then
@@ -220,6 +308,13 @@ if [ "$FACE_PORT" != none ]; then
   else
     # most often the port is still held by an earlier run that wasn't stopped
     echo "run-norns-mac.sh: the face page server didn't start, see $WE/logs/face.log" >&2
+  fi
+fi
+if [ "$MAIDEN_PORT" != none ]; then
+  if kill -0 "$MAIDEN_PID" 2>/dev/null; then
+    echo "maiden: open http://127.0.0.1:$MAIDEN_PORT"
+  else
+    echo "run-norns-mac.sh: maiden didn't start, see $WE/logs/maiden.log" >&2
   fi
 fi
 echo "your files: $U"

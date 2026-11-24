@@ -158,7 +158,7 @@ static void *face_loop(void *arg) {
 void face_link_init(void) {
     const char *url = getenv("GA_FACE_URL");
     if (url == NULL) {
-        url = "ws://127.0.0.1:5556";
+        url = "ws://127.0.0.1:5558";
     }
     if (strcmp(url, "none") == 0) {
         return;

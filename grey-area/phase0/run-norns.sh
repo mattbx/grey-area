@@ -9,7 +9,7 @@ mkdir -p $WE/dust/code $WE/dust/audio $WE/dust/data $WE/.local/share/SuperCollid
 ln -sfn $W/norns $WE/norns
 cp $W/norns/sc/norns-config.sc $WE/.local/share/SuperCollider/Extensions/
 # a --desktop build gets the SDL screen; without it, screen_update feeds the ssd1322 driver,
-# which the face window (grey-area/face, ws://127.0.0.1:5556) shows
+# which the face window (grey-area/face, ws://127.0.0.1:5558) shows
 if grep -q "NORNS_DESKTOP = True" $WE/norns/$B/c4che/_cache.py 2>/dev/null; then
   printf "function init_desktop()\n  _boot.add_io('screen:sdl', {})\nend\ninit_desktop()\n" > $WE/matronrc.lua
 else

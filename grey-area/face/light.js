@@ -16,8 +16,11 @@
 // - EXPOSURE maps that to the Mac's screen: at the default contrast (127) a
 //   full level lands just under white. A choice, not a measurement.
 // - GLOW: GS1 is 0, but the panel still pre-charges any lit pixel, so level 1
-//   shows faintly on the device. The amount is a guess until we photograph the
-//   real screen (grey-area/phase0/scenarios/photo.json).
+//   shows on the device. The amount is a guess until we photograph the real
+//   screen (grey-area/phase0/scenarios/photo.json). It was 0.004, which left
+//   level 1 all but black; Matt sees awake's level-1 lines clearly on his norns,
+//   so it is now 0.03 (level 1 about a third of level 2's light). ?glow=N on the
+//   face page overrides it, to match the device by eye side by side.
 // - NOT MODELLED YET: pre-charge (screen.brightness, SYSTEM > DISPLAY
 //   brightness). The frame carries it (f.precharge), but how much it dims the
 //   panel needs the photos too, so for now a brightness change shows nothing
@@ -33,7 +36,7 @@ export const DEFAULT_LINEAR_TABLE = Array.from({ length: 15 }, (_, i) => i * 2);
 /** matron's set_gamma tops out here (SSD1322_GRAYSCALE_MAX_VALUE) */
 export const GS_FULL = 112;
 export const EXPOSURE = 2.0;
-export const GLOW = 0.004;
+export const GLOW = 0.03;
 
 export const MODE = { ALL_OFF: 0, ALL_ON: 1, NORMAL: 2, INVERT: 3 };
 
@@ -73,14 +76,15 @@ export function parseFrame(buf) {
 /**
  * Linear light (0-1) for each of the 16 levels under this frame's settings.
  * @param {Frame} f
+ * @param {number} [glow]
  * @returns {number[]}
  */
-export function levelLight(f) {
+export function levelLight(f, glow = GLOW) {
   const table = f.linear ? DEFAULT_LINEAR_TABLE : f.gray;
   const current = f.contrast / 255;
   const out = [0];
   for (let level = 1; level <= 15; level++) {
-    const drive = table[level - 1] / GS_FULL + GLOW;
+    const drive = table[level - 1] / GS_FULL + glow;
     out.push(Math.min(1, drive * current * EXPOSURE));
   }
   return out;
@@ -105,9 +109,10 @@ export function hexToLinear(hex) {
  * @param {Frame} f
  * @param {number[]} tint linear r, g, b of a fully lit pixel
  * @param {Uint8ClampedArray} rgba
+ * @param {number} [glow] level 1's pre-charge glow (GLOW unless ?glow= says otherwise)
  */
-export function render(f, tint, rgba) {
-  const light = levelLight(f);
+export function render(f, tint, rgba, glow = GLOW) {
+  const light = levelLight(f, glow);
   /** @type {number[][]} */
   const lut = light.map((v) => tint.map((t) => Math.round(srgb(v * t) * 255)));
   for (let i = 0; i < W * H; i++) {

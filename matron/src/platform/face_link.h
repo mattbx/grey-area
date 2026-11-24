@@ -1,9 +1,9 @@
 /*
  * face_link.h - the window's link to matron (emulator port, not in monome's code)
  *
- * Portable builds only. A WebSocket on ws://127.0.0.1:5556 (GA_FACE_URL
- * overrides it, "none" turns it off), nanomsg bus protocol like maiden's REPL
- * socket:
+ * Portable builds only. A WebSocket on ws://127.0.0.1:5558 (GA_FACE_URL
+ * overrides it, "none" turns it off; not 5556, which is sclang's REPL on the
+ * device and in maiden), nanomsg bus protocol like maiden's REPL socket:
  *
  *   matron -> window  binary frame message, sent when the panel changes and
  *                     when a window says hello (see face_link.c for the layout)

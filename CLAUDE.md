@@ -1,6 +1,7 @@
 # CLAUDE.md - Grey Area
 
-Read this first in every session, then `grey-area/phase0/README.md` and the
+Read this first in every session, then `grey-area/learnings.md`,
+`grey-area/phase0/README.md` and the
 plan (project files `research/norns-emulator-plan.md`).
 
 ## What this is
@@ -61,6 +62,8 @@ Mac: see `grey-area/mac/README.md` (deps in a private prefix, SuperCollider 3.13
 2. Run the null case before trusting a harness (two runs of the same build
    must match).
 3. Measure behaviour, don't assume it; record the result in the kit README.
+   A gotcha that cost time goes in `grey-area/learnings.md` as a rule, in the
+   same commit as its fix.
 4. Say plainly what was checked on the device, in the cloud, or not at all
    (anything Darwin-only needs the Mac).
 
