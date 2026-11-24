@@ -190,6 +190,15 @@ Diary entries and things the code already says don't belong here.
   the frame.** The frame's levels are exact (0 px against the device); only `light.js` turns
   them into light, and level 1 is nothing but the pre-charge `GLOW`, a guess. At 0.004 awake's
   level-1 lines were near black (13/255); 0.03 gives 48/255. Photos of the device settle it.
+- **When a page element uses the `hidden` attribute, make sure no CSS `display` rule beats it.**
+  `#files { display: flex }` overrode `hidden`, so the files bar showed even under a plain static
+  server where its links can't work, and the new grid bar did the same. index.html now has
+  `[hidden] { display: none !important; }`. (C1)
+- **When you add a virtual monome device, list it on its own port, not serialosc's 12002.** A real
+  serialosc holds 12002 and has no way to add a device, so the face window's grid answers
+  `/serialosc/list` on 12012 and matron asks both. Checked in the cloud with a fake serialosc on
+  12002 and the virtual grid on 12012 at once: both listed, keys and LEDs reach the right one.
+  (C1)
 
 ## Checking against the device
 

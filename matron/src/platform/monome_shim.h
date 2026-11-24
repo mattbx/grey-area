@@ -25,6 +25,7 @@
 #pragma once
 
 #include <monome.h>
+#include <stdbool.h>
 
 typedef struct ga_monome ga_monome_t;
 
@@ -41,10 +42,11 @@ typedef struct {
     int port;      // the device's own OSC port
 } ga_serialosc_device_t;
 
-// asks serialosc (127.0.0.1:12002) for its devices; fills up to max, returns how many, or -1
-// if serialosc didn't answer. NB: serialosc answers once per device, so with no devices it
-// says nothing at all, and -1 also means "running, but no devices".
-int ga_serialosc_list(ga_serialosc_device_t *out, int max);
+// asks serialosc (127.0.0.1:12002, when with_serialosc) and Grey Area's own virtual devices
+// (127.0.0.1:12012, the face window's grid) for their devices; fills up to max, returns how
+// many, or -1 if nothing answered. NB: serialosc answers once per device, so with no devices
+// it says nothing at all, and -1 also means "running, but no devices".
+int ga_serialosc_list(ga_serialosc_device_t *out, int max, bool with_serialosc);
 
 ga_monome_t *ga_monome_open(const char *path);
 void ga_monome_close(ga_monome_t *m);
