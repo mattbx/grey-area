@@ -27,7 +27,7 @@ waf 2.0.27 (`WAF` below), which reads the same wscripts:
 ```
 $WAF configure --desktop --portable --psleep-fallback -o build-portable
 $WAF build -o build-portable
-$WAF test -o build-portable
+$WAF --alltests test -o build-portable   # --alltests: rerun tests whose binaries didn't change
 ./test-lua.sh                     # norns' Lua tests
 
 # boot headless (the work dir needs a link called norns to this tree),
@@ -43,8 +43,9 @@ main, on Linux: the build and C/C++ tests (portable on x86-64 and arm64, stock
 on arm64), `./test-lua.sh`, luacheck, norns' clang-format style, and parse
 checks for our Python and shell tools. It doesn't run macOS, SuperCollider,
 JACK or the parity runs, so paste the Mac and parity results in the PR too.
-Actions was off in the repository's settings until 2026-11-25, which is why
-earlier PRs never showed checks.
+Actions was switched off until 2026-11-25 (the "Enable Actions on this
+repository" button on the Actions tab; Settings > Actions still said "Allow
+all actions"), which is why earlier PRs never showed checks.
 
 Mac: see `grey-area/mac/README.md` (deps in a private prefix, SuperCollider 3.13 on JACK, `run-norns-mac.sh`). On macOS, `--portable` is on by default.
 

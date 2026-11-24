@@ -28,6 +28,9 @@ jobs:
   build-and-test:
     name: build and test (${{ matrix.build }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    # the whole job takes about 2 minutes; the clock test's polling loops could otherwise
+    # wait an hour or more if a change stopped the clock publishing
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
