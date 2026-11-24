@@ -7,7 +7,7 @@ grey-area/phase0/run-norns-mac.sh       # also serves this folder on http://127.
 open http://127.0.0.1:5557              # ?skin=<folder> picks another skin
 ```
 
-Any static server works (`python3 -m http.server 5557 --bind 127.0.0.1` in this folder). The page can't be opened as a `file://` URL, because it fetches the skin.
+Any static server works (`python3 -m http.server 5557 --bind 127.0.0.1` in this folder), without the files bar. The page can't be opened as a `file://` URL, because it fetches the skin.
 
 ## Controls
 
@@ -17,6 +17,15 @@ Any static server works (`python3 -m http.server 5557 --bind 127.0.0.1` in this 
 | E1-E3 | scroll over a knob (up is clockwise), or drag up or right; each detent is its own event, as on the device | `Q`/`W`, `A`/`S`, `Z`/`X` (left key turns anticlockwise; hold to keep turning) |
 
 Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
+
+## Files
+
+Under the controls is a files bar (`files.js`), shown only when the page is served by the run script's `grey-area/mac/face-server.py`:
+
+- **Drop sound files anywhere on the window** (wav, aiff, flac, ogg) and they are saved into your folder's `audio/`, where TAPE's and scripts' file browsers find them. A file never replaces one already there: a number is added (`kick 2.wav`). If a file isn't 48 kHz the bar says so, because softcut and TAPE play files at their own rate, as on the device. mp3 is left out because the device's libsndfile can't read it.
+- **open: your folder · audio · tapes** opens them in Finder (macOS only; elsewhere the links aren't shown).
+
+The server's `/api/` answers only the face page itself: the Host must be `127.0.0.1` or `localhost`, an Origin must be its own, and the page sends an `X-Grey-Area` header that another site's page can't add without a CORS preflight, which the server never approves. File names are cut down to a plain name with a sound extension, so nothing lands outside `audio/`. With any other static server the bar stays hidden and the face works as before. None of it sends norns events. When the Grey Area panel (plan section 17) is designed, these links move into it.
 
 ## The link
 

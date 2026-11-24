@@ -32,6 +32,11 @@ Diary entries and things the code already says don't belong here.
   the real sudo asks for a password in the terminal, and typing it would shut the Mac down.
   `grey-area/mac/bin/sudo` stands in and refuses all but SLEEP, RESTART and RESET. (PR 4, 6)
 
+- **When you give a run-norns-mac.sh command, check the argument order: the work dir comes
+  first.** `run-norns-mac.sh restart` used to take "restart" as the work dir and start a second
+  copy in ./restart, whose matron couldn't find its relative paths (so maiden had no REPL). A
+  command on its own now means the default work dir, and a relative work dir is made absolute.
+
 ## SuperCollider and engines
 
 - **When a script sits on "loading..." forever, look in sclang.log for "Class ... not found"
@@ -119,6 +124,12 @@ Diary entries and things the code already says don't belong here.
   (Benjolis hung the same way without sc3-plugins before the fix was trusted).
 
 ## The face window
+
+- **When a local server takes requests that change things, check Host, Origin and a custom
+  header.** Any web page open in the Mac's browser can POST to 127.0.0.1; a custom header forces
+  a CORS preflight, which a server without an OPTIONS handler refuses (501), and the Host check
+  stops a page reached by a DNS name pointed at this Mac. face-server.py does all three; tried
+  with curl: no header, another Origin and another Host each give 403. (A4)
 
 - **When a dim element shows on the device but not in the face, suspect the light model before
   the frame.** The frame's levels are exact (0 px against the device); only `light.js` turns

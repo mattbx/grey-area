@@ -10,6 +10,7 @@
 # (GA_MAIDEN_PORT moves it, none skips it).
 #
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
+#        (a command alone, e.g. run-norns-mac.sh restart, uses the default work dir)
 #        run-norns-mac.sh [work dir] stop       save norns' state, then stop everything it started
 #        run-norns-mac.sh [work dir] restart    the same stop, then start
 #        (stop-nosave and restart-nosave skip the save: SLEEP and RESET use them, see mac/bin/sudo)
@@ -29,7 +30,13 @@
 # turns it off. It must be a JACK build (the device runs 3.13.0 on JACK), not SuperCollider.app.
 set -u
 N=$(cd "$(dirname "$0")/../.." && pwd)                   # this clone
+# a command on its own (run-norns-mac.sh restart) means the default work dir: without this,
+# "restart" was taken as the work dir and a second copy started in ./restart
+case "${1:-}" in
+  start|stop|restart|stop-nosave|restart-nosave|logs|sweep) set -- "" "$@" ;;
+esac
 WE=${1:-$HOME/Github/audio-apps/grey-area-deps/we}
+case "$WE" in /*) ;; *) WE="$PWD/$WE" ;; esac   # matron runs from inside it, so make it absolute
 CMD=${2:-start}
 B=${NORNS_BUILD:-build-mac}
 P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
@@ -75,7 +82,7 @@ our_pids() {
   pgrep -f "^$P/.*sclang -i maiden" 2>/dev/null
   pgrep -f "$P/SuperCollider/SuperCollider.app/Contents/Resources/.*scsynth" 2>/dev/null
   pgrep -f "$P/maiden/maiden server" 2>/dev/null
-  pgrep -f "http.server .*--directory $N/grey-area/face" 2>/dev/null
+  pgrep -f "face-server.py [0-9]* $N/grey-area/face" 2>/dev/null
   return 0
 }
 running() { for pid in $(our_pids); do alive "$pid" && return 0; done; return 1; }
@@ -322,10 +329,11 @@ cd "$WE" && nohup "$WE/norns/$B/ws-wrapper/ws-wrapper" "${GA_WS_URL:-ws://127.0.
   > "$WE/logs/matron.log" 2>&1 < /dev/null &
 echo $! >> "$WE/pids"
 
-# the face window: a static page, so any local web server will do; this Mac only
+# the face window: a static page, served by face-server.py, which also takes sound files dropped
+# on the window into audio/ and opens your folders in Finder (grey-area/face/files.js); this Mac only
 FACE_PORT=${GA_FACE_PORT:-5557}
 if [ "$FACE_PORT" != none ]; then
-  nohup python3 -m http.server "$FACE_PORT" --bind 127.0.0.1 --directory "$N/grey-area/face" \
+  nohup python3 "$N/grey-area/mac/face-server.py" "$FACE_PORT" "$N/grey-area/face" "$U" \
     > "$WE/logs/face.log" 2>&1 < /dev/null &
   FACE_PID=$!
   echo $FACE_PID >> "$WE/pids"
