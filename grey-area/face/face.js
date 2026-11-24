@@ -16,7 +16,7 @@
 import { W, H, parseFrame, render, hexToLinear } from "./light.js";
 
 const params = new URLSearchParams(location.search);
-const SKIN = params.get("skin") || "silver";
+const SKIN = params.get("skin") || "black";
 const URL_ = params.get("matron") || "ws://127.0.0.1:5558";
 // level 1's glow, to match the device by eye (light.js GLOW until photos calibrate it)
 const GLOW_ = Number.isFinite(parseFloat(params.get("glow") ?? "")) ? parseFloat(params.get("glow")) : undefined;

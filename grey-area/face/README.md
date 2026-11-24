@@ -72,14 +72,14 @@ A skin is a folder in `skins/` holding an SVG and `skin.json`:
 
 ```json
 {
-  "art": "norns-silver.svg",
-  "viewBox": [0, 0, 1400, 920],
-  "screen": { "x": 140, "y": 540, "w": 560, "h": 280 },
+  "art": "norns-black.svg",
+  "viewBox": [0, -24, 1575, 1040],
+  "screen": { "x": 149, "y": 590, "w": 640, "h": 320 },
   "pixel": "#ffffff",
-  "controls": { "k1": { "cx": 162.5, "cy": 370, "r": 46.25 }, "e1": { ... }, ... }
+  "controls": { "k1": { "cx": 177, "cy": 404, "r": 46 }, "e1": { ... }, ... }
 }
 ```
 
 Everything is in the SVG's own coordinates. The page lays the screen canvas and the control hit areas over the art, so the art needs no ids or hooks and can be swapped freely. `pixel` is the colour of a fully lit pixel.
 
-`silver` is the maintainer's drawing, traced from a photo, so the shapes are right but the sizes are not measured (the screen mock that was inside it is removed, since the canvas covers it). The plan for exact art is a parametric SVG built from measurements of the reference norns.
+`black` (the default) is the black norns sold from 2022, drawn flat in the page's own palette, like the virtual grid and arc. 1 unit is 0.1 mm and the body is 1575 x 1016, monome's published 6.2 x 4.0 in. The controls, screen glass and jacks were measured from a front product photo scaled to that size (the body's 1.55 ratio in the photo matches the published size), so they are within about half a millimetre; nothing was measured on a device. The 128 x 64 canvas is kept at exactly 2:1 (64 x 32 mm) inside the glass. It replaces the earlier `silver` skin, a traced drawing whose sizes weren't measured.
