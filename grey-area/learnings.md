@@ -50,6 +50,13 @@ Diary entries and things the code already says don't belong here.
   the device's gcc does before patching.** It makes a chained comparison (`0<=x<=n`, in
   sc3-plugins' SMS.cpp) an error; gcc warns. We pass `-Wno-error=parentheses` rather than
   edit their source. Build with `-k` so one run lists every failing file. (PR 7)
+- **Expect one "SUPERCOLLIDER FAIL" on the first start after installing sc3-plugins; RESTART
+  clears it.** On Matt's Mac the first boot stopped at "AudioContext: initPolls" and matron's
+  startup timed out (`norns.startup_status.timeout`); the next start was normal. Likely macOS
+  checking 172 new, unsigned plugin bundles on their first load. Not seen in the cloud.
+- **"Class extension for nonexistent class 'EnvelopeView'" in sclang.log is harmless.** It comes
+  from sc3-plugins' BhobUGens/classes/osx (a GUI extension); our sclang has no GUI, like the
+  device's (built with SC_QT=OFF), so the device very likely prints it too (unconfirmed).
 - **When you check that an engine makes sound, read its defaults first.** Benjolis starts with
   amp 0, so silence right after loading is correct; set its amp before polling `amp_out_l`.
 - **When you run sclang through a symlink, it can't find its class library.** `$P/bin/sclang`
