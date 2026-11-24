@@ -32,6 +32,11 @@ Diary entries and things the code already says don't belong here.
   the real sudo asks for a password in the terminal, and typing it would shut the Mac down.
   `grey-area/mac/bin/sudo` stands in and refuses all but SLEEP, RESTART and RESET. (PR 4, 6)
 
+- **When you give a run-norns-mac.sh command, check the argument order: the work dir comes
+  first.** `run-norns-mac.sh restart` used to take "restart" as the work dir and start a second
+  copy in ./restart, whose matron couldn't find its relative paths (so maiden had no REPL). A
+  command on its own now means the default work dir, and a relative work dir is made absolute.
+
 ## SuperCollider and engines
 
 - **When a script sits on "loading..." forever, look in sclang.log for "Class ... not found"

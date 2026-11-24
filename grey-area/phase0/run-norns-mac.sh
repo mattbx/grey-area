@@ -10,6 +10,7 @@
 # (GA_MAIDEN_PORT moves it, none skips it).
 #
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
+#        (a command alone, e.g. run-norns-mac.sh restart, uses the default work dir)
 #        run-norns-mac.sh [work dir] stop       save norns' state, then stop everything it started
 #        run-norns-mac.sh [work dir] restart    the same stop, then start
 #        (stop-nosave and restart-nosave skip the save: SLEEP and RESET use them, see mac/bin/sudo)
@@ -29,7 +30,13 @@
 # turns it off. It must be a JACK build (the device runs 3.13.0 on JACK), not SuperCollider.app.
 set -u
 N=$(cd "$(dirname "$0")/../.." && pwd)                   # this clone
+# a command on its own (run-norns-mac.sh restart) means the default work dir: without this,
+# "restart" was taken as the work dir and a second copy started in ./restart
+case "${1:-}" in
+  start|stop|restart|stop-nosave|restart-nosave|logs|sweep) set -- "" "$@" ;;
+esac
 WE=${1:-$HOME/Github/audio-apps/grey-area-deps/we}
+case "$WE" in /*) ;; *) WE="$PWD/$WE" ;; esac   # matron runs from inside it, so make it absolute
 CMD=${2:-start}
 B=${NORNS_BUILD:-build-mac}
 P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
