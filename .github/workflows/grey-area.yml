@@ -1,0 +1,124 @@
+# Grey Area's CI: builds matron, crone and the rest on Linux and runs norns' own C/C++ and Lua
+# tests, plus checks for our own tools. It replaces monome's compile.yml and test.yml, which
+# build inside monome's norns-ci container and push its image to monome's registry on main.
+#
+# Not covered here (the Mac is still the only check): macOS and Apple clang, SuperCollider and
+# JACK at run time, and the screen and audio parity runs against the device.
+name: grey-area
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LIBMONOME_TAG: v1.4.11 # the version the Mac build uses (grey-area/mac/README.md)
+  WAF_VERSION: 2.0.27 # the bundled waf 2.0.14 needs Python older than 3.11
+  WAF_SHA256: fe10e266c05063752d098787a7b934cd0d61092c8b072884f8a679c1c596dd6a
+
+jobs:
+  build-and-test:
+    name: build and test (${{ matrix.build }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    # the whole job takes about 2 minutes; the clock test's polling loops could otherwise
+    # wait an hour or more if a change stopped the clock publishing
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the portable build: no ALSA, udev, evdev or GPIO, nanosleep in place of
+          # clock_nanosleep - the code paths the Mac takes, minus the Darwin-only files
+          - { build: portable, arch: x86-64, runner: ubuntu-24.04, flags: --desktop --portable --psleep-fallback }
+          - { build: portable, arch: arm64, runner: ubuntu-24.04-arm, flags: --desktop --portable --psleep-fallback }
+          # the stock Linux build, as on the device (arm64): our changes must leave it working
+          - { build: stock, arch: arm64, runner: ubuntu-24.04-arm, flags: --desktop }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential pkg-config \
+            liblo-dev libcairo2-dev liblua5.3-dev lua5.3 libavahi-compat-libdnssd-dev \
+            libncurses-dev libsndfile1-dev libjack-jackd2-dev libnanomsg-dev libsdl2-dev \
+            libglib2.0-dev libasound2-dev libudev-dev libevdev-dev libgpiod-dev
+
+      - name: build and install libmonome ${{ env.LIBMONOME_TAG }}
+        run: |
+          git clone -q --depth 1 --branch "$LIBMONOME_TAG" https://github.com/monome/libmonome.git "$RUNNER_TEMP/libmonome"
+          cd "$RUNNER_TEMP/libmonome"
+          ./waf configure --prefix=/usr/local
+          ./waf
+          sudo ./waf install
+          echo /usr/local/lib64 | sudo tee /etc/ld.so.conf.d/local64.conf
+          sudo ldconfig
+
+      - name: fetch waf ${{ env.WAF_VERSION }}
+        run: |
+          curl -sfL "https://waf.io/waf-$WAF_VERSION" -o "$RUNNER_TEMP/waf"
+          echo "$WAF_SHA256  $RUNNER_TEMP/waf" | sha256sum -c
+
+      - name: configure (${{ matrix.flags }})
+        run: |
+          # Ubuntu 24.04's gcc 13 is newer than the device's gcc 10: it needs <string> and
+          # <cstdint> included, and these warnings must not stop the -Werror build
+          # (the same flags as grey-area/phase0/build-norns.sh)
+          export PKG_CONFIG_PATH=/usr/local/lib64/pkgconfig
+          export CXXFLAGS="-include string -include cstdint"
+          export CFLAGS="-Wno-error=unused-result -Wno-error=stringop-truncation -Wno-error=format-truncation -Wno-error=format-security $(pkg-config --cflags glib-2.0)"
+          python3 "$RUNNER_TEMP/waf" configure ${{ matrix.flags }} -o build
+
+      - name: build
+        run: python3 "$RUNNER_TEMP/waf" build -o build -j"$(nproc)"
+
+      - name: C/C++ tests
+        run: python3 "$RUNNER_TEMP/waf" --alltests test -o build -j"$(nproc)"
+
+  lua:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: install lua and luacheck
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq lua5.3 liblua5.3-dev luarocks
+          sudo luarocks --lua-version=5.3 install luacheck 1.2.0
+      - name: lua tests
+        run: ./test-lua.sh
+      - name: luacheck
+        run: luacheck lua/ --codes
+
+  checks:
+    name: format and our tools
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: clang-format (norns' own style, via clang-format.sh)
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq clang-format
+          clang-format --version
+          ./clang-format.sh
+          if ! git diff --exit-code --stat; then
+            echo "clang-format changed the files above: run ./clang-format.sh and commit the result"
+            exit 1
+          fi
+      - name: face page light model
+        run: node grey-area/face/test-light.mjs
+      - name: python tools parse
+        run: python3 -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' $(git ls-files 'grey-area/*.py')
+      - name: shell scripts parse
+        run: |
+          for f in $(git ls-files 'grey-area/*.sh'); do bash -n "$f"; done
+          sh -n grey-area/mac/bin/sudo

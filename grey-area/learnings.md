@@ -224,3 +224,20 @@ Diary entries and things the code already says don't belong here.
   clear an empty test script first.** A running norns keeps menu state between runs, and
   `_menu.locked` is only true on a fresh boot.
 - **Screens are 0 px only with Cairo 1.16.0 and FreeType 2.10.4**, the device's versions.
+
+## CI
+
+- **When a repository's workflows never run, look at its Actions tab before the workflow
+  files.** grey-area's were valid and listed as active, but the API showed zero runs ever, even
+  for merges to main: the Actions tab said "Workflows aren't being run on this repository" with
+  an "Enable Actions on this repository" button, while Settings > Actions still showed "Allow
+  all actions". Only the owner can press it. (CI PR)
+- **When an upstream test is flaky, look for monome's fix on their main before writing one.**
+  test_matron_clocks_clock_internal busy-waited a fixed number of loops for the clock thread:
+  it failed 15 of 300 runs idle and 98 of 100 with the CPUs busy. monome fixed it after v2.9.4
+  (fd80069, fc76920, sleeps in the polling loops); cherry-picked with `-x`, it passed 100 of
+  100 idle and 30 of 30 busy, and drops out cleanly on the next rebase. (CI PR)
+- **When our Lua under `lua/core` is required by a file norns' tests load, give the test the
+  module itself.** `test-lua.sh` puts `lua/` and `lua/lib/` on the path but not `lua/core/`
+  (matron adds that), so `require 'grey_area'` in tape.lua broke all 19 TestTape tests. The test
+  now loads `lua/core/grey_area.lua` with its switch off, as on the device. (CI PR)
