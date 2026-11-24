@@ -16,7 +16,7 @@ Any static server works (`python3 -m http.server 5557 --bind 127.0.0.1` in this 
 | K1-K3 | press and hold; shift-click latches a key down (click again to let go), so two keys can be held with one mouse | hold `1` `2` `3` |
 | E1-E3 | scroll over a knob (up is clockwise), or drag up or right; each detent is its own event, as on the device | `Q`/`W`, `A`/`S`, `Z`/`X` (left key turns anticlockwise; hold to keep turning) |
 
-Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
+The real knobs have no marker, so each encoder shows only a small dimple in its top, to show it turning. Its shading stays lit from above wherever it is (dark upper edge, lighter lower edge, as a scoop looks). Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
 
 ## Files
 
@@ -73,13 +73,20 @@ A skin is a folder in `skins/` holding an SVG and `skin.json`:
 ```json
 {
   "art": "norns-black.svg",
-  "viewBox": [0, -24, 1575, 1040],
-  "screen": { "x": 149, "y": 590, "w": 640, "h": 320 },
+  "viewBox": [0, 0, 1575, 1030],
+  "screen": { "x": 149, "y": 604, "w": 640, "h": 320 },
   "pixel": "#ffffff",
-  "controls": { "k1": { "cx": 177, "cy": 404, "r": 46 }, "e1": { ... }, ... }
+  "controls": { "k1": { "cx": 176, "cy": 417, "r": 48 }, "e1": { ... }, ... }
 }
 ```
 
-Everything is in the SVG's own coordinates. The page lays the screen canvas and the control hit areas over the art, so the art needs no ids or hooks and can be swapped freely. `pixel` is the colour of a fully lit pixel.
+Everything is in the SVG's own coordinates. The page lays the screen canvas and the control hit areas over the art, so the art needs no ids or hooks and can be swapped freely. `pixel` is the colour of a fully lit pixel. `viewBox` must match the SVG's own `viewBox`, since the art and the overlay are scaled to the same box. `?hits=1` on the page shows the hit areas in red, to check them against the art.
 
-`black` (the default) is the black norns sold from 2022, drawn flat in the page's own palette, like the virtual grid and arc. 1 unit is 0.1 mm and the body is 1575 x 1016, monome's published 6.2 x 4.0 in. The controls, screen glass and jacks were measured from a front product photo scaled to that size (the body's 1.55 ratio in the photo matches the published size), so they are within about half a millimetre; nothing was measured on a device. The 128 x 64 canvas is kept at exactly 2:1 (64 x 32 mm) inside the glass. It replaces the earlier `silver` skin, a traced drawing whose sizes weren't measured.
+`black` (the default) is the black norns sold from 2022, drawn flat in the page's own palette, like the virtual grid and arc. 1 unit is 0.1 mm and the body is 1575 x 1016, monome's published 6.2 x 4.0 in. The controls, screen glass and jacks were measured from a front product photo scaled to that size (the body's 1.55 ratio in the photo matches the published size), so they are within about half a millimetre; nothing was measured on a device. The 128 x 64 canvas is kept at exactly 2:1 (64 x 32 mm) inside the glass. It replaces the earlier `silver` skin, a traced drawing whose sizes weren't measured. The art was redrawn by the maintainer in Figma on 2026-11-24 (the dark gap in the shell around each key and knob, a bevelled rim on their tops, softer body and glass edges, K1 and E1 on one line). The glass is filled pure black (`#000000`), the colour of the screen canvas, so the unlit screen and the glass read as one and the screen's contents keep their margins inside the glass, as on the device. Apart from that fill it is the Figma export as it comes, so the next revision drops straight in.
+
+### Updating the black art
+
+1. Export the Figma frame as SVG at 1575 x 1030, 1 unit = 0.1 mm, with the body's top-left at (1, 15) and the jacks above it from y = 0. Keep that frame size and the body where it is, and nothing else needs to change.
+2. Save it over `skins/black/norns-black.svg`. Keep the glass fill `#000000` (set it in Figma, or change it in the file).
+3. If a key, an encoder or the glass moved, update `skin.json` to match: each control's `cx`, `cy` is its circle's centre, `r` the outer edge of the key's gap in the shell (48) or, for an encoder, just inside its gap (72, which keeps the turn marker on the knob's top). The screen sits 24 units inside the glass at the left and 18 at the top.
+4. Open the page with `?hits=1` and check each red circle sits on its control and the screen canvas inside the glass, then take before and after screenshots for the PR.
