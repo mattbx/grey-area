@@ -117,7 +117,7 @@ TAPE and scripts that load sound files work as on the device: crone and matron r
 
 - **TAPE** (the menu page left of HOME) records what you hear, the whole output mix, into `audio/tape/NNNN.wav` (48 kHz, stereo, 24-bit), and plays any file under `audio`. The time under REC is the recording time left on the disk your folder is on, worked out the device's way: free MB divided by 0.192, minus a 250 s reserve. That sum assumes 16-bit files while TAPE writes 24-bit, so on the device too the real time left is about two thirds of what it shows.
 - **monome's common audio** (`audio/common`: the 606, 808 and 909 kits and a wave) is on every norns, and scripts load samples from it by path. The first start downloads it from monome's norns v2.7.1 release, as norns' own update does, checks it, and never replaces the folder once it exists. Offline, it says so and tries again next start.
-- **Your own samples** go in `audio` with Finder (any folders you like). Scripts' file browsers start there.
+- **Your own samples** go in `audio`: drop them onto the face window, or use Finder (any folders you like; the face's "open: audio" link gets you there). Scripts' file browsers start there. See `grey-area/face/README.md`, "Files".
 - **Use 48 kHz files.** As on the device, softcut reads a file into its buffer without resampling, so a 44.1 kHz file plays about 9 % fast and a semitone and a half sharp in softcut scripts. TAPE playback has the same limit. Convert with `afconvert -f WAVE -d LEI24@48000 in.wav out.wav` (built into macOS).
 - **Check it** with Grey Area started and no script loaded: it loads the 808 kick into softcut, records 2 s with TAPE, plays it back and lists `audio`, printing PASS or FAIL for each, then deletes its recording.
   ```

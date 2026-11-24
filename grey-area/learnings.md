@@ -120,6 +120,12 @@ Diary entries and things the code already says don't belong here.
 
 ## The face window
 
+- **When a local server takes requests that change things, check Host, Origin and a custom
+  header.** Any web page open in the Mac's browser can POST to 127.0.0.1; a custom header forces
+  a CORS preflight, which a server without an OPTIONS handler refuses (501), and the Host check
+  stops a page reached by a DNS name pointed at this Mac. face-server.py does all three; tried
+  with curl: no header, another Origin and another Host each give 403. (A4)
+
 - **When a dim element shows on the device but not in the face, suspect the light model before
   the frame.** The frame's levels are exact (0 px against the device); only `light.js` turns
   them into light, and level 1 is nothing but the pre-charge `GLOW`, a guess. At 0.004 awake's

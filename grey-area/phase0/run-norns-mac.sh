@@ -75,7 +75,7 @@ our_pids() {
   pgrep -f "^$P/.*sclang -i maiden" 2>/dev/null
   pgrep -f "$P/SuperCollider/SuperCollider.app/Contents/Resources/.*scsynth" 2>/dev/null
   pgrep -f "$P/maiden/maiden server" 2>/dev/null
-  pgrep -f "http.server .*--directory $N/grey-area/face" 2>/dev/null
+  pgrep -f "face-server.py [0-9]* $N/grey-area/face" 2>/dev/null
   return 0
 }
 running() { for pid in $(our_pids); do alive "$pid" && return 0; done; return 1; }
@@ -322,10 +322,11 @@ cd "$WE" && nohup "$WE/norns/$B/ws-wrapper/ws-wrapper" "${GA_WS_URL:-ws://127.0.
   > "$WE/logs/matron.log" 2>&1 < /dev/null &
 echo $! >> "$WE/pids"
 
-# the face window: a static page, so any local web server will do; this Mac only
+# the face window: a static page, served by face-server.py, which also takes sound files dropped
+# on the window into audio/ and opens your folders in Finder (grey-area/face/files.js); this Mac only
 FACE_PORT=${GA_FACE_PORT:-5557}
 if [ "$FACE_PORT" != none ]; then
-  nohup python3 -m http.server "$FACE_PORT" --bind 127.0.0.1 --directory "$N/grey-area/face" \
+  nohup python3 "$N/grey-area/mac/face-server.py" "$FACE_PORT" "$N/grey-area/face" "$U" \
     > "$WE/logs/face.log" 2>&1 < /dev/null &
   FACE_PID=$!
   echo $FACE_PID >> "$WE/pids"
