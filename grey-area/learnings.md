@@ -138,6 +138,14 @@ Diary entries and things the code already says don't belong here.
 
 ## Checking against the device
 
+- **When a change makes Grey Area draw something the device doesn't (a convenience, like
+  trimming long names), put it behind a switch in `lua/core/grey_area.lua` that is off by
+  default, and check the off state against stock code with an A/B run**, because the device's
+  reference runs only cover the screens their scenarios visit (none show TAPE or PARAMETERS).
+  For tidy long names: the same scenario on upstream `tape.lua`/`params.lua` and on ours with
+  the switch off was 0 px on all 4 shots; with it on, 88 and 454 px differ, as expected. A
+  menu page left in a sub-mode (PARAMETERS in EDIT) stays there between runs, so reset
+  `_menu.m['PARAMS'].mode` and `.pos` in the scenario's first step.
 - **When a scenario runs on a norns that has been used, reset the menu state and load then
   clear an empty test script first.** A running norns keeps menu state between runs, and
   `_menu.locked` is only true on a fresh boot.

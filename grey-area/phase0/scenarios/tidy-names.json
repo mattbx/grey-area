@@ -1,0 +1,90 @@
+{
+ "name": "tidy-names",
+ "about": "Grey Area only, no device run: long file names in TAPE and PARAMETERS with tidy_names off, then on. Off must match stock norns (A/B against upstream tape.lua and params.lua); on cuts them to fit. It writes a test script and a long-named copy of the 808 kick, and removes both at the end. _menu.set_mode(false) with no script loaded stops with an error (stock norns: global redraw is nil), so it only comes after a script.",
+ "steps": [
+  {
+   "lua": "norns.script.clear()",
+   "settle": 1.0
+  },
+  {
+   "lua": "require('grey_area').tidy_names=false _menu.showstats=false _menu.panel=3 _menu.m['PARAMS'].mode=0 _menu.m['PARAMS'].pos=0 _menu.m['PARAMS'].group=false",
+   "settle": 0.3
+  },
+  {
+   "lua": "os.execute('mkdir -p '.._path.code..'grey-area-tidy') local f=io.open(_path.code..'grey-area-tidy/grey-area-tidy.lua','w') f:write(\"function init() params:add_file(\\\"sample\\\", \\\"buffer 1 sample\\\", _path.audio .. \\\"BokehShort_SkitterLow03_FieldRecording_Take2.wav\\\") params:add_option(\\\"mode\\\", \\\"mode\\\", {\\\"a very long option name indeed\\\", \\\"short\\\"}, 1) params:add_number(\\\"n\\\", \\\"number\\\", 0, 10, 5) end function redraw() screen.clear() screen.update() end\") f:close() os.execute('cp '.._path.audio..'common/808/808-BD.wav '.._path.audio..'BokehShort_SkitterLow03_FieldRecording_Take2.wav')",
+   "settle": 0.5
+  },
+  {
+   "lua": "audio.tape_play_open(_path.audio..'BokehShort_SkitterLow03_FieldRecording_Take2.wav')",
+   "settle": 1.0
+  },
+  {
+   "lua": "audio.tape_record_open(_path.tape..'A_really_long_tape_recording_name_2026.wav')",
+   "settle": 1.0
+  },
+  {
+   "lua": "_menu.set_mode(true) _menu.set_page('TAPE')",
+   "settle": 1.0
+  },
+  {
+   "shot": "off-tape"
+  },
+  {
+   "lua": "require('grey_area').tidy_names=true _menu.redraw()",
+   "settle": 0.5
+  },
+  {
+   "shot": "on-tape"
+  },
+  {
+   "lua": "require('grey_area').tidy_names=false audio.tape_record_stop() audio.tape_play_stop()",
+   "settle": 1.0
+  },
+  {
+   "lua": "norns.script.load(_path.code..'grey-area-tidy/grey-area-tidy.lua')",
+   "settle": 3.0
+  },
+  {
+   "lua": "_menu.set_mode(true) _menu.set_page('PARAMS')",
+   "settle": 1.0
+  },
+  {
+   "key": [
+    3,
+    1
+   ]
+  },
+  {
+   "key": [
+    3,
+    0
+   ],
+   "settle": 0.5
+  },
+  {
+   "enc": [
+    2,
+    12
+   ],
+   "settle": 0.5
+  },
+  {
+   "shot": "off-params"
+  },
+  {
+   "lua": "require('grey_area').tidy_names=true _menu.redraw()",
+   "settle": 0.5
+  },
+  {
+   "shot": "on-params"
+  },
+  {
+   "lua": "require('grey_area').tidy_names=false _menu.m['PARAMS'].mode=0 _menu.m['PARAMS'].pos=0 _menu.set_mode(false) norns.script.clear()",
+   "settle": 1.0
+  },
+  {
+   "lua": "os.remove(_path.tape..'A_really_long_tape_recording_name_2026.wav') os.remove(_path.audio..'BokehShort_SkitterLow03_FieldRecording_Take2.wav') os.execute('rm -rf '.._path.code..'grey-area-tidy')",
+   "settle": 0.5
+  }
+ ]
+}
