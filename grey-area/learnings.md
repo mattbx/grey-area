@@ -79,6 +79,32 @@ Diary entries and things the code already says don't belong here.
 - **To get a stack sample of matron without Developer Mode, re-sign it with
   `com.apple.security.get-task-allow`.** Any rebuild drops the entitlement.
 
+## Audio files and tape
+
+- **When a norns figure comes from a Linux command, check what the port gives for it.** stat.c
+  reads disk free from `df -l | grep /dev/root`, which matches nothing on a Mac (or in the
+  cloud), and the portable stub sent 0: TAPE showed "-1:38:17" record time and HOME "disk 0M".
+  The portable stat now reads statvfs on dust, scaled as the device does (1K-blocks / 1000).
+- **When a script can't find a sample under `audio/common`, it expects monome's common audio.**
+  Every norns has it (norns' update.sh downloads `dust-audio-common.tgz` from the v2.7.1
+  release when the folder is missing); the run script now does the same on first start.
+- **When you test anything that reads or writes sound files, run the round trip first.**
+  softcut.buffer_read_mono then buffer_write_mono of 808-BD (32-bit float in, 24-bit out) left a
+  -122 dB RMS residual and one frame fewer (the duration rounds down), so the load is right;
+  a wrong one (offset, wrong channel, resampled) is tens of dB louder.
+- **When sclang runs in the cloud from run-norns-mac.sh, its config and Extensions are the Linux
+  ones** (`~/.config/SuperCollider`, `~/.local/share/SuperCollider/Extensions`). The script put
+  norns-config.sc only in the macOS folder, so the cloud's sclang never compiled norns' classes
+  and matron stopped at "SUPERCOLLIDER FAIL". (This PR)
+
+- **When a level looks wrong after a chain of stages, measure each stage on its own.** A 0.5
+  sine looped in with ga-input recorded into softcut at 0.593 (+1.5 dB) on both channels, a
+  constant error; jack_rec on ga-input's own ports read 0.4999, so the gain is in norns' input to
+  softcut path, stock code, not ours (not yet compared with the device). Stopped there.
+- **When a helper you start must find JACK, let it retry for a few seconds.** ga-input once
+  failed with "jack server is not running" (status 0x11) on a first boot although jackd and
+  crone were up; the next start was fine. It now tries for 10 s.
+
 ## Debugging
 
 - **When you test anything by hand, run `run-norns-mac.sh "" logs` in a second Terminal.** It
