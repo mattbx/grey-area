@@ -10,7 +10,7 @@ plan (project files `research/norns-emulator-plan.md`).
 real norns userland (matron, crone, softcut, the SuperCollider engines) built
 for another platform, not a hardware emulator. It is a fork of
 [monome/norns](https://github.com/monome/norns) at `v2.9.4` (release 260102),
-the version on Matt's official norns, which is the reference device.
+the version on the reference device (a stock norns).
 
 - `main` holds the unmodified v2.9.4 import. Our changes are commits on top,
   kept as a clean patch series so they can be rebased onto later norns releases.
@@ -43,7 +43,7 @@ Mac: see `grey-area/mac/README.md` (deps in a private prefix, SuperCollider 3.13
 ## Hard rules
 
 - **GPL-3.** norns is GPL-3.0, so everything in this repo is too. **No code from
-  here ever goes into capstan, sleeper or any other of Matt's repos.** Ideas
+  here ever goes into capstan, sleeper or any other of the maintainer's repos.** Ideas
   only, written fresh.
 - **The screen and Lua behaviour stay exact.** A change is checked against the
   device's reference runs (0 px difference) before it counts.
@@ -52,8 +52,8 @@ Mac: see `grey-area/mac/README.md` (deps in a private prefix, SuperCollider 3.13
 - **Small, rebasable commits** on top of upstream. Keep platform code in
   `matron/src/platform/` and `*_portable.c` files where possible, so upstream
   files change as little as they can.
-- **Workflow level: Light, until Matt says otherwise.** Commit or push only
-  when Matt asks; a request for work in a thread covers the thread's own
+- **Workflow level: Light, until the maintainer says otherwise.** Commit or push only
+  when the maintainer asks; a request for work in a thread covers the thread's own
   branch and one draft PR. Never commit to `main`, merge, tag or force push.
 
 ## How we verify
@@ -67,7 +67,7 @@ Mac: see `grey-area/mac/README.md` (deps in a private prefix, SuperCollider 3.13
 4. Say plainly what was checked on the device, in the cloud, or not at all
    (anything Darwin-only needs the Mac).
 
-## Working with Matt
+## Working with the maintainer
 
 - Experienced product designer and developer, fluent in TypeScript, learning
   C++ and DSP. Explain a C or C++ concept briefly the first time it comes up.

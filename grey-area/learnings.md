@@ -56,7 +56,7 @@ Diary entries and things the code already says don't belong here.
   sc3-plugins' SMS.cpp) an error; gcc warns. We pass `-Wno-error=parentheses` rather than
   edit their source. Build with `-k` so one run lists every failing file. (PR 7)
 - **Expect one "SUPERCOLLIDER FAIL" on the first start after installing sc3-plugins; RESTART
-  clears it.** On Matt's Mac the first boot stopped at "AudioContext: initPolls" and matron's
+  clears it.** On the test Mac the first boot stopped at "AudioContext: initPolls" and matron's
   startup timed out (`norns.startup_status.timeout`); the next start was normal. Likely macOS
   checking 172 new, unsigned plugin bundles on their first load. Not seen in the cloud.
 - **"Class extension for nonexistent class 'EnvelopeView'" in sclang.log is harmless.** It comes
@@ -124,7 +124,7 @@ Diary entries and things the code already says don't belong here.
 
 - **When a MIDI controller's knob sends only 63 and 65, it is in relative (encoder) mode**: 63
   is one step down, 65 one step up, so it has no value for an LED ring or a norns param to
-  follow. On Matt's Twister two knobs did that while the rest sent 0-127; it's the controller's
+  follow. On the test Twister two knobs did that while the rest sent 0-127; it's the controller's
   setup (Midi Fighter Utility), not Grey Area. `midi_check.lua` prints the raw values. (C1)
 - **When you test a check against real hands, let a held key finish.** grid_check's first run
   counted 36 presses and 35 releases: the last press landed as the 20 s ended and its release
@@ -140,12 +140,12 @@ Diary entries and things the code already says don't belong here.
   `/serialosc/device` per device, so silence means "not running" or "running with nothing
   plugged in"; tell them apart with pgrep, not the list. (C1)
 - **When you install or start serialosc with a grid already plugged in, replug the grid.** On
-  Matt's Mac serialosc ran (serialoscd and the detector) but offered nothing and started no
+  the test Mac serialosc ran (serialoscd and the detector) but offered nothing and started no
   serialosc-device until the grid was replugged; then it offered it and Grey Area switched over
   by itself. (C1, Homebrew serialosc, 2026-11-24)
 - **When you look for who holds a Mac serial port, check its tty.* node as well as cu.*.** With
   serialosc-device running and the grid working through it, lsof showed nobody on
-  /dev/cu.usbserial-m1001240. (C1)
+  /dev/cu.usbserial-<serial>. (C1)
 - **Don't set a grid's serialosc prefix from Grey Area.** serialosc saves the prefix per grid in
   its config, and apps that assume the default `/monome` would break; read it with /sys/info and
   use it. (C1)
