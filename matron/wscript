@@ -62,6 +62,7 @@ def build(bld):
             'src/platform/hw_stubs.c',
             'src/platform/serial_scan_common.c',
             'src/platform/face_link.c',
+            'src/platform/monome_shim.c',
         ]
         if bld.env.NORNS_DARWIN:
             matron_sources += [

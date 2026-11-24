@@ -327,12 +327,12 @@ if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
   sleep "${GA_SCLANG_WAIT:-10}"
 fi
 
-# serialosc (Max, other grid apps) keeps every grid and arc open, and libmonome doesn't lock the
-# port, so matron opening it too would split the key presses between them. A norns never runs
-# serialosc. Say so before matron starts; devices shows who holds what.
+# serialosc (Max, other grid apps) keeps every grid and arc open. matron then reaches them through
+# serialosc rather than opening the port as well (platform/monome_shim.h), taking turns with the
+# other apps. Say so, since a norns never runs serialosc.
 if pgrep serialosc > /dev/null 2>&1; then
-  echo "run-norns-mac.sh: WARNING serialosc is running. A grid or arc it holds will likely misbehave in" >&2
-  echo "  Grey Area (missed presses). Quit it (grey-area/mac/README.md, Controllers), then restart. Check: $0 devices" >&2
+  echo "run-norns-mac.sh: serialosc is running, so grids and arcs go through it (taking turns with other"
+  echo "  apps: the last to claim a grid gets its keys; replug it to bring it back). Check: $0 devices"
 fi
 
 # macOS has no setsid; nohup and a closed stdin are enough to detach it from this shell
