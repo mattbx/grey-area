@@ -45,15 +45,20 @@ clock.run(function()
   clock.sleep(3)
   g:all(0)
   g:refresh()
-  local presses, releases = 0, 0
+  local presses, releases, held = 0, 0, 0
   g.key = function(x, y, z)
-    if z == 1 then presses = presses + 1 else releases = releases + 1 end
+    if z == 1 then presses = presses + 1; held = held + 1 else releases = releases + 1; held = held - 1 end
     say(string.format("key x=%d y=%d %s", x, y, z == 1 and "down" or "up"))
     g:led(x, y, z == 1 and 15 or 0)
     g:refresh()
   end
   say("press some keys for 20 s")
   clock.sleep(20)
+  -- a key still down at the end would count as a press with no release: wait for it (up to 3 s)
+  for _ = 1, 30 do
+    if held <= 0 then break end
+    clock.sleep(0.1)
+  end
   g.key = nil
   g:all(0)
   g:refresh()
