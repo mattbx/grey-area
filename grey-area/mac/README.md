@@ -152,6 +152,15 @@ It lists the Mac's USB devices and serial ports with the programs that have each
 
 **Without hardware:** `grey-area/mac/fake-serialosc.py` stands in for serialosc with one grid (or `--type "monome arc 4" --size 0 0` for an arc): it prints every LED message Grey Area sends, and `key X Y S`, `enc N D` or `enckey N S` typed into it send presses and turns (0-based, as serialosc's are). It takes serialosc's port, so quit the real one first.
 
+**A DAW or another app on the Mac (the virtual port).** While Grey Area runs, it makes a MIDI source and a MIDI destination called **norns virtual** (CoreMIDI, `midi_backend_open_virtual`), the Mac's version of the norns' own virtual MIDI device. Any app that lists MIDI ports sees it: no IAC bus or other setup needed.
+
+- **A DAW playing norns:** set a MIDI track's output to "norns virtual". Inside norns it is the device called `virtual`, and as on a norns it isn't put on one of the 16 MIDI ports by itself: SYSTEM > DEVICES > MIDI, pick a free port and choose `virtual`. Scripts listening on that port then hear the DAW.
+- **norns playing a DAW:** set a MIDI track's input to "norns virtual". A script sends to it through the same port.
+- **Clock:** to follow a DAW's tempo, have the DAW send MIDI clock to "norns virtual", then PARAMS > CLOCK: source `midi`, and "midi clock in" either `all` (the default) or the port `virtual` is on. To send norns' clock to the DAW, turn on that port under "midi clock out".
+- The port goes while Grey Area is stopped and comes back when it starts. It keeps the same CoreMIDI unique ID each time (made from its name), so a DAW should find it again by itself after a restart (not yet tried with a DAW).
+
+`run-norns-mac.sh midi` checks it without a DAW: `grey-area/mac/midi-probe.c` (a small CoreMIDI client, built on first use) lists the Mac's MIDI sources and destinations, then sends 33 messages to "norns virtual" while `midi_echo.lua` sends everything that arrives straight back out through Lua. All 33 should come back in order, byte for byte; it prints PASS or FAIL and the round trip.
+
 **Checks**, with Grey Area started (both clear any loaded script first):
 
 ```
@@ -167,6 +176,7 @@ python3 grey-area/mac/norns-lua.py --until "check done" --timeout 40 "norns.scri
 - Plugging in and out while running: the grid came back by itself under awake (as a new device on the same port), and the Twister left (its MIDI port kept the name, "not connected", as on a norns) and came back on port 1.
 - Grid through serialosc (Homebrew serialosc, 2026-11-24): after a replug, matron dropped the direct port and claimed the grid through serialosc (16x8, prefix /monome), still on port 1. grid_check: ramp right, 43 presses and 43 releases, keys right; awake plays as on the device. Taking turns with another app not tried yet (no Max installed).
 - Not tried yet on hardware: an arc (none on hand; tried in the cloud against `fake-serialosc.py`: rings, deltas and presses).
+- Not tried yet: the virtual port (`run-norns-mac.sh midi`, then a DAW). In the cloud, `midi_echo.lua` sent back exactly the 4 messages put into the virtual device; the probe's CoreMIDI side needs the Mac.
 
 ## Results (2026-11-23)
 

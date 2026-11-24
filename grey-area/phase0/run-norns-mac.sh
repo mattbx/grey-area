@@ -20,6 +20,8 @@
 #                                               fails (sweep NAME...: only those; Grey Area running)
 #        run-norns-mac.sh [work dir] devices    the MIDI devices, grids and arcs this Mac and norns
 #                                               see, and whether serialosc holds one (read only)
+#        run-norns-mac.sh [work dir] midi       loopback check of the "norns virtual" MIDI port
+#                                               other apps use (Grey Area running)
 # The work dir (default ~/Github/audio-apps/grey-area-deps/we) becomes HOME, with a link
 # norns -> this clone. Logs go to <work dir>/logs; each start moves the last run's into
 # <work dir>/logs/previous, so a restart doesn't wipe what led up to it.
@@ -35,7 +37,7 @@ N=$(cd "$(dirname "$0")/../.." && pwd)                   # this clone
 # a command on its own (run-norns-mac.sh restart) means the default work dir: without this,
 # "restart" was taken as the work dir and a second copy started in ./restart
 case "${1:-}" in
-  start|stop|restart|stop-nosave|restart-nosave|logs|sweep|devices) set -- "" "$@" ;;
+  start|stop|restart|stop-nosave|restart-nosave|logs|sweep|devices|midi) set -- "" "$@" ;;
 esac
 WE=${1:-$HOME/Github/audio-apps/grey-area-deps/we}
 case "$WE" in /*) ;; *) WE="$PWD/$WE" ;; esac   # matron runs from inside it, so make it absolute
@@ -143,6 +145,25 @@ fi
 if [ "$CMD" = devices ]; then
   exec python3 "$N/grey-area/mac/devices.py" "${@:3}"
 fi
+# the "norns virtual" port, as a DAW sees it: midi_echo.lua echoes it inside norns for 5 s while
+# grey-area/mac/midi-probe.c (a small CoreMIDI client, built into <work dir>/bin) sends 33
+# messages to it and checks they all come back
+if [ "$CMD" = midi ]; then
+  MP="$WE/bin/midi-probe"
+  if [ ! -x "$MP" ] || [ "$N/grey-area/mac/midi-probe.c" -nt "$MP" ]; then
+    mkdir -p "$WE/bin"
+    cc -O2 -Wno-deprecated-declarations -o "$MP" "$N/grey-area/mac/midi-probe.c" \
+      -framework CoreMIDI -framework CoreFoundation || { echo "run-norns-mac.sh: couldn't build midi-probe" >&2; exit 1; }
+  fi
+  python3 "$N/grey-area/mac/norns-lua.py" --until "echo done" --timeout 20 \
+    "ga_echo_seconds = 5 dofile(_path.home..'/norns/grey-area/phase0/scenarios/lua/midi_echo.lua') ga_echo_seconds = nil" &
+  ECHO=$!
+  sleep 1
+  "$MP" "${@:3}"
+  R=$?
+  wait "$ECHO"
+  exit "$R"
+fi
 take_lock
 
 case "$CMD" in
@@ -156,7 +177,7 @@ case "$CMD" in
   stop-nosave) stop; exit 0 ;;
   restart) save_state; stop ;;
   restart-nosave) stop ;;
-  *) echo "run-norns-mac.sh: the command is start, stop, restart, logs, sweep or devices" >&2; exit 1 ;;
+  *) echo "run-norns-mac.sh: the command is start, stop, restart, logs, sweep, devices or midi" >&2; exit 1 ;;
 esac
 
 # keep the last run's logs (lifecycle.log runs on across starts: SLEEP and RESTART write it)
