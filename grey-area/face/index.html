@@ -6,7 +6,7 @@
 <title>Grey Area</title>
 <style>
   :root {
-    --bg: #1b1b1d;
+    --bg: #0a0a0b;
     --fg: #c9c9cc;
     --dim: #7d7d82;
     --ok: #7fbf7f;
@@ -47,7 +47,7 @@
   [hidden] { display: none !important; }
   #grid-wrap { width: min(100%, var(--grid-w, 760px)); container-type: inline-size; }
   #grid { display: grid; grid-template-columns: repeat(var(--cols, 16), 1fr); gap: 1.1cqw;
-    padding: 2.4cqw; border-radius: 1.6cqw; background: #141416; box-sizing: border-box;
+    padding: 2.4cqw; border-radius: 1.6cqw; background: #111113; box-sizing: border-box;
     aspect-ratio: var(--aspect, 2 / 1); user-select: none; -webkit-user-select: none; touch-action: none;
     --key: #2c2c30; --led: #f4ecd8; }
   #grid .cell { border-radius: 14%; cursor: pointer;
@@ -56,7 +56,7 @@
   #grid-bar a { color: var(--fg); text-decoration: none; border-bottom: 1px dotted var(--dim); cursor: pointer; }
   #grid-bar a.on { border-bottom: 1px solid var(--fg); font-weight: 600; }
   /* the padding is on the wrap, so the SVG's box is exactly its viewBox (arc.js reads it) */
-  #arc-wrap { width: min(100%, var(--arc-w, 760px)); padding: 1.5%; border-radius: 10px; background: #141416;
+  #arc-wrap { width: min(100%, var(--arc-w, 760px)); padding: 1.5%; border-radius: 10px; background: #111113;
     box-sizing: border-box; }
   #arc { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab;
     --key: #2c2c30; --led: #f4ecd8; }
