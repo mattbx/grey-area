@@ -176,7 +176,7 @@ python3 grey-area/mac/norns-lua.py --until "check done" --timeout 40 "norns.scri
 - Plugging in and out while running: the grid came back by itself under awake (as a new device on the same port), and the Twister left (its MIDI port kept the name, "not connected", as on a norns) and came back on port 1.
 - Grid through serialosc (Homebrew serialosc, 2026-11-24): after a replug, matron dropped the direct port and claimed the grid through serialosc (16x8, prefix /monome), still on port 1. grid_check: ramp right, 43 presses and 43 releases, keys right; awake plays as on the device. Taking turns with another app not tried yet (no Max installed).
 - Not tried yet on hardware: an arc (none on hand; tried in the cloud against `fake-serialosc.py`: rings, deltas and presses).
-- Not tried yet: the virtual port (`run-norns-mac.sh midi`, then a DAW). In the cloud, `midi_echo.lua` sent back exactly the 4 messages put into the virtual device; the probe's CoreMIDI side needs the Mac.
+- The virtual port (2026-11-24): `run-norns-mac.sh midi` listed "norns virtual" among the sources and destinations and got PASS, 33 of 33 back in order, byte for byte; round trip min 0.05 ms, median 0.06 ms, max 0.16 ms (CoreMIDI to matron, through Lua and back). Not tried yet with a DAW, nor whether a DAW finds the port again after a restart.
 
 ## Results (2026-11-23)
 
