@@ -139,6 +139,13 @@ Diary entries and things the code already says don't belong here.
 - **When serialosc has no devices, it doesn't answer `/serialosc/list` at all.** It sends one
   `/serialosc/device` per device, so silence means "not running" or "running with nothing
   plugged in"; tell them apart with pgrep, not the list. (C1)
+- **When you install or start serialosc with a grid already plugged in, replug the grid.** On
+  Matt's Mac serialosc ran (serialoscd and the detector) but offered nothing and started no
+  serialosc-device until the grid was replugged; then it offered it and Grey Area switched over
+  by itself. (C1, Homebrew serialosc, 2026-11-24)
+- **When you look for who holds a Mac serial port, check its tty.* node as well as cu.*.** With
+  serialosc-device running and the grid working through it, lsof showed nobody on
+  /dev/cu.usbserial-m1001240. (C1)
 - **Don't set a grid's serialosc prefix from Grey Area.** serialosc saves the prefix per grid in
   its config, and apps that assume the default `/monome` would break; read it with /sys/info and
   use it. (C1)

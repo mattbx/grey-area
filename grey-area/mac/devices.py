@@ -6,7 +6,7 @@
 run-norns-mac.sh "" devices runs it, with Grey Area running or not. Three parts:
 
   this Mac     USB devices (from ioreg) and USB serial ports (/dev/cu.usb*), with the
-               programs that have each port open (lsof). A grid or arc is a serial port.
+               programs that have each port open (lsof, on its cu.* or tty.* node). A grid or arc is a serial port.
   serialosc    whether it is running, and the grids and arcs it offers (it answers OSC
                /serialosc/list on port 12002).
   norns        what matron made of them: midi.devices and the 16 MIDI ports, grid and arc
@@ -256,7 +256,12 @@ def main():
     if not ports:
         print("  serial ports: none (a grid or arc shows up here as /dev/cu.usb...)")
     for port in ports:
+        # a Mac serial device has two nodes, cu.* and tty.*. matron opens cu; serialosc-device
+        # never showed on cu on Matt's Mac (2026-11-24), so look at tty too
         held = holders(port)
+        tty = port.replace("/dev/cu.", "/dev/tty.", 1)
+        if tty != port and os.path.exists(tty):
+            held += [(p, c) for p, c in holders(tty) if (p, c) not in held]
         who = ", ".join(f"{c} ({p})" for p, c in held) if held else "nobody"
         print(f"  port {port}  open by: {who}")
         names = [c.lower() for _, c in held]
