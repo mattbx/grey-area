@@ -150,6 +150,7 @@ async function loadSkin() {
     over.appendChild(g);
   }
   device.appendChild(over);
+  if (params.has("hits")) device.classList.add("show-hits");
 
   return { canvas, tint: hexToLinear(skin.pixel || "#ffffff"), note: skin.note || "" };
 }

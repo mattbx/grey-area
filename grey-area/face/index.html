@@ -18,7 +18,7 @@
   main { min-height: 100%; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 16px; padding: 16px; box-sizing: border-box; }
   /* 760px: as wide as the virtual grid 128 (grid.js WIDTH), so the two line up */
-  #device { position: relative; width: min(100%, 760px, calc((100vh - 120px) * 1.51));
+  #device { position: relative; width: min(100%, 760px, calc((100vh - 120px) * 1.53));
     user-select: none; -webkit-user-select: none; touch-action: none; }
   .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
   .screen { position: absolute; image-rendering: pixelated; background: #000; }
@@ -26,6 +26,8 @@
   .controls .enc .hit { cursor: grab; }
   .controls .enc.active .hit { cursor: grabbing; }
   .controls .key.down .hit { fill: rgba(255, 255, 255, 0.1); stroke: rgba(255, 255, 255, 0.4); stroke-width: 2; }
+  /* ?hits=1: show the hit areas, for checking a skin's skin.json against its art */
+  .show-hits .controls .hit { fill: rgba(255, 60, 60, 0.25); stroke: rgba(255, 60, 60, 0.9); stroke-width: 2; }
   .controls .marker { fill: rgba(244, 236, 216, 0.6); pointer-events: none; }
   footer { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; color: var(--dim); }
   #status::before { content: "\25CF"; margin-right: 6px; }
