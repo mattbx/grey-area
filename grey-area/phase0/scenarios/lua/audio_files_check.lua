@@ -8,6 +8,14 @@ local function check(name, ok, detail)
   print(string.format("grey-area check: %s %s%s", ok and "PASS" or "FAIL", name, detail and ("  (" .. detail .. ")") or ""))
 end
 
+-- a loaded script owns softcut (awake's delay, for one) and the check would reset it under the
+-- script, so it waits for no script: norns.script.clear() first
+if norns.state.script and norns.state.script ~= "" then
+  print("grey-area check: a script is loaded (" .. norns.state.name .. "); clear it first with norns.script.clear()")
+  print("grey-area check: check done")
+  return
+end
+
 local bd = _path.audio .. "common/808/808-BD.wav"
 local rec = _path.tape .. "grey-area-check.wav"
 
