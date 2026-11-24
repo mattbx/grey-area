@@ -4,9 +4,10 @@
 # sclang (which boots scsynth on JACK) inside ws-wrapper on port 5556 if SuperCollider is
 # installed in the deps prefix, then matron inside ws-wrapper on port 5555, both as on the
 # device but bound to localhost only.
-# No Xvfb, no SDL window: the face window (grey-area/face) is served on http://127.0.0.1:5557
-# and talks to matron on ws://127.0.0.1:5558 (GA_FACE_PORT moves the page, GA_FACE_PORT=none
-# skips it). maiden, if built (grey-area/mac/build-maiden.sh), is on http://127.0.0.1:5559
+# No Xvfb, no SDL window: the face window (grey-area/face, built into grey-area/face/dist) is
+# served on http://127.0.0.1:5557 and talks to matron on ws://127.0.0.1:5558 (GA_FACE_PORT moves
+# the page, GA_FACE_PORT=none skips it). start and restart build the page first when dist/ is
+# missing or older than its sources, which needs Node.js 20.19+ and pnpm. maiden, if built (grey-area/mac/build-maiden.sh), is on http://127.0.0.1:5559
 # (GA_MAIDEN_PORT moves it, none skips it).
 #
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
@@ -63,6 +64,37 @@ save_state() {
     echo "run-norns-mac.sh: saved norns' state"
   else
     echo "run-norns-mac.sh: couldn't save norns' state (matron didn't answer), stopping anyway" >&2
+  fi
+}
+
+# the face page is TypeScript built by Vite (grey-area/face/README.md, "Building the page"):
+# build it when dist/ is missing or any source is newer, installing its packages first when
+# they are missing or the lockfile changed. A failed build keeps the last good dist/ if there is
+# one, so the norns still starts; with no dist/ at all, nothing starts.
+FACE_SRC="$N/grey-area/face"
+build_face() {
+  [ "${GA_FACE_PORT:-5557}" = none ] && return 0
+  if [ -f "$FACE_SRC/dist/index.html" ] && [ -z "$(find "$FACE_SRC/src" "$FACE_SRC/public" \
+      "$FACE_SRC/index.html" "$FACE_SRC/package.json" "$FACE_SRC/pnpm-lock.yaml" \
+      "$FACE_SRC/vite.config.ts" -newer "$FACE_SRC/dist/index.html" 2>/dev/null | head -1)" ]; then
+    return 0
+  fi
+  echo "run-norns-mac.sh: building the face page (grey-area/face)"
+  if ! command -v pnpm > /dev/null 2>&1; then
+    face_build_failed "pnpm isn't installed (Node.js 20.19+ and pnpm: brew install node pnpm)"
+    return
+  fi
+  if [ ! -f "$FACE_SRC/node_modules/.modules.yaml" ] || [ "$FACE_SRC/pnpm-lock.yaml" -nt "$FACE_SRC/node_modules/.modules.yaml" ]; then
+    (cd "$FACE_SRC" && pnpm install --frozen-lockfile --reporter=silent) || { face_build_failed "pnpm install failed"; return; }
+  fi
+  (cd "$FACE_SRC" && pnpm run --silent build > /dev/null) || face_build_failed "the build failed (its error is above)"
+}
+face_build_failed() {
+  if [ -f "$FACE_SRC/dist/index.html" ]; then
+    echo "run-norns-mac.sh: couldn't build the face page: $1. Using the last build." >&2
+  else
+    echo "run-norns-mac.sh: couldn't build the face page: $1. Nothing started." >&2
+    exit 1
   fi
 }
 
@@ -168,6 +200,8 @@ if [ "$CMD" = midi ]; then
   exit "$R"
 fi
 take_lock
+# before stopping a running copy, so a page that can't be built leaves it running
+case "$CMD" in start|restart|restart-nosave) build_face ;; esac
 
 case "$CMD" in
   start)
@@ -400,11 +434,12 @@ cd "$WE" && nohup "$WE/norns/$B/ws-wrapper/ws-wrapper" "${GA_WS_URL:-ws://127.0.
   > "$WE/logs/matron.log" 2>&1 < /dev/null &
 echo $! >> "$WE/pids"
 
-# the face window: a static page, served by face-server.py, which also takes sound files dropped
-# on the window into audio/ and opens your folders in Finder (grey-area/face/files.js); this Mac only
+# the face window: a static page (built into dist/ by build_face, above), served by
+# face-server.py, which also takes sound files dropped on the window into audio/ and opens your
+# folders in Finder (grey-area/face/src/files.ts); this Mac only
 FACE_PORT=${GA_FACE_PORT:-5557}
 if [ "$FACE_PORT" != none ]; then
-  nohup python3 "$N/grey-area/mac/face-server.py" "$FACE_PORT" "$N/grey-area/face" "$U" "$WE/audio-status.json" \
+  nohup python3 "$N/grey-area/mac/face-server.py" "$FACE_PORT" "$FACE_SRC/dist" "$U" "$WE/audio-status.json" \
     > "$WE/logs/face.log" 2>&1 < /dev/null &
   FACE_PID=$!
   echo $FACE_PID >> "$WE/pids"

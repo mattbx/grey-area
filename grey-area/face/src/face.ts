@@ -1,5 +1,4 @@
-// @ts-check
-// face.js - the norns face in a browser window, linked to matron.
+// face.ts - the norns face in a browser window, linked to matron.
 //
 // matron (portable build) listens on ws://127.0.0.1:5558 (face_link.c). It
 // sends a binary frame whenever the panel changes; this page sends back
@@ -13,46 +12,45 @@
 // six controls are, in the SVG's own coordinates. Swap skins with ?skin=name
 // (a folder in skins/). Nothing here knows what the art looks like.
 
-import { W, H, parseFrame, render, hexToLinear } from "./light.js";
+import { W, H, parseFrame, render, hexToLinear } from "./light";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
 const URL_ = params.get("matron") || "ws://127.0.0.1:5558";
-// level 1's glow, to match the device by eye (light.js GLOW until photos calibrate it)
-const GLOW_ = Number.isFinite(parseFloat(params.get("glow") ?? "")) ? parseFloat(params.get("glow")) : undefined;
+// level 1's glow, to match the device by eye (light.ts GLOW until photos calibrate it)
+const glowParam = parseFloat(params.get("glow") ?? "");
+const GLOW_ = Number.isFinite(glowParam) ? glowParam : undefined;
 const PX_PER_DETENT_WHEEL = 40; // wheel or trackpad scroll per encoder step
 const PX_PER_DETENT_DRAG = 12; // pointer drag per encoder step
 const DEG_PER_DETENT = 15; // only for the marker on the knob
 
 /** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right */
-const KEYMAP = { Digit1: 1, Digit2: 2, Digit3: 3 };
-const ENCMAP = {
+const KEYMAP: Record<string, number> = { Digit1: 1, Digit2: 2, Digit3: 3 };
+const ENCMAP: Record<string, [number, number]> = {
   KeyQ: [1, -1], KeyW: [1, 1],
   KeyA: [2, -1], KeyS: [2, 1],
   KeyZ: [3, -1], KeyX: [3, 1],
 };
 
-const status = /** @type {HTMLElement} */ (document.getElementById("status"));
-const device = /** @type {HTMLElement} */ (document.getElementById("device"));
+const status = document.getElementById("status") as HTMLElement;
+const device = document.getElementById("device") as HTMLElement;
 
-/** @type {WebSocket | null} */
-let ws = null;
-/** @type {Set<number>} keys that were down when the link dropped */
-const stuck = new Set();
+let ws: WebSocket | null = null;
+/** keys that were down when the link dropped */
+const stuck = new Set<number>();
 let frames = 0;
 
-function send(/** @type {string} */ msg) {
+function send(msg: string) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(msg);
 }
 
 // ---- keys: held from any source (pointer, keyboard, latch) ----------------
 
 /** sources holding each key down, so a click and a keypress don't fight */
-const held = { 1: new Set(), 2: new Set(), 3: new Set() };
-/** @type {Record<number, SVGElement>} */
-const keyEls = {};
+const held: Record<number, Set<string>> = { 1: new Set(), 2: new Set(), 3: new Set() };
+const keyEls: Record<number, SVGElement> = {};
 
-function press(/** @type {number} */ n, /** @type {string} */ source, /** @type {boolean} */ down) {
+function press(n: number, source: string, down: boolean) {
   const set = held[n];
   const was = set.size > 0;
   if (down) set.add(source);
@@ -72,13 +70,11 @@ function releaseAll() {
 // (batching detents into one "e n 5" would change what scripts and the
 // menu's acceleration see)
 
-const angle = { 1: 0, 2: 0, 3: 0 };
-/** @type {Record<number, SVGElement>} */
-const markerEls = {};
-/** @type {Record<number, SVGElement>} */
-const dimpleEls = {};
+const angle: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
+const markerEls: Record<number, SVGElement> = {};
+const dimpleEls: Record<number, SVGElement> = {};
 
-function turn(/** @type {number} */ n, /** @type {number} */ d) {
+function turn(n: number, d: number) {
   const step = d > 0 ? 1 : -1;
   for (let i = 0; i < Math.abs(d); i++) send(`e ${n} ${step}`);
   angle[n] += d * DEG_PER_DETENT;
@@ -93,9 +89,25 @@ function turn(/** @type {number} */ n, /** @type {number} */ d) {
 
 const SVGNS = "http://www.w3.org/2000/svg";
 
-async function loadSkin() {
+/** skin.json: where the screen and controls are, in the SVG's own coordinates */
+interface Skin {
+  art: string;
+  viewBox: [number, number, number, number];
+  screen: { x: number; y: number; w: number; h: number };
+  pixel?: string;
+  note?: string;
+  controls: Record<string, { cx: number; cy: number; r: number }>;
+}
+
+interface Face {
+  canvas: HTMLCanvasElement;
+  tint: number[];
+  note: string;
+}
+
+async function loadSkin(): Promise<Face> {
   const base = `skins/${SKIN}/`;
-  const skin = await (await fetch(base + "skin.json")).json();
+  const skin: Skin = await (await fetch(base + "skin.json")).json();
   const art = await (await fetch(base + skin.art)).text();
   const [vx, vy, vw, vh] = skin.viewBox;
   device.style.aspectRatio = `${vw} / ${vh}`;
@@ -170,7 +182,7 @@ async function loadSkin() {
   return { canvas, tint: hexToLinear(skin.pixel || "#ffffff"), note: skin.note || "" };
 }
 
-function wireKey(/** @type {SVGElement} */ el, /** @type {number} */ n) {
+function wireKey(el: SVGElement, n: number) {
   el.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     // shift-click latches the key down (click again to let go), so two keys
@@ -182,12 +194,12 @@ function wireKey(/** @type {SVGElement} */ el, /** @type {number} */ n) {
     el.setPointerCapture(e.pointerId);
     press(n, `p${e.pointerId}`, true);
   });
-  const up = (/** @type {PointerEvent} */ e) => press(n, `p${e.pointerId}`, false);
+  const up = (e: PointerEvent) => press(n, `p${e.pointerId}`, false);
   el.addEventListener("pointerup", up);
   el.addEventListener("pointercancel", up);
 }
 
-function wireEncoder(/** @type {SVGElement} */ el, /** @type {number} */ n) {
+function wireEncoder(el: SVGElement, n: number) {
   let wheel = 0;
   el.addEventListener(
     "wheel",
@@ -206,8 +218,7 @@ function wireEncoder(/** @type {SVGElement} */ el, /** @type {number} */ n) {
     { passive: false },
   );
   // drag up or right to turn clockwise
-  /** @type {{ id: number, acc: number, x: number, y: number } | null} */
-  let drag = null;
+  let drag: { id: number; acc: number; x: number; y: number } | null = null;
   el.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
@@ -258,13 +269,13 @@ window.addEventListener("blur", releaseAll);
 
 // ---- link -----------------------------------------------------------
 
-function setStatus(/** @type {string} */ text, /** @type {string} */ state) {
+function setStatus(text: string, state: string) {
   status.textContent = text;
   status.dataset.state = state;
 }
 
-function connect(/** @type {{canvas: HTMLCanvasElement, tint: number[]}} */ face) {
-  const ctx = /** @type {CanvasRenderingContext2D} */ (face.canvas.getContext("2d"));
+function connect(face: Face) {
+  const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
   const img = ctx.createImageData(W, H);
   setStatus(`connecting to matron (${URL_})`, "wait");
   // matron's socket is a nanomsg bus, which only answers this subprotocol
@@ -300,7 +311,7 @@ function connect(/** @type {{canvas: HTMLCanvasElement, tint: number[]}} */ face
 
 loadSkin()
   .then((face) => {
-    document.getElementById("note").textContent = face.note;
+    (document.getElementById("note") as HTMLElement).textContent = face.note;
     connect(face);
   })
   .catch((err) => setStatus(`can't load skin "${SKIN}": ${err}`, "error"));

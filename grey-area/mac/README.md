@@ -12,6 +12,8 @@ How the macOS build was set up on the test Mac (macOS 27.0.1, arm64, Apple clang
 
 Homebrew: `pkg-config liblo nanomsg libsndfile jack sdl2 pixman libpng ncurses findutils coreutils` (and meson for jack-example-tools).
 
+The face window's page is TypeScript built with Vite, so it also needs Node.js 20.19 or later and pnpm (`brew install node pnpm`). The run script builds it when it changes; see `grey-area/face/README.md`, "Building the page".
+
 Built into `$P`, at the device's versions where it matters for pixels or sound:
 
 | What | Version | Notes |

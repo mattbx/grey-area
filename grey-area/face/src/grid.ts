@@ -1,5 +1,4 @@
-// @ts-check
-// grid.js - a virtual monome grid under the norns face.
+// grid.ts - a virtual monome grid under the norns face.
 //
 // face-server.py runs the grid as a serialosc device that matron finds the way it finds a
 // real grid reached through serialosc (it answers serialosc's /serialosc/list on 12012), so
@@ -13,37 +12,35 @@
 
 const HEADERS = { "X-Grey-Area": "1" };
 const STORE = "ga-grid-size";
-const WIDTH = { 64: 380, 128: 760, 256: 600 }; // px at most; the window may be narrower
+const WIDTH: Record<number, number> = { 64: 380, 128: 760, 256: 600 }; // px at most; the window may be narrower
 
-const bar = /** @type {HTMLElement} */ (document.getElementById("grid-bar"));
-const note = /** @type {HTMLElement} */ (document.getElementById("grid-note"));
-const wrap = /** @type {HTMLElement} */ (document.getElementById("grid-wrap"));
-const gridEl = /** @type {HTMLElement} */ (document.getElementById("grid"));
+const bar = document.getElementById("grid-bar") as HTMLElement;
+const note = document.getElementById("grid-note") as HTMLElement;
+const wrap = document.getElementById("grid-wrap") as HTMLElement;
+const gridEl = document.getElementById("grid") as HTMLElement;
 
 let cols = 0, rows = 0;
-/** @type {HTMLElement[]} */
-let cells = [];
-/** @type {number[]} */
-let shown = [];
+let cells: HTMLElement[] = [];
+let shown: number[] = [];
 let restored = false;
 
-function post(/** @type {string} */ path) {
+function post(path: string) {
   return fetch(path, { method: "POST", headers: HEADERS }).catch(() => null);
 }
 
-function setSize(/** @type {number} */ n) {
+function setSize(n: number) {
   try { localStorage.setItem(STORE, String(n)); } catch { /* private window */ }
   post(`/api/grid?size=${n}`);
 }
 
-// ---- keys: held from any source (a pointer, a latch), as face.js does for K1-K3 ----
+// ---- keys: held from any source (a pointer, a latch), as face.ts does for K1-K3 ----
 
-/** @type {Map<number, Set<string>>} key index -> what holds it down */
-const held = new Map();
-/** @type {Map<number, number>} pointer id -> key index it pressed */
-const byPointer = new Map();
+/** key index -> what holds it down */
+const held = new Map<number, Set<string>>();
+/** pointer id -> key index it pressed */
+const byPointer = new Map<number, number>();
 
-function press(/** @type {number} */ i, /** @type {string} */ source, /** @type {boolean} */ down) {
+function press(i: number, source: string, down: boolean) {
   if (i < 0 || i >= cells.length) return;
   let set = held.get(i);
   if (!set) held.set(i, (set = new Set()));
@@ -62,8 +59,8 @@ function releaseAll() {
   byPointer.clear();
 }
 
-function cellIndex(/** @type {EventTarget | null} */ t) {
-  const el = /** @type {HTMLElement | null} */ (t instanceof HTMLElement ? t.closest(".cell") : null);
+function cellIndex(t: EventTarget | null) {
+  const el = t instanceof HTMLElement ? (t.closest(".cell") as HTMLElement | null) : null;
   return el ? Number(el.dataset.i) : -1;
 }
 
@@ -80,7 +77,7 @@ gridEl.addEventListener("pointerdown", (e) => {
   byPointer.set(e.pointerId, i);
   press(i, `p${e.pointerId}`, true);
 });
-function pointerUp(/** @type {PointerEvent} */ e) {
+function pointerUp(e: PointerEvent) {
   const i = byPointer.get(e.pointerId);
   if (i === undefined) return;
   byPointer.delete(e.pointerId);
@@ -94,7 +91,7 @@ window.addEventListener("blur", releaseAll);
 
 // ---- drawing ----
 
-function build(/** @type {number} */ c, /** @type {number} */ r, /** @type {number} */ size) {
+function build(c: number, r: number, size: number) {
   releaseAll();
   held.clear();
   cols = c;
@@ -117,15 +114,23 @@ function build(/** @type {number} */ c, /** @type {number} */ r, /** @type {numb
 }
 
 /** how lit a key looks, 0-1: level 1 still visible, 15 full, scaled by led/intensity */
-function light(/** @type {number} */ level, /** @type {number} */ intensity) {
+function light(level: number, intensity: number) {
   if (level <= 0) return 0;
   return (0.12 + 0.88 * (level / 15)) * ((intensity + 1) / 16);
 }
 
-/** @param {{size: number, cols?: number, rows?: number, intensity?: number, claimed?: boolean, levels?: string}} s */
-function draw(s) {
+interface GridState {
+  size: number;
+  cols?: number;
+  rows?: number;
+  intensity?: number;
+  claimed?: boolean;
+  levels?: string;
+}
+
+function draw(s: GridState) {
   for (const a of bar.querySelectorAll("a[data-size]")) {
-    a.classList.toggle("on", Number(/** @type {HTMLElement} */ (a).dataset.size) === s.size);
+    a.classList.toggle("on", Number((a as HTMLElement).dataset.size) === s.size);
   }
   if (!s.size || !s.cols || !s.rows || !s.levels) {
     wrap.hidden = true;
@@ -160,7 +165,7 @@ async function start() {
   if (!info.grid) return;
   bar.hidden = false;
   for (const a of bar.querySelectorAll("a[data-size]")) {
-    a.addEventListener("click", () => setSize(Number(/** @type {HTMLElement} */ (a).dataset.size)));
+    a.addEventListener("click", () => setSize(Number((a as HTMLElement).dataset.size)));
   }
   const es = new EventSource("/api/grid/events");
   es.onmessage = (e) => {

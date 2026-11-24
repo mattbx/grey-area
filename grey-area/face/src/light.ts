@@ -1,5 +1,4 @@
-// @ts-check
-// light.js - turns matron's panel frames into pixels on a web canvas.
+// light.ts - turns matron's panel frames into pixels on a web canvas.
 //
 // A frame is exactly what the ssd1322 driver sent the OLED (see
 // matron/src/platform/face_link.c for the layout): 4-bit levels per pixel, plus
@@ -40,23 +39,21 @@ export const GLOW = 0.03;
 
 export const MODE = { ALL_OFF: 0, ALL_ON: 1, NORMAL: 2, INVERT: 3 };
 
-/**
- * @typedef {object} Frame
- * @property {number} version
- * @property {boolean} on
- * @property {number} mode
- * @property {number} contrast
- * @property {number} precharge
- * @property {boolean} linear
- * @property {number[]} gray    GS1..GS15
- * @property {Uint8Array} pixels 128 x 64 levels, row by row
- */
+export interface Frame {
+  version: number;
+  on: boolean;
+  mode: number;
+  contrast: number;
+  precharge: number;
+  linear: boolean;
+  /** GS1..GS15 */
+  gray: number[];
+  /** 128 x 64 levels, row by row */
+  pixels: Uint8Array;
+}
 
-/**
- * @param {ArrayBuffer} buf
- * @returns {Frame | null} null if it isn't a frame this page understands
- */
-export function parseFrame(buf) {
+/** null if it isn't a frame this page understands */
+export function parseFrame(buf: ArrayBuffer): Frame | null {
   const b = new Uint8Array(buf);
   if (b.length !== FRAME_LEN || b[0] !== 0x46 /* 'F' */ || b[1] !== 1) {
     return null;
@@ -73,13 +70,8 @@ export function parseFrame(buf) {
   };
 }
 
-/**
- * Linear light (0-1) for each of the 16 levels under this frame's settings.
- * @param {Frame} f
- * @param {number} [glow]
- * @returns {number[]}
- */
-export function levelLight(f, glow = GLOW) {
+/** Linear light (0-1) for each of the 16 levels under this frame's settings. */
+export function levelLight(f: Frame, glow: number = GLOW): number[] {
   const table = f.linear ? DEFAULT_LINEAR_TABLE : f.gray;
   const current = f.contrast / 255;
   const out = [0];
@@ -90,13 +82,13 @@ export function levelLight(f, glow = GLOW) {
   return out;
 }
 
-/** @param {number} v linear 0-1 @returns {number} sRGB 0-1 */
-export function srgb(v) {
+/** linear 0-1 to sRGB 0-1 */
+export function srgb(v: number): number {
   return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
 }
 
-/** @param {string} hex "#rrggbb" @returns {number[]} linear r, g, b */
-export function hexToLinear(hex) {
+/** "#rrggbb" to linear r, g, b */
+export function hexToLinear(hex: string): number[] {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
     const s = c / 255;
@@ -106,15 +98,12 @@ export function hexToLinear(hex) {
 
 /**
  * Fills `rgba` (128 x 64 x 4) with what the panel shows.
- * @param {Frame} f
- * @param {number[]} tint linear r, g, b of a fully lit pixel
- * @param {Uint8ClampedArray} rgba
- * @param {number} [glow] level 1's pre-charge glow (GLOW unless ?glow= says otherwise)
+ * @param tint linear r, g, b of a fully lit pixel
+ * @param glow level 1's pre-charge glow (GLOW unless ?glow= says otherwise)
  */
-export function render(f, tint, rgba, glow = GLOW) {
+export function render(f: Frame, tint: number[], rgba: Uint8ClampedArray, glow: number = GLOW): void {
   const light = levelLight(f, glow);
-  /** @type {number[][]} */
-  const lut = light.map((v) => tint.map((t) => Math.round(srgb(v * t) * 255)));
+  const lut: number[][] = light.map((v) => tint.map((t) => Math.round(srgb(v * t) * 255)));
   for (let i = 0; i < W * H; i++) {
     let level = f.pixels[i];
     if (!f.on || f.mode === MODE.ALL_OFF) level = 0;

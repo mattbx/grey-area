@@ -1,5 +1,4 @@
-// @ts-check
-// files.js - get sound files in and folders open from the face window.
+// files.ts - get sound files in and folders open from the face window.
 //
 // Drop sound files anywhere on the window and they are saved into your folder's audio/,
 // where norns' file browsers (TAPE, scripts) find them. The footer's links open your
@@ -8,26 +7,26 @@
 // in the web version), /api/info doesn't answer and none of this shows: the face itself
 // never depends on it. These controls never send norns events, so the norns stays exact.
 
-const bar = /** @type {HTMLElement} */ (document.getElementById("files"));
-const note = /** @type {HTMLElement} */ (document.getElementById("files-note"));
+const bar = document.getElementById("files") as HTMLElement;
+const note = document.getElementById("files-note") as HTMLElement;
 const HDR = { "X-Grey-Area": "1" };
 const SOUND = /\.(wav|wave|aif|aiff|flac|ogg)$/i;
 // softcut and TAPE read files at their own rate, without converting (as on the device)
 const RATE = 48000;
 
-function say(/** @type {string} */ text, /** @type {string} */ state = "") {
+function say(text: string, state = "") {
   note.textContent = text;
   note.dataset.state = state;
 }
 
-async function api(/** @type {string} */ path, /** @type {RequestInit} */ init = {}) {
+async function api(path: string, init: RequestInit = {}) {
   const r = await fetch(path, { ...init, headers: { ...HDR, ...(init.headers || {}) } });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || `${r.status}`);
   return body;
 }
 
-async function upload(/** @type {File} */ file) {
+async function upload(file: File) {
   const res = await api(`/api/audio?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
   let text = `added ${res.saved}`;
   if (res.rate && res.rate !== RATE) {
@@ -38,7 +37,7 @@ async function upload(/** @type {File} */ file) {
 
 function setupDrop() {
   let depth = 0;
-  const hasFiles = (/** @type {DragEvent} */ e) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
   window.addEventListener("dragenter", (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
@@ -74,7 +73,7 @@ function setupDrop() {
         lines.push(r.text);
         warn = warn || r.warn;
       } catch (err) {
-        lines.push(`couldn't add ${f.name}: ${/** @type {Error} */ (err).message}`);
+        lines.push(`couldn't add ${f.name}: ${(err as Error).message}`);
         warn = true;
       }
     }
@@ -83,19 +82,19 @@ function setupDrop() {
   });
 }
 
-function setupLinks(/** @type {boolean} */ canOpen) {
+function setupLinks(canOpen: boolean) {
   // only the Mac can open a Finder window; elsewhere the links aren't shown
-  /** @type {HTMLElement} */ (document.getElementById("files-open")).hidden = !canOpen;
+  (document.getElementById("files-open") as HTMLElement).hidden = !canOpen;
   if (!canOpen) return;
   for (const a of bar.querySelectorAll("[data-open]")) {
-    const el = /** @type {HTMLElement} */ (a);
+    const el = a as HTMLElement;
     el.addEventListener("click", async (e) => {
       e.preventDefault();
       try {
         await api(`/api/open?what=${el.dataset.open}`, { method: "POST" });
         say("");
       } catch (err) {
-        say(`couldn't open it: ${/** @type {Error} */ (err).message}`, "error");
+        say(`couldn't open it: ${(err as Error).message}`, "error");
       }
     });
   }

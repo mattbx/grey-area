@@ -1,7 +1,6 @@
-// @ts-check
-// arc.js - a virtual monome arc under the norns face.
+// arc.ts - a virtual monome arc under the norns face.
 //
-// face-server.py runs the arc as a serialosc device beside the virtual grid (grid.js), so
+// face-server.py runs the arc as a serialosc device beside the virtual grid (grid.ts), so
 // scripts see "monome arc 4 virtual" in arc.devices and on an arc port like any other arc.
 // This page only draws it and turns it:
 //   GET  /api/arc/events      live LED levels, 64 per ring (server-sent events)
@@ -20,8 +19,7 @@ const HEADERS = { "X-Grey-Area": "1" };
 const STORE = "ga-arc-size";
 const PUSH_STORE = "ga-arc-push";
 const PUSH_MODES = ["each", "one", "none"];
-/** @type {Record<number, number>} */
-const WIDTH = { 2: 380, 4: 760 }; // px at most, as wide as the grid 64 and 128
+const WIDTH: Record<number, number> = { 2: 380, 4: 760 }; // px at most, as wide as the grid 64 and 128
 const TICKS = 1024; // a real arc's encoders: ticks per turn
 const TICKS_PER_PX = 1; // scroll: about a full turn per 1000 px, close to the face's knobs
 const CELL = 100; // each ring's square in the SVG
@@ -31,18 +29,15 @@ const LED_W = 1.6; // its width
 const R_CAP = 22; // the middle: click here to push
 const NS = "http://www.w3.org/2000/svg";
 
-const bar = /** @type {HTMLElement} */ (document.getElementById("arc-bar"));
-const note = /** @type {HTMLElement} */ (document.getElementById("arc-note"));
-const wrap = /** @type {HTMLElement} */ (document.getElementById("arc-wrap"));
-const svg = /** @type {SVGSVGElement} */ (/** @type {unknown} */ (document.getElementById("arc")));
+const bar = document.getElementById("arc-bar") as HTMLElement;
+const note = document.getElementById("arc-note") as HTMLElement;
+const wrap = document.getElementById("arc-wrap") as HTMLElement;
+const svg = document.getElementById("arc") as unknown as SVGSVGElement;
 
 let rings = 0;
-/** @type {SVGElement[]} */
-let leds = [];
-/** @type {SVGElement[]} */
-let caps = [];
-/** @type {number[]} */
-let shown = [];
+let leds: SVGElement[] = [];
+let caps: SVGElement[] = [];
+let shown: number[] = [];
 let restored = false;
 let push = "each";
 try {
@@ -50,22 +45,21 @@ try {
   if (p && PUSH_MODES.includes(p)) push = p;
 } catch { /* private window */ }
 
-function post(/** @type {string} */ path) {
+function post(path: string) {
   return fetch(path, { method: "POST", headers: HEADERS }).catch(() => null);
 }
 
-function setSize(/** @type {number} */ n) {
+function setSize(n: number) {
   try { localStorage.setItem(STORE, String(n)); } catch { /* private window */ }
   post(`/api/arc?size=${n}`);
 }
 
 // ---- turning: ticks gathered per ring and sent once a frame ----
 
-/** @type {number[]} */
-let pending = [];
+let pending: number[] = [];
 let flushing = false;
 
-function turn(/** @type {number} */ n, /** @type {number} */ ticks) {
+function turn(n: number, ticks: number) {
   if (n < 0 || n >= rings || !ticks) return;
   pending[n] = (pending[n] || 0) + ticks;
   if (!flushing) {
@@ -86,7 +80,7 @@ function flush() {
 }
 
 /** where a pointer is over the arc: which ring, its angle (0 at the top, clockwise) and how far out */
-function locate(/** @type {PointerEvent | WheelEvent} */ e) {
+function locate(e: PointerEvent | WheelEvent) {
   const box = svg.getBoundingClientRect();
   if (!rings || !box.width) return null;
   const scale = (rings * CELL) / box.width;
@@ -104,19 +98,19 @@ svg.addEventListener(
     const at = locate(e);
     if (!at) return;
     e.preventDefault();
-    // deltaMode 1 is lines, 2 is pages: turn both into pixels (as face.js does)
+    // deltaMode 1 is lines, 2 is pages: turn both into pixels (as face.ts does)
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 16 * 20 : 1;
     turn(at.n, -e.deltaY * scale * TICKS_PER_PX);
   },
   { passive: false },
 );
 
-// ---- the push keys: held from any source (a pointer, a latch), as grid.js does ----
+// ---- the push keys: held from any source (a pointer, a latch), as grid.ts does ----
 
-/** @type {Map<number, Set<string>>} ring -> what holds its key down */
-const held = new Map();
+/** ring -> what holds its key down */
+const held = new Map<number, Set<string>>();
 
-function press(/** @type {number} */ n, /** @type {string} */ source, /** @type {boolean} */ down) {
+function press(n: number, source: string, down: boolean) {
   if (n < 0 || n >= rings) return;
   let set = held.get(n);
   if (!set) held.set(n, (set = new Set()));
@@ -138,22 +132,22 @@ function releaseAll() {
 }
 
 /** which key a click in ring n's middle presses, or -1 for none */
-function keyFor(/** @type {number} */ n) {
+function keyFor(n: number) {
   return push === "none" ? -1 : push === "one" ? 0 : n;
 }
 
-function setPush(/** @type {string} */ mode) {
+function setPush(mode: string) {
   releaseAll();
   push = mode;
   try { localStorage.setItem(PUSH_STORE, mode); } catch { /* private window */ }
   svg.classList.toggle("nokey", mode === "none");
   for (const a of bar.querySelectorAll("a[data-push]")) {
-    a.classList.toggle("on", /** @type {HTMLElement} */ (a).dataset.push === mode);
+    a.classList.toggle("on", (a as HTMLElement).dataset.push === mode);
   }
 }
 
-/** @type {Map<number, {n: number, key: boolean, angle: number}>} pointer id -> what it is doing; n is the key's number when key */
-const drags = new Map();
+/** pointer id -> what it is doing; n is the key's number when key */
+const drags = new Map<number, { n: number; key: boolean; angle: number }>();
 
 svg.addEventListener("pointerdown", (e) => {
   const at = locate(e);
@@ -185,7 +179,7 @@ svg.addEventListener("pointermove", (e) => {
   d.angle = angle;
   turn(d.n, (da / (2 * Math.PI)) * TICKS);
 });
-function pointerUp(/** @type {PointerEvent} */ e) {
+function pointerUp(e: PointerEvent) {
   const d = drags.get(e.pointerId);
   if (!d) return;
   drags.delete(e.pointerId);
@@ -200,13 +194,13 @@ window.addEventListener("blur", releaseAll);
 
 // ---- drawing ----
 
-function el(/** @type {string} */ name, /** @type {Record<string, string | number>} */ attrs) {
+function el(name: string, attrs: Record<string, string | number>) {
   const e = document.createElementNS(NS, name);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
   return e;
 }
 
-function build(/** @type {number} */ n) {
+function build(n: number) {
   releaseAll();
   held.clear();
   rings = n;
@@ -241,16 +235,23 @@ function build(/** @type {number} */ n) {
   svg.replaceChildren(frag);
 }
 
-/** how lit an LED looks, 0-1: as grid.js, level 1 still visible, scaled by intensity */
-function light(/** @type {number} */ level, /** @type {number} */ intensity) {
+/** how lit an LED looks, 0-1: as grid.ts, level 1 still visible, scaled by intensity */
+function light(level: number, intensity: number) {
   if (level <= 0) return 0;
   return (0.12 + 0.88 * (level / 15)) * ((intensity + 1) / 16);
 }
 
-/** @param {{size: number, rings?: number, intensity?: number, claimed?: boolean, levels?: string}} s */
-function draw(s) {
+interface ArcState {
+  size: number;
+  rings?: number;
+  intensity?: number;
+  claimed?: boolean;
+  levels?: string;
+}
+
+function draw(s: ArcState) {
   for (const a of bar.querySelectorAll("a[data-size]")) {
-    a.classList.toggle("on", Number(/** @type {HTMLElement} */ (a).dataset.size) === s.size);
+    a.classList.toggle("on", Number((a as HTMLElement).dataset.size) === s.size);
   }
   if (!s.size || !s.rings || !s.levels) {
     wrap.hidden = true;
@@ -285,10 +286,10 @@ async function start() {
   if (!info.arc) return;
   bar.hidden = false;
   for (const a of bar.querySelectorAll("a[data-size]")) {
-    a.addEventListener("click", () => setSize(Number(/** @type {HTMLElement} */ (a).dataset.size)));
+    a.addEventListener("click", () => setSize(Number((a as HTMLElement).dataset.size)));
   }
   for (const a of bar.querySelectorAll("a[data-push]")) {
-    a.addEventListener("click", () => setPush(/** @type {HTMLElement} */ (a).dataset.push || "each"));
+    a.addEventListener("click", () => setPush((a as HTMLElement).dataset.push || "each"));
   }
   setPush(push);
   const es = new EventSource("/api/arc/events");
