@@ -118,6 +118,10 @@ local function setup_tape_env(opts)
   package.loaded['fileselect'] = fileselect_stub
   package.loaded['textentry'] = textentry_stub
   package.loaded['listselect'] = listselect_stub
+  -- Grey Area: tape.lua requires grey_area, which lives in lua/core (on matron's path, not
+  -- this runner's). Load the real module, with its switch off as on the device.
+  package.loaded['grey_area'] = dofile('lua/core/grey_area.lua')
+  package.loaded['grey_area'].tidy_names = false
 
   -- stub os.execute invoked by read_tape_index
   local original_os_execute = os.execute
@@ -144,6 +148,7 @@ local function setup_tape_env(opts)
     package.loaded['fileselect'] = nil
     package.loaded['textentry'] = nil
     package.loaded['listselect'] = nil
+    package.loaded['grey_area'] = nil
     os.execute = original_os_execute -- luacheck: ignore
   end
 
