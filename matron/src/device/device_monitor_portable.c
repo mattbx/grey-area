@@ -89,9 +89,18 @@ static bool remember(device_t type, const char *path) {
     return true;
 }
 
+static device_t serial_type(const serial_info_t *si) {
+    if (is_monome(si)) {
+        return DEV_TYPE_MONOME;
+    }
+    if (is_crow(si)) {
+        return DEV_TYPE_CROW;
+    }
+    return DEV_TYPE_SERIAL;
+}
+
 static void add_serial(const serial_info_t *si) {
-    device_t type = is_monome(si) ? DEV_TYPE_MONOME : is_crow(si) ? DEV_TYPE_CROW
-                                                                  : DEV_TYPE_SERIAL;
+    device_t type = serial_type(si);
     if (!remember(type, si->path)) {
         return;
     }
@@ -183,9 +192,7 @@ static void scan_once(void) {
         if (held_by_serialosc(&serial[i], sosc, ns)) {
             continue;
         }
-        device_t type = is_monome(&serial[i]) ? DEV_TYPE_MONOME : is_crow(&serial[i]) ? DEV_TYPE_CROW
-                                                                                    : DEV_TYPE_SERIAL;
-        known_t *k = find(type, serial[i].path);
+        known_t *k = find(serial_type(&serial[i]), serial[i].path);
         if (k != NULL) {
             k->seen = true;
         }
