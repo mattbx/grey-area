@@ -63,9 +63,11 @@ To get a stack sample without turning on Developer Mode, re-sign matron with the
 
 ## Sound
 
-`run-norns-mac.sh` runs JACK on CoreAudio, output only, through the Mac's default output (`GA_JACK_DEVICE=<name>` picks another; `jackd -d coreaudio -l` lists them). The microphone stays closed by default, since it picks up typing and touches on the Mac: norns' inputs are then silent. `GA_MIC=on` opens the default input as well (macOS may ask to let Terminal use the microphone). `GA_AUDIO=dummy` gives the silent dummy driver, which the parity runs use, so the audio references stay comparable.
+`run-norns-mac.sh` runs JACK on CoreAudio, output only, through the Mac's default output as it is at start (`GA_JACK_DEVICE=<name>` picks another, by its name in Sound settings or the UID `jackd -d coreaudio -l` lists). It hands JACK the device's UID, found by `grey-area/mac/audio-device.c` (built into `<work dir>/bin` on first use): JACK's own default would open the default input as well whenever it is a different device. Switching the output in Sound settings while Grey Area runs doesn't move or stop it; restart to follow the new output. The microphone stays closed by default, since it picks up typing and touches on the Mac: norns' inputs are then silent. `GA_MIC=on` opens the default input as well (macOS may ask to let Terminal use the microphone). `GA_AUDIO=dummy` gives the silent dummy driver, which the parity runs use, so the audio references stay comparable.
 
 For a quick check, SELECT > GREY-AREA-HELLO (`grey-area/scripts/hello`, copied into dust at each boot) plays PolyPerc: K2 plays a note, K3 starts a little tune, E2 sets the pitch and E3 the brightness.
+
+If JACK stops while Grey Area runs (it quits when its device's sample rate is changed, in Audio MIDI Setup or by another app), `grey-area/mac/jack-watch.sh` notices: an ERROR line in `jack.log`, a red banner on the face and a notification. Until a restart there's no sound, engines don't load and scripts can hang at init. SYSTEM > RESTART, or `run-norns-mac.sh restart`, brings it back.
 
 crone used to abort unless JACK had two physical inputs; it now connects what there is (none, or the one channel of a Mac's built-in microphone).
 
