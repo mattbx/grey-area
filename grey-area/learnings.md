@@ -116,8 +116,8 @@ Diary entries and things the code already says don't belong here.
   refuse each other.** libmonome opens the serial port without `TIOCEXCL` or any lock
   (`src/platform/posix.c`: `open(dev, O_RDWR | O_NOCTTY | O_NONBLOCK)`), and serialosc's device
   process uses libmonome too, so both opens succeed and each read takes bytes from the other.
-  The start warns, and `run-norns-mac.sh devices` lists who holds each port (lsof). From the
-  source; confirm with a real grid. (C1)
+  `run-norns-mac.sh devices` lists who holds each port (lsof). From the source; now avoided by
+  going through serialosc when it lists the grid. (C1)
 - **When you stop serialosc on a Mac, stop its launchd agent, not the process.** The monome
   installer runs it as a user agent that is started again when it exits. (C1, unconfirmed:
   `devices` prints the label it finds.)
@@ -130,6 +130,18 @@ Diary entries and things the code already says don't belong here.
   counted 36 presses and 35 releases: the last press landed as the 20 s ended and its release
   came after the handler was gone. A false alarm from the check, fixed by waiting for held keys.
   (C1)
+
+- **When you reach a grid through serialosc, don't use libmonome's OSC protocol for norns.** It
+  never asks /sys/info, so rows and cols stay 0 (matron then takes a grid for an arc), it has no
+  `led_level_*` functions (norns draws every LED with `monome_led_level_map`, so nothing lights),
+  and `monome_open(url)` needs a local port vararg device_monome.c doesn't pass. Speak serialosc's
+  protocol directly (platform/monome_shim.c). serialosc's keys are 0-based like libmonome's. (C1)
+- **When serialosc has no devices, it doesn't answer `/serialosc/list` at all.** It sends one
+  `/serialosc/device` per device, so silence means "not running" or "running with nothing
+  plugged in"; tell them apart with pgrep, not the list. (C1)
+- **Don't set a grid's serialosc prefix from Grey Area.** serialosc saves the prefix per grid in
+  its config, and apps that assume the default `/monome` would break; read it with /sys/info and
+  use it. (C1)
 
 ## Debugging
 

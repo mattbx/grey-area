@@ -142,12 +142,14 @@ grey-area/phase0/run-norns-mac.sh devices
 
 It lists the Mac's USB devices and serial ports with the programs that have each port open, whether serialosc is running and what it offers, and what norns made of it all: `midi.devices` and the MIDI ports, grids (with their size) and arcs. SYSTEM > DEVICES on the face shows the norns side too.
 
-**serialosc.** Max and most other grid apps reach a grid through serialosc, which keeps every grid and arc open while it runs. libmonome opens the port without locking it (`open(dev, O_RDWR | O_NOCTTY | O_NONBLOCK)` in its `src/platform/posix.c`), so matron can open the same grid at the same time, and then each program reads part of what the grid sends: expect missed presses and LEDs that fight. A norns never runs serialosc, so this only happens on a computer. The run script warns at start when serialosc is running, and `devices` shows it holding a port. Quit it before you start Grey Area:
+**serialosc.** Max and most other grid apps reach a grid through serialosc, which keeps every grid and arc open while it runs. libmonome opens the port without locking it (`open(dev, O_RDWR | O_NOCTTY | O_NONBLOCK)` in its `src/platform/posix.c`), so if matron opened the same port, each program would read part of what the grid sends: missed presses and LEDs that fight. So when serialosc runs, Grey Area goes through it:
 
-- The monome installer runs it as a launchd agent that restarts when it quits, so killing it isn't enough. `devices` prints the agent's label and the command, usually `launchctl bootout gui/$(id -u)/org.monome.serialosc` (it starts again at the next login).
-- Installed with Homebrew: `brew services stop serialosc`.
+- **serialosc not running:** matron opens grids and arcs directly, as a norns does.
+- **serialosc lists a grid:** matron leaves its serial port alone and talks to it through serialosc (`matron/src/platform/monome_shim.c`; libmonome's own OSC module can't be used: it never learns the grid's size and has no brightness levels). It switches over by itself if serialosc starts or stops while Grey Area runs. `GA_SERIALOSC=off` never uses serialosc.
+- **Taking turns.** That's serialosc's model: a grid sends its keys to the app that claimed it last. Grey Area claims a grid when it appears. If Max (or another app) takes it, unplug and replug the grid to bring it back. Grey Area doesn't change serialosc's prefix for the grid (serialosc saves it per grid, and other apps may rely on it); it reads it and uses it.
+- To stop serialosc instead: the monome installer runs it as a launchd agent that restarts when it quits, so killing it isn't enough. `devices` prints the agent's label and the command, usually `launchctl bootout gui/$(id -u)/org.monome.serialosc` (it starts again at the next login). Installed with Homebrew: `brew services stop serialosc`.
 
-Going through serialosc instead, so the grid can be shared with Max, is a later option (plan section 6.5).
+**Without hardware:** `grey-area/mac/fake-serialosc.py` stands in for serialosc with one grid (or `--type "monome arc 4" --size 0 0` for an arc): it prints every LED message Grey Area sends, and `key X Y S`, `enc N D` or `enckey N S` typed into it send presses and turns (0-based, as serialosc's are). It takes serialosc's port, so quit the real one first.
 
 **Checks**, with Grey Area started (both clear any loaded script first):
 
@@ -162,7 +164,7 @@ python3 grey-area/mac/norns-lua.py --until "check done" --timeout 40 "norns.scri
 - A monome grid 128 (FTDI, 2016-18, `/dev/cu.usbserial-m1001240`): found with no changes to the PR 1 scan, 16x8 on port 1, keys and LEDs in the right places, 16 brightness levels, every press with its release, awake with the grid the same as on the norns.
 - A Midi Fighter Twister, plugged into the AudioFuse's USB hub: MIDI port 1, CCs in (861 in 20 s, no gaps seen), CCs out (the rings follow). The AudioFuse's own MIDI shows up too, on port 2. Knobs set to the Twister's relative encoder mode send only 63 and 65 and their rings don't follow a value; that's the Twister's setup, not Grey Area.
 - Plugging in and out while running: the grid came back by itself under awake (as a new device on the same port), and the Twister left (its MIDI port kept the name, "not connected", as on a norns) and came back on port 1.
-- Not tried yet: an arc (none on hand) and serialosc running alongside (it was not running).
+- Not tried yet on hardware: an arc (none on hand) and grids through serialosc (tried in the cloud against `fake-serialosc.py`: ramp, keys, arc rings, deltas and presses).
 
 ## Results (2026-11-23)
 

@@ -12,10 +12,11 @@ run-norns-mac.sh "" devices runs it, with Grey Area running or not. Three parts:
   norns        what matron made of them: midi.devices and the 16 MIDI ports, grid and arc
                devices and their 4 ports each, asked over matron's REPL (port 5555).
 
-The point is the warning at the end. libmonome opens a grid's serial port without locking
-it, and serialosc and matron both use libmonome, so both can have the same grid open at
-once. Each then reads part of what the grid sends: key presses go missing and LEDs fight.
-A norns never runs serialosc, so this only happens on a computer.
+libmonome opens a grid's serial port without locking it, and serialosc and matron both use
+libmonome, so both could have the same grid open at once and each read part of what it sends.
+So when serialosc offers a grid, matron goes through serialosc instead of opening the port
+(platform/monome_shim.h); the warning at the end fires if a port is open in both anyway
+(GA_SERIALOSC=off does that on purpose).
 
 Read only: it changes nothing in norns or on the Mac.
 """
@@ -261,26 +262,25 @@ def main():
         names = [c.lower() for _, c in held]
         if any(n.startswith("serialosc") for n in names) and any(n.startswith("matron") for n in names):
             warnings.append(f"{port} is open in both serialosc and matron: each gets part of what the "
-                            "device sends, so presses are likely to go missing. Quit serialosc (its launchd command is "
-                            "listed above) and restart Grey Area.")
+                            "device sends, so presses are likely to go missing. Unless you set GA_SERIALOSC=off, "
+                            "restart Grey Area; if it stays, quit serialosc (its launchd command is listed above).")
 
     print("serialosc")
     procs = serialosc_processes()
     print("  running: " + ("; ".join(procs) if procs else "no"))
-    devs = serialosc_list() if procs else None
+    devs = serialosc_list()
     if devs:
         for dev_id, dev_type, port in devs:
-            print(f"  offers {dev_type} {dev_id} on OSC port {port}")
+            print(f"  offers {dev_type} {dev_id} on OSC port {port}  (Grey Area reaches it through serialosc)")
     elif procs:
-        print("  offers: nothing (or it didn't answer on port 12002)")
+        print("  offers: nothing (it answers only when a grid or arc is plugged in)")
     for label in serialosc_jobs():
         print(f"  launchd job: {label}")
         print(f"    stop until next login: launchctl bootout gui/$(id -u)/{label}")
         print(f"    or, if Homebrew installed it: brew services stop serialosc")
-    if procs and not warnings:
-        warnings.append("serialosc is running. If a grid or arc is plugged in it has the port open, and "
-                        "matron opening it too splits the key presses between them. Quit it before you "
-                        "start Grey Area (see grey-area/mac/README.md, Controllers).")
+    if procs or devs:
+        print("  sharing: a grid answers the app that claimed it last. Grey Area claims it when the grid")
+        print("  appears; after another app takes it, unplug and replug it to bring it back.")
 
     if not a.no_norns:
         print("norns")
