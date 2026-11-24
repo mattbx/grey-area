@@ -10,11 +10,16 @@
 //   POST /api/arc/key?n=&z=   encoder n's push key down or up
 // A ring turns with the scroll wheel or trackpad over it (the same way round as the face's
 // knobs), or by dragging around it, which follows the pointer's angle one to one. Clicking
-// the middle of a ring pushes it; shift-click latches the push. Shown only when the page is
-// served by face-server.py. The size picked last is remembered in this browser.
+// the middle of a ring pushes it; shift-click latches the push. Arcs differ in their keys, so
+// "push" on the bar picks one: each ring (the 2011 arc, keys 1-4), one key (the 2025 arc, key 1
+// whichever middle is clicked) or none (the 2012, 2016 and 2019 arcs). Shown only when the
+// page is served by face-server.py. The size and push picked last are remembered in this
+// browser.
 
 const HEADERS = { "X-Grey-Area": "1" };
 const STORE = "ga-arc-size";
+const PUSH_STORE = "ga-arc-push";
+const PUSH_MODES = ["each", "one", "none"];
 /** @type {Record<number, number>} */
 const WIDTH = { 2: 380, 4: 760 }; // px at most, as wide as the grid 64 and 128
 const TICKS = 1024; // a real arc's encoders: ticks per turn
@@ -37,6 +42,11 @@ let caps = [];
 /** @type {number[]} */
 let shown = [];
 let restored = false;
+let push = "each";
+try {
+  const p = localStorage.getItem(PUSH_STORE);
+  if (p && PUSH_MODES.includes(p)) push = p;
+} catch { /* private window */ }
 
 function post(/** @type {string} */ path) {
   return fetch(path, { method: "POST", headers: HEADERS }).catch(() => null);
@@ -114,7 +124,9 @@ function press(/** @type {number} */ n, /** @type {string} */ source, /** @type 
   const now = set.size > 0;
   if (now !== was) {
     post(`/api/arc/key?n=${n}&z=${now ? 1 : 0}`);
-    caps[n]?.classList.toggle("down", now);
+    // with one key, every middle stands for it
+    if (push === "one") for (const c of caps) c.classList.toggle("down", now);
+    else caps[n]?.classList.toggle("down", now);
   }
 }
 
@@ -123,21 +135,37 @@ function releaseAll() {
   drags.clear();
 }
 
-/** @type {Map<number, {n: number, key: boolean, angle: number}>} pointer id -> what it is doing */
+/** which key a click in ring n's middle presses, or -1 for none */
+function keyFor(/** @type {number} */ n) {
+  return push === "none" ? -1 : push === "one" ? 0 : n;
+}
+
+function setPush(/** @type {string} */ mode) {
+  releaseAll();
+  push = mode;
+  try { localStorage.setItem(PUSH_STORE, mode); } catch { /* private window */ }
+  svg.classList.toggle("nokey", mode === "none");
+  for (const a of bar.querySelectorAll("a[data-push]")) {
+    a.classList.toggle("on", /** @type {HTMLElement} */ (a).dataset.push === mode);
+  }
+}
+
+/** @type {Map<number, {n: number, key: boolean, angle: number}>} pointer id -> what it is doing; n is the key's number when key */
 const drags = new Map();
 
 svg.addEventListener("pointerdown", (e) => {
   const at = locate(e);
   if (!at) return;
   e.preventDefault();
-  const key = at.dist < R_CAP;
+  const k = at.dist < R_CAP ? keyFor(at.n) : -1;
+  const key = k >= 0;
   if (key && e.shiftKey) {
-    press(at.n, "latch", !held.get(at.n)?.has("latch"));
+    press(k, "latch", !held.get(k)?.has("latch"));
     return;
   }
   svg.setPointerCapture(e.pointerId);
-  drags.set(e.pointerId, { n: at.n, key, angle: at.angle });
-  if (key) press(at.n, `p${e.pointerId}`, true);
+  drags.set(e.pointerId, { n: key ? k : at.n, key, angle: at.angle });
+  if (key) press(k, `p${e.pointerId}`, true);
   else svg.classList.add("turning");
 });
 svg.addEventListener("pointermove", (e) => {
@@ -250,6 +278,10 @@ async function start() {
   for (const a of bar.querySelectorAll("a[data-size]")) {
     a.addEventListener("click", () => setSize(Number(/** @type {HTMLElement} */ (a).dataset.size)));
   }
+  for (const a of bar.querySelectorAll("a[data-push]")) {
+    a.addEventListener("click", () => setPush(/** @type {HTMLElement} */ (a).dataset.push || "each"));
+  }
+  setPush(push);
   const es = new EventSource("/api/arc/events");
   es.onmessage = (e) => {
     const s = JSON.parse(e.data);

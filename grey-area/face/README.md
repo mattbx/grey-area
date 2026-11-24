@@ -46,7 +46,7 @@ How: face-server.py runs the grid as a serialosc device (`grey-area/mac/serialos
 Under the grid bar, **virtual arc: off · 2 · 4** puts a monome arc under the norns (`arc.js`), the same way: scripts see "monome arc 2/4 virtual" in `arc.devices`, on the first free arc port, and it can be on together with the virtual grid. Its rings draw 64 LEDs each, LED 0 at the top counting clockwise, with the same levels and colours as the grid.
 
 - **Turn a ring** with the scroll wheel or a trackpad over it, the same way round as the face's knobs (about a full turn per 1000 px of scroll), or by dragging around it, which follows the pointer's angle one to one. A turn is 1024 ticks, as on a real arc.
-- **Push a ring** by clicking its middle; shift-click latches the push.
+- **Push a ring** by clicking its middle; shift-click latches the push. Arcs differ in their keys, so **push: each ring · one key · none** on the bar picks which arc it acts like: each ring is the 2011 arc (a key in each encoder, keys 1-4, the default), one key is the 2025 arc (any middle sends key 1), none is the 2012, 2016 and 2019 arcs (no keys; the middle turns like the rest). The choice is remembered in the browser. Editions per monome's norns study 4b.
 - Big turns reach matron as several deltas of at most 8 ticks (`ARC_MAX_STEP` in face-server.py), because a real arc reports small deltas often and some scripts act once per delta. 8 is a guess, not measured on an arc.
 
 The page turns rings with `POST /api/arc/enc?n=&d=`, pushes with `POST /api/arc/key`, and reads the rings from `GET /api/arc/events`. The arc is listed on 12012 beside the grid, one `/serialosc/device` answer each.
