@@ -130,6 +130,25 @@ TAPE and scripts that load sound files work as on the device: crone and matron r
 
 If iCloud's "Desktop & Documents" is on, the folder syncs, and "Optimize Mac Storage" can leave a file in the cloud until it is opened, which then waits for the download (not checked yet with norns: a long sample might stall a script's load). If that bites, turn optimizing off or set `GA_USER_DIR` to a folder outside Documents.
 
+## Controllers: MIDI, grid and arc
+
+matron talks to controllers itself, as on the device: MIDI through CoreMIDI (`matron/src/platform/midi_backend_coremidi.c`), grids and arcs through libmonome on their USB serial port, found by an IOKit scan (`serial_scan_iokit.c`). Both are checked twice a second, so plugging in and out while running works the way it does on a norns (not yet tried with real hardware: tracker C1).
+
+**See what's connected** (with Grey Area running or not; it changes nothing):
+
+```
+grey-area/phase0/run-norns-mac.sh devices
+```
+
+It lists the Mac's USB devices and serial ports with the programs that have each port open, whether serialosc is running and what it offers, and what norns made of it all: `midi.devices` and the MIDI ports, grids (with their size) and arcs. SYSTEM > DEVICES on the face shows the norns side too.
+
+**serialosc.** Max and most other grid apps reach a grid through serialosc, which keeps every grid and arc open while it runs. libmonome opens the port without locking it (`open(dev, O_RDWR | O_NOCTTY | O_NONBLOCK)` in its `src/platform/posix.c`), so matron can open the same grid at the same time, and then each program reads part of what the grid sends: expect missed presses and LEDs that fight. A norns never runs serialosc, so this only happens on a computer. The run script warns at start when serialosc is running, and `devices` shows it holding a port. Quit it before you start Grey Area:
+
+- The monome installer runs it as a launchd agent that restarts when it quits, so killing it isn't enough. `devices` prints the agent's label and the command, usually `launchctl bootout gui/$(id -u)/org.monome.serialosc` (it starts again at the next login).
+- Installed with Homebrew: `brew services stop serialosc`.
+
+Going through serialosc instead, so the grid can be shared with Max, is a later option (plan section 6.5).
+
 ## Results (2026-11-23)
 
 - C tests 10 of 10, Lua tests all pass.

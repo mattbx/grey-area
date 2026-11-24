@@ -18,6 +18,8 @@
 #                                               (logs --errors: only errors and warnings)
 #        run-norns-mac.sh [work dir] sweep      load every installed script in turn, list what
 #                                               fails (sweep NAME...: only those; Grey Area running)
+#        run-norns-mac.sh [work dir] devices    the MIDI devices, grids and arcs this Mac and norns
+#                                               see, and whether serialosc holds one (read only)
 # The work dir (default ~/Github/audio-apps/grey-area-deps/we) becomes HOME, with a link
 # norns -> this clone. Logs go to <work dir>/logs; each start moves the last run's into
 # <work dir>/logs/previous, so a restart doesn't wipe what led up to it.
@@ -33,7 +35,7 @@ N=$(cd "$(dirname "$0")/../.." && pwd)                   # this clone
 # a command on its own (run-norns-mac.sh restart) means the default work dir: without this,
 # "restart" was taken as the work dir and a second copy started in ./restart
 case "${1:-}" in
-  start|stop|restart|stop-nosave|restart-nosave|logs|sweep) set -- "" "$@" ;;
+  start|stop|restart|stop-nosave|restart-nosave|logs|sweep|devices) set -- "" "$@" ;;
 esac
 WE=${1:-$HOME/Github/audio-apps/grey-area-deps/we}
 case "$WE" in /*) ;; *) WE="$PWD/$WE" ;; esac   # matron runs from inside it, so make it absolute
@@ -138,6 +140,9 @@ fi
 if [ "$CMD" = sweep ]; then
   exec python3 "$N/grey-area/mac/sweep-scripts.py" "$WE" "$0" "${@:3}"
 fi
+if [ "$CMD" = devices ]; then
+  exec python3 "$N/grey-area/mac/devices.py" "${@:3}"
+fi
 take_lock
 
 case "$CMD" in
@@ -151,7 +156,7 @@ case "$CMD" in
   stop-nosave) stop; exit 0 ;;
   restart) save_state; stop ;;
   restart-nosave) stop ;;
-  *) echo "run-norns-mac.sh: the command is start, stop, restart, logs or sweep" >&2; exit 1 ;;
+  *) echo "run-norns-mac.sh: the command is start, stop, restart, logs, sweep or devices" >&2; exit 1 ;;
 esac
 
 # keep the last run's logs (lifecycle.log runs on across starts: SLEEP and RESTART write it)
@@ -320,6 +325,14 @@ if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
   fi
   start_sclang
   sleep "${GA_SCLANG_WAIT:-10}"
+fi
+
+# serialosc (Max, other grid apps) keeps every grid and arc open, and libmonome doesn't lock the
+# port, so matron opening it too would split the key presses between them. A norns never runs
+# serialosc. Say so before matron starts; devices shows who holds what.
+if pgrep serialosc > /dev/null 2>&1; then
+  echo "run-norns-mac.sh: WARNING serialosc is running. A grid or arc it holds will likely misbehave in" >&2
+  echo "  Grey Area (missed presses). Quit it (grey-area/mac/README.md, Controllers), then restart. Check: $0 devices" >&2
 fi
 
 # macOS has no setsid; nohup and a closed stdin are enough to detach it from this shell
