@@ -57,7 +57,11 @@ class OscInterface {
   private:
     typedef void (*Handler)(lo_arg **argv, int argc);
     static void handleLoError(int num, const char *m, const char *path) {
-        std::cerr << "liblo error: " << num << "; " << m << "; " << path << std::endl;
+        // grey-area: liblo passes a null path when a packet isn't OSC at all (and when the
+        // server can't bind). Streaming a null char* is undefined: libstdc++ sets badbit and
+        // cerr goes silent, macOS's libc++ calls strlen(NULL) and crone segfaults.
+        std::cerr << "liblo error: " << num << "; " << (m ? m : "(null)") << "; "
+                  << (path ? path : "(null)") << std::endl;
     }
 
     static void addServerMethod(const char *path, const char *format, Handler handler);
