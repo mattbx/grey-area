@@ -84,9 +84,9 @@ Diary entries and things the code already says don't belong here.
 - **When C++ streams a `char*` that can be null (`std::cerr << path`), guard it.** It is undefined
   behaviour: the device's libstdc++ sets badbit and that stream goes silent for good, macOS's
   libc++ calls strlen(NULL) and segfaults. crone's liblo error handler did this, and liblo passes
-  a null path when a packet isn't OSC (error 9913, "Invalid message path"), so any stray UDP
-  packet on port 9999 killed crone while matron and SuperCollider carried on: the script ran
-  with no sound. jack.log then says "client = softcut was not finished" and "Broken pipe" for
+  a null path when a packet isn't OSC (for example error 9913, "Invalid message path", for a
+  packet with no NUL byte), so any stray UDP packet on port 9999 killed crone while matron and
+  SuperCollider carried on: the script ran with no sound. jack.log then says "client = softcut was not finished" and "Broken pipe" for
   crone, which is fallout, not the cause. 11 crash reports on the test Mac, all
   `handleLoError` -> `_platform_strlen`; reproduced in the cloud with crone built against libc++
   and `printf 'not osc' | nc -u -w1 127.0.0.1 9999`.
