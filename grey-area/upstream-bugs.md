@@ -60,8 +60,11 @@ Add an entry in the same commit as the fix. If you find a bug and don't fix it, 
   either is set. With garbage in them, both `calcPreFade()` and `calcRecFade()` write past their
   1001-float stack buffers, and `calcRecFade()`'s `n - ndr` wraps around.
 - **Seen:** only under AddressSanitizer, which fills new heap memory with 0xbe (crone stopped at
-  `FadeCurves.cpp:100`). Fresh memory from the system is zeroed, which hides it. On reused heap
-  memory it could corrupt crone's stack at start.
+  `FadeCurves.cpp:100`). It can't go wrong in crone today: the curves sit inside the engine
+  object, about 19 MB (`sizeof(softcut::Softcut<6>)` = 18930000), which is big enough that glibc
+  and macOS both hand it fresh pages from the system, and those are always zeroed. With zeros in
+  the fields, the curves come out right. It would show if softcut were built somewhere smaller
+  or reused memory.
 - **Possible fix:** give all six fields (both shapes, both ratios, both minimum frame counts)
   default values in `FadeCurves.h`, or assign them before `init()` calls the first setter.
   Reordering the setters alone wouldn't do it, since each one rebuilds a curve.
