@@ -25,7 +25,6 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 /* ?hits=1: show the hit areas, for checking a skin's skin.json against its art */
 .show-hits .controls .hit { fill: rgba(255, 60, 60, 0.25); stroke: rgba(255, 60, 60, 0.9); stroke-width: 2; }
 .controls .marker { fill: url(#ga-dimple); pointer-events: none; }
-footer { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--dim); }
 #files { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; color: var(--dim); }
 #files-note[data-state="ok"] { color: var(--ok); }
 #files-note[data-state="wait"] { color: var(--wait); }

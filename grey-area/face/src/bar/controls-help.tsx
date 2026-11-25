@@ -41,7 +41,9 @@ export function ControlsHelp({ grid, arc, push }: { grid: boolean; arc: boolean;
       .sort(([, [, a]], [, [, b]]) => a - b)
       .map(([code]) => code);
 
-  // each device: what to do (left) and what it does (right), in one grid so the columns line up
+  // each device: what to do (left) and what it does (right), in one grid so the columns line up.
+  // The left column is at least as wide as its widest entry in any section (the arc's "Click the
+  // middle"), so turning the grid or arc on or off doesn't move the right column.
   const sections: [string, Row[]][] = [
     [
       "norns",
@@ -71,7 +73,7 @@ export function ControlsHelp({ grid, arc, push }: { grid: boolean; arc: boolean;
   }
 
   return (
-    <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 font-sans text-xs text-muted-foreground">
+    <div className="grid grid-cols-[minmax(--spacing(28),auto)_1fr] items-center gap-x-4 gap-y-2 font-sans text-xs text-muted-foreground">
       {sections.map(([title, rows], i) => (
         <div key={title} role="group" aria-label={`${title} controls`} className="contents">
           <h2 className={cn("col-span-2 font-medium text-foreground", i > 0 && "mt-4")}>{title}</h2>

@@ -97,6 +97,7 @@ interface Skin {
   viewBox: [number, number, number, number];
   screen: { x: number; y: number; w: number; h: number };
   pixel?: string;
+  /** a description of the skin, for whoever reads skin.json (not shown on the page) */
   note?: string;
   controls: Record<string, { cx: number; cy: number; r: number }>;
 }
@@ -104,7 +105,6 @@ interface Skin {
 interface Face {
   canvas: HTMLCanvasElement;
   tint: number[];
-  note: string;
 }
 
 let screen: HTMLCanvasElement | null = null;
@@ -188,7 +188,7 @@ async function loadSkin(): Promise<Face> {
   device.appendChild(over);
   if (params.has("hits")) device.classList.add("show-hits");
 
-  return { canvas, tint: hexToLinear(skin.pixel || "#ffffff"), note: skin.note || "" };
+  return { canvas, tint: hexToLinear(skin.pixel || "#ffffff") };
 }
 
 function wireKey(el: SVGElement, n: number) {
@@ -321,10 +321,7 @@ function connect(face: Face) {
 }
 
 loadSkin()
-  .then((face) => {
-    (document.getElementById("note") as HTMLElement).textContent = face.note;
-    connect(face);
-  })
+  .then((face) => connect(face))
   .catch((err) => setStatus(`can't load skin "${SKIN}": ${err}`, "error"));
 
 // for the screenshot loop and tests
