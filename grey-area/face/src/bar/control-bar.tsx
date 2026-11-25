@@ -21,6 +21,16 @@ import {
   RotateCcwIcon,
   SquareCodeIcon,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -41,6 +51,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { screenCanvas } from "@/face";
 import { onGrid, setGridSize, type GridState } from "@/grid";
 import { onArc, setArcPush, setArcSize, type ArcState } from "@/arc";
+import { forPageUI } from "@/keys";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
 import { ControlsHelp } from "./controls-help";
 import { saveScreenshot } from "./screenshot";
@@ -114,6 +125,14 @@ const PUSH = [
   { value: "none", label: "None (2012-2019 arcs)" },
 ];
 
+/** a restart waiting for a yes: what the dialog says, and the face server call it makes */
+interface Confirm {
+  title: string;
+  description: string;
+  action: string;
+  path: string;
+}
+
 const HELP_STORE = "ga-controls-help";
 
 /** whether the controls help shows: on until it is turned off, then remembered in this browser */
@@ -135,6 +154,7 @@ function useHelp() {
   // ? (shift and /) shows and hides it too; no norns key uses it
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (forPageUI(e)) return; // typed into a menu, the panel or a field
       if (e.key === "?" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) setHelp((h) => !h);
     };
     window.addEventListener("keydown", onKey);
@@ -149,6 +169,14 @@ export function ControlBar() {
   const [arc, setArc] = useState<ArcState>({ size: 0 });
   const [push, setPush] = useState("each");
   const [restarting, setRestarting] = useState(false);
+  // a restart is easy to click by mistake, so each one asks first
+  // (kept after closing, so the dialog's text doesn't empty while it fades out)
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const ask = (c: Confirm) => {
+    setConfirm(c);
+    setConfirming(true);
+  };
   const [panel, setPanel] = useState(false);
   const { ref, pos, grip } = usePosition();
   const [help, setHelp] = useHelp();
@@ -199,9 +227,10 @@ export function ControlBar() {
       >
         <Tooltip>
           <TooltipTrigger asChild>
+            {/* hidden from screen readers: moving the bar is a mouse convenience, not a function */}
             <div
               {...grip}
-              aria-label="Move the bar (double-click: back to the top right)"
+              aria-hidden="true"
               className="flex h-7 cursor-grab touch-none items-center text-muted-foreground active:cursor-grabbing"
             >
               <GripVerticalIcon />
@@ -223,7 +252,14 @@ export function ControlBar() {
           <BarButton
             label={restarting ? "Restarting..." : "Restart Grey Area (saves first)"}
             disabled={restarting}
-            onClick={() => restart("/api/restart")}
+            onClick={() =>
+              ask({
+                title: "Restart Grey Area?",
+                description: "norns saves first.",
+                action: "Restart",
+                path: "/api/restart",
+              })
+            }
           >
             <RotateCcwIcon />
           </BarButton>
@@ -274,7 +310,15 @@ export function ControlBar() {
             <DropdownMenuLabel>Microphone (changing it restarts Grey Area)</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={info.mic}
-              onValueChange={(v) => v !== info.mic && restart(`/api/mic?on=${v === "on" ? 1 : 0}`)}
+              onValueChange={(v) =>
+                v !== info.mic &&
+                ask({
+                  title: `Turn the mic ${v}?`,
+                  description: "Grey Area restarts to apply it.",
+                  action: "Restart",
+                  path: `/api/mic?on=${v === "on" ? 1 : 0}`,
+                })
+              }
             >
               <DropdownMenuRadioItem value="off">Off</DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="on">On</DropdownMenuRadioItem>
@@ -299,7 +343,7 @@ export function ControlBar() {
         <Separator orientation="vertical" />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Toggle size="sm" aria-label="Keyboard and mouse controls" pressed={help} onPressedChange={setHelp}>
+            <Toggle size="sm" aria-label="Keyboard and mouse controls" aria-keyshortcuts="?" pressed={help} onPressedChange={setHelp}>
               <KeyboardIcon />
             </Toggle>
           </TooltipTrigger>
@@ -317,6 +361,19 @@ export function ControlBar() {
           (root) =>
             root && createPortal(<ControlsHelp grid={grid.size > 0} arc={arc.size > 0} push={push} />, root, root.id),
         )}
+
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirm?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{confirm?.description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => confirm && restart(confirm.path)}>{confirm?.action}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Sheet open={panel} onOpenChange={setPanel}>
         <SheetContent>

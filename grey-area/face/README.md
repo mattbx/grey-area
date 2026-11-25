@@ -28,6 +28,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `index.html` | the page's markup |
 | `src/main.ts` | the one entry: the styles, then each part below, one at a time in this order, so one that fails doesn't stop the rest |
 | `src/face.ts` | the skin, the screen canvas, the keys and encoders, the link to matron |
+| `src/keys.ts` | whether a key press is for the page's own menus and fields rather than the norns |
 | `src/light.ts` | levels to light (see "Light") |
 | `src/files.ts`, `src/status.ts` | dropping sound files in, and the sound-stopped banner |
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
@@ -46,10 +47,10 @@ A small floating bar sits at the top right of the window (`src/bar/`, React and 
 | --- | --- |
 | grip | drag it to move the bar anywhere in the window; the place is remembered in this browser, and a double-click puts it back at the top right |
 | camera | saves what the screen shows as a PNG, 512 x 256 (each pixel 4 x 4), named `grey-area-<date>-<time>.png` |
-| restart | restarts Grey Area as `run-norns-mac.sh restart` does, saving norns' state first; the bar waits for the face server to come back, then shows the new run's settings |
+| restart | asks first (a shadcn alert dialog, Cancel focused, since the button is easy to hit by mistake), then restarts Grey Area as `run-norns-mac.sh restart` does, saving norns' state first; the bar waits for the face server to come back, then shows the new run's settings |
 | grid | a menu: virtual grid off, 64, 128 or 256 (as "Virtual grid" below) |
 | arc | a menu: virtual arc off, 2 or 4, and which arc's push it acts like (as "Virtual arc" below) |
-| microphone | a menu: off or on. Changing it saves the setting in `<work dir>/settings/mic` and restarts Grey Area with it, since JACK opens the microphone only at start. At a start from the terminal, `GA_MIC=on` or `off` wins over the saved setting; the restart button keeps whatever this run has |
+| microphone | a menu: off or on. Changing it asks first, as restart does, then saves the setting in `<work dir>/settings/mic` and restarts Grey Area with it, since JACK opens the microphone only at start. At a start from the terminal, `GA_MIC=on` or `off` wins over the saved setting; the restart button keeps whatever this run has |
 | folder | a menu: open your folder, audio or tapes in Finder |
 | maiden | opens maiden, the script editor, in a new tab (only when it is built) |
 | keyboard | shows or hides the keyboard and mouse controls (below); so does `?`. On until you turn it off, then remembered in this browser |
@@ -70,7 +71,7 @@ Its look is shadcn's own (the `radix-nova` style, as in Weft's editor, dark them
 | K1-K3 | press and hold; shift-click latches a key down (click again to let go), so two keys can be held with one mouse | hold `1` `2` `3` |
 | E1-E3 | scroll over a knob (up is clockwise), or drag up or right; each detent is its own event, as on the device | `Q`/`W`, `A`/`S`, `Z`/`X` (left key turns anticlockwise; hold to keep turning) |
 
-The real knobs have no marker, so each encoder shows only a small dimple in its top, to show it turning. Its shading stays lit from above wherever it is (dark upper edge, lighter lower edge, as a scoop looks). Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
+The real knobs have no marker, so each encoder shows only a small dimple in its top, to show it turning. Its shading stays lit from above wherever it is (dark upper edge, lighter lower edge, as a scoop looks). Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. The keyboard shortcuts (and `?`) are ignored while a bar menu, the panel or a text field has the focus (`src/keys.ts`), so typing there never plays the norns; a key let go there still reaches it. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
 
 ## Files
 

@@ -17,8 +17,11 @@ async function check() {
     if (!r.ok) return false; // not the run script's face server: stop asking
     const s = await r.json();
     if (s.audio === "stopped") {
-      banner.textContent = `Sound stopped at ${s.at}: JACK quit, so engines won't load and scripts may hang. ` +
+      const text = `Sound stopped at ${s.at}: JACK quit, so engines won't load and scripts may hang. ` +
         "SYSTEM > RESTART brings it back (jack.log has the details).";
+      // the banner is role="alert": rewriting the same text would have screen readers say it
+      // again on every poll
+      if (banner.textContent !== text) banner.textContent = text;
       banner.hidden = false;
     } else {
       banner.hidden = true;
