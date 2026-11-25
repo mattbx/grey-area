@@ -115,8 +115,10 @@ class Client {
         for (int i = 0; i < NumIns; ++i) {
             std::ostringstream os;
             os << "input_" << (i + 1);
-            const char *name = os.str().c_str();
-            inPort[i] = jack_port_register(client, name,
+            // grey-area: keep the string; os.str().c_str() pointed into a temporary that
+            // was gone before jack_port_register read it (a stock norns bug)
+            const std::string portName = os.str();
+            inPort[i] = jack_port_register(client, portName.c_str(),
                                            JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
             if (inPort[i] == nullptr) {
                 throw std::runtime_error("no inputs available");
@@ -126,8 +128,8 @@ class Client {
         for (int i = 0; i < NumOuts; ++i) {
             std::ostringstream os;
             os << "output_" << (i + 1);
-            const char *name = os.str().c_str();
-            outPort[i] = jack_port_register(client, name,
+            const std::string portName = os.str(); // grey-area: as for the inputs above
+            outPort[i] = jack_port_register(client, portName.c_str(),
                                             JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
             if (outPort[i] == nullptr) {
                 os << " failed to connect";
