@@ -1,0 +1,50 @@
+// api.ts - the face server's calls the control bar uses (grey-area/mac/face-server.py).
+// With any other static server (or later the web version) /api/info doesn't answer, and the
+// bar shows only what works without it.
+
+const HEADERS = { "X-Grey-Area": "1" };
+
+export interface Info {
+  /** the face server is there at all (files bar, drop) */
+  audio: boolean;
+  /** folders can be opened in Finder (macOS) */
+  open: boolean;
+  grid: boolean;
+  arc: boolean;
+  /** Grey Area can be restarted from the page (started by run-norns-mac.sh) */
+  restart: boolean;
+  /** this run's microphone, or null when there is no Mac audio to change */
+  mic: "on" | "off" | null;
+  /** maiden's URL, or null when it isn't built */
+  maiden: string | null;
+}
+
+export const NO_SERVER: Info = {
+  audio: false,
+  open: false,
+  grid: false,
+  arc: false,
+  restart: false,
+  mic: null,
+  maiden: null,
+};
+
+export async function getInfo(): Promise<Info> {
+  try {
+    const r = await fetch("/api/info", { headers: HEADERS, cache: "no-store" });
+    if (!r.ok) return NO_SERVER;
+    return { ...NO_SERVER, ...(await r.json()) };
+  } catch {
+    return NO_SERVER;
+  }
+}
+
+/** a POST to the face server; resolves false when it didn't work */
+export async function post(path: string): Promise<boolean> {
+  try {
+    const r = await fetch(path, { method: "POST", headers: HEADERS });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}

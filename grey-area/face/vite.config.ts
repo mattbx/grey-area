@@ -2,6 +2,9 @@
 // (grey-area/phase0/run-norns-mac.sh builds it first when it is missing or older than
 // the sources). `pnpm dev` serves the page with live reload on http://localhost:5173,
 // passing /api/ on to a running face server, so the files bar, grid and arc work too.
+import path from "node:path";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 // the run script's face server (GA_FACE_PORT, 5557 by default)
@@ -11,6 +14,9 @@ export default defineConfig({
   // relative asset paths, so dist/ works from any folder or URL (face-server.py, a
   // plain static server, and later the native window and the web version)
   base: "./",
+  plugins: [react(), tailwindcss()],
+  // shadcn/ui's imports: @/components/ui/button is src/components/ui/button.tsx
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
   server: {
     proxy: {
       "/api": {

@@ -24,14 +24,16 @@ const PX_PER_DETENT_WHEEL = 40; // wheel or trackpad scroll per encoder step
 const PX_PER_DETENT_DRAG = 12; // pointer drag per encoder step
 const DEG_PER_DETENT = 15; // only for the marker on the knob
 
-/** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right */
-const KEYMAP: Record<string, number> = { Digit1: 1, Digit2: 2, Digit3: 3 };
-const ENCMAP: Record<string, [number, number]> = {
+/** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right. Exported for
+ * the controls help (src/bar/controls-help.tsx), so they always match. */
+export const KEYMAP: Record<string, number> = { Digit1: 1, Digit2: 2, Digit3: 3 };
+export const ENCMAP: Record<string, [number, number]> = {
   KeyQ: [1, -1], KeyW: [1, 1],
   KeyA: [2, -1], KeyS: [2, 1],
   KeyZ: [3, -1], KeyX: [3, 1],
 };
 
+const link = document.getElementById("link") as HTMLElement;
 const status = document.getElementById("status") as HTMLElement;
 const device = document.getElementById("device") as HTMLElement;
 
@@ -105,6 +107,12 @@ interface Face {
   note: string;
 }
 
+let screen: HTMLCanvasElement | null = null;
+/** the 128 x 64 screen canvas, once the skin has loaded (the control bar's screenshot) */
+export function screenCanvas(): HTMLCanvasElement | null {
+  return screen;
+}
+
 async function loadSkin(): Promise<Face> {
   const base = `skins/${SKIN}/`;
   const skin: Skin = await (await fetch(base + "skin.json")).json();
@@ -133,6 +141,7 @@ async function loadSkin(): Promise<Face> {
     height: `${(s.h / vh) * 100}%`,
   });
   device.appendChild(canvas);
+  screen = canvas;
 
   // the controls: a transparent overlay in the art's own coordinates
   const over = document.createElementNS(SVGNS, "svg");
@@ -269,9 +278,11 @@ window.addEventListener("blur", releaseAll);
 
 // ---- link -----------------------------------------------------------
 
+/** the link line at the top left: its text, and its dot's colour (ok, wait or error) */
 function setStatus(text: string, state: string) {
   status.textContent = text;
-  status.dataset.state = state;
+  link.title = text; // the text is hidden on narrow windows, where only the dot shows
+  link.dataset.state = state;
 }
 
 function connect(face: Face) {

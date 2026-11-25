@@ -10,9 +10,10 @@
 // A ring turns with the scroll wheel or trackpad over it (the same way round as the face's
 // knobs), or by dragging around it, which follows the pointer's angle one to one. Clicking
 // the middle of a ring pushes it; shift-click latches the push. Arcs differ in their keys, so
-// "push" on the bar picks one: each ring (the 2011 arc, keys 1-4), one key (the 2025 arc, key 1
-// whichever middle is clicked) or none (the 2012, 2016 and 2019 arcs). Shown only when the
-// page is served by face-server.py. The size and push picked last are remembered in this
+// "push" in the control bar's arc menu picks one: each ring (the 2011 arc, keys 1-4), one key
+// (the 2025 arc, key 1 whichever middle is clicked) or none (the 2012, 2016 and 2019 arcs).
+// Shown only when the page is served by face-server.py; the control bar's arc menu picks the
+// size and shows the state (src/bar/). The size and push picked last are remembered in this
 // browser.
 
 const HEADERS = { "X-Grey-Area": "1" };
@@ -29,8 +30,6 @@ const LED_W = 1.6; // its width
 const R_CAP = 22; // the middle: click here to push
 const NS = "http://www.w3.org/2000/svg";
 
-const bar = document.getElementById("arc-bar") as HTMLElement;
-const note = document.getElementById("arc-note") as HTMLElement;
 const wrap = document.getElementById("arc-wrap") as HTMLElement;
 const svg = document.getElementById("arc") as unknown as SVGSVGElement;
 
@@ -141,9 +140,7 @@ function setPush(mode: string) {
   push = mode;
   try { localStorage.setItem(PUSH_STORE, mode); } catch { /* private window */ }
   svg.classList.toggle("nokey", mode === "none");
-  for (const a of bar.querySelectorAll("a[data-push]")) {
-    a.classList.toggle("on", (a as HTMLElement).dataset.push === mode);
-  }
+  tell();
 }
 
 /** pointer id -> what it is doing; n is the key's number when key */
@@ -249,14 +246,29 @@ interface ArcState {
   levels?: string;
 }
 
+// for the control bar (src/bar/): the latest state with the push mode, and the setters
+type ArcListener = (s: ArcState, push: string) => void;
+const listeners = new Set<ArcListener>();
+let latest: ArcState | null = null;
+
+/** calls back with each new arc state and push mode (and the latest now); returns an unsubscribe */
+export function onArc(l: ArcListener): () => void {
+  listeners.add(l);
+  if (latest) l(latest, push);
+  return () => listeners.delete(l);
+}
+function tell() {
+  if (latest) for (const l of listeners) l(latest, push);
+}
+export { setSize as setArcSize, setPush as setArcPush, PUSH_MODES };
+export type { ArcState };
+
 function draw(s: ArcState) {
-  for (const a of bar.querySelectorAll("a[data-size]")) {
-    a.classList.toggle("on", Number((a as HTMLElement).dataset.size) === s.size);
-  }
+  latest = s;
+  tell();
   if (!s.size || !s.rings || !s.levels) {
     wrap.hidden = true;
     if (rings) { releaseAll(); rings = 0; leds = []; caps = []; svg.replaceChildren(); }
-    note.textContent = "";
     return;
   }
   wrap.hidden = false;
@@ -269,7 +281,6 @@ function draw(s: ArcState) {
       leds[i].style.setProperty("--l", String(v / 1000));
     }
   }
-  note.textContent = s.claimed ? `monome arc ${s.size} virtual` : "waiting for norns to find it";
 }
 
 // ---- start: only with face-server.py, which says whether it has an arc ----
@@ -284,13 +295,6 @@ async function start() {
     return;
   }
   if (!info.arc) return;
-  bar.hidden = false;
-  for (const a of bar.querySelectorAll("a[data-size]")) {
-    a.addEventListener("click", () => setSize(Number((a as HTMLElement).dataset.size)));
-  }
-  for (const a of bar.querySelectorAll("a[data-push]")) {
-    a.addEventListener("click", () => setPush((a as HTMLElement).dataset.push || "each"));
-  }
   setPush(push);
   const es = new EventSource("/api/arc/events");
   es.onmessage = (e) => {
@@ -306,7 +310,6 @@ async function start() {
   es.onerror = () => {
     // face-server stopped or restarted; EventSource reconnects by itself
     releaseAll();
-    note.textContent = "arc link lost, reconnecting";
   };
 }
 
