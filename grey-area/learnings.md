@@ -218,6 +218,16 @@ Diary entries and things the code already says don't belong here.
   stand-in matron (a WebSocket on 5558 sending one fixed frame on "h") and the real
   face-server.py give the page everything but norns. (Vite PR)
 
+- **When a Radix tooltip wraps a dropdown menu's trigger, keep the tooltip shut while the menu
+  is open and for about 300 ms after it closes.** Uncontrolled, the tooltip showed over the open
+  menu, and again as soon as the menu closed, because Radix gives focus back to the trigger and
+  a tooltip opens on focus. `src/bar/control-bar.tsx` (`BarMenu`) controls it. (control bar PR)
+- **When adding Tailwind and shadcn to a page that has its own CSS, keep the page's CSS outside
+  any layer and set its type on `main`, not `body`.** Tailwind's preflight and shadcn's base
+  styles are in CSS layers, and unlayered rules beat layered ones whatever their order, so the
+  face kept every pixel (21 shots, 0 px, with the bar hidden); the bar's menus and tooltips are
+  drawn in `body`, outside `main`, so they keep shadcn's font. (control bar PR)
+
 ## Checking against the device
 
 - **When a change makes Grey Area draw something the device doesn't (a convenience, like

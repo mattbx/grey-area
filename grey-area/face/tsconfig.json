@@ -8,6 +8,9 @@
     // each file in src/ is its own module, even the ones with no import or export
     "moduleDetection": "force",
     "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] },
     "strict": true,
     "noEmit": true,
     "isolatedModules": true,

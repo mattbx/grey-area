@@ -105,6 +105,12 @@ interface Face {
   note: string;
 }
 
+let screen: HTMLCanvasElement | null = null;
+/** the 128 x 64 screen canvas, once the skin has loaded (the control bar's screenshot) */
+export function screenCanvas(): HTMLCanvasElement | null {
+  return screen;
+}
+
 async function loadSkin(): Promise<Face> {
   const base = `skins/${SKIN}/`;
   const skin: Skin = await (await fetch(base + "skin.json")).json();
@@ -133,6 +139,7 @@ async function loadSkin(): Promise<Face> {
     height: `${(s.h / vh) * 100}%`,
   });
   device.appendChild(canvas);
+  screen = canvas;
 
   // the controls: a transparent overlay in the art's own coordinates
   const over = document.createElementNS(SVGNS, "svg");

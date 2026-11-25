@@ -328,6 +328,12 @@ rm -f "$WE/pids"
 # speakers) it builds an aggregate of both, opening the microphone after all, and quits as soon
 # as either half changes its sample rate. grey-area/mac/audio-device.c (a small CoreAudio tool,
 # built here into <work dir>/bin) finds the UID.
+# the microphone setting the face's control bar saves (face-server.py, /api/mic) in
+# <work dir>/settings/mic; GA_MIC on the command line wins over it. Exported, so the face server
+# can show it.
+if [ -z "${GA_MIC:-}" ] && [ -f "$WE/settings/mic" ]; then GA_MIC=$(cat "$WE/settings/mic"); fi
+case "${GA_MIC:-off}" in on) GA_MIC=on ;; *) GA_MIC=off ;; esac
+export GA_MIC
 rm -f "$WE/stopping" "$WE/audio-status.json"
 case "${GA_AUDIO:-mac}" in
   dummy) jackd -d dummy -r 48000 -p 128 > "$WE/logs/jack.log" 2>&1 & ;;
@@ -460,7 +466,13 @@ echo $! >> "$WE/pids"
 # folders in Finder (grey-area/face/src/files.ts); this Mac only
 FACE_PORT=${GA_FACE_PORT:-5557}
 if [ "$FACE_PORT" != none ]; then
-  nohup python3 "$N/grey-area/mac/face-server.py" "$FACE_PORT" "$FACE_SRC/dist" "$U" "$WE/audio-status.json" \
+  # where maiden will be, for the control bar's maiden button (none when it isn't built)
+  if [ "${GA_MAIDEN_PORT:-5559}" != none ] && [ -x "$P/maiden/maiden" ]; then
+    GA_FACE_MAIDEN="http://127.0.0.1:${GA_MAIDEN_PORT:-5559}"
+  else
+    GA_FACE_MAIDEN=""
+  fi
+  GA_FACE_MAIDEN=$GA_FACE_MAIDEN GA_AUDIO=${GA_AUDIO:-mac} nohup python3 "$N/grey-area/mac/face-server.py" "$FACE_PORT" "$FACE_SRC/dist" "$U" "$WE/audio-status.json" \
     > "$WE/logs/face.log" 2>&1 < /dev/null &
   FACE_PID=$!
   echo $FACE_PID >> "$WE/pids"

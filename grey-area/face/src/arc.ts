@@ -144,6 +144,7 @@ function setPush(mode: string) {
   for (const a of bar.querySelectorAll("a[data-push]")) {
     a.classList.toggle("on", (a as HTMLElement).dataset.push === mode);
   }
+  tell();
 }
 
 /** pointer id -> what it is doing; n is the key's number when key */
@@ -249,7 +250,26 @@ interface ArcState {
   levels?: string;
 }
 
+// for the control bar (src/bar/): the latest state with the push mode, and the setters
+type ArcListener = (s: ArcState, push: string) => void;
+const listeners = new Set<ArcListener>();
+let latest: ArcState | null = null;
+
+/** calls back with each new arc state and push mode (and the latest now); returns an unsubscribe */
+export function onArc(l: ArcListener): () => void {
+  listeners.add(l);
+  if (latest) l(latest, push);
+  return () => listeners.delete(l);
+}
+function tell() {
+  if (latest) for (const l of listeners) l(latest, push);
+}
+export { setSize as setArcSize, setPush as setArcPush, PUSH_MODES };
+export type { ArcState };
+
 function draw(s: ArcState) {
+  latest = s;
+  tell();
   for (const a of bar.querySelectorAll("a[data-size]")) {
     a.classList.toggle("on", Number((a as HTMLElement).dataset.size) === s.size);
   }

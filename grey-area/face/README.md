@@ -31,10 +31,32 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `src/light.ts` | levels to light (see "Light") |
 | `src/files.ts`, `src/status.ts` | the files bar and the sound-stopped banner |
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
-| `src/style.css` | all the styles |
+| `src/style.css` | the page's own styles |
+| `src/bar/` | the floating control bar (React), see "The control bar" |
+| `src/components/ui/`, `src/lib/utils.ts`, `src/ui.css`, `components.json` | shadcn/ui: its components, theme and settings |
 | `public/skins/` | the skins, copied into `dist/skins/` as they are |
 
-The screen, the light model, the link and the grid and arc drawing are plain TypeScript working on the page directly, so the screen stays exact whatever UI is later built around them.
+The screen, the light model, the link and the grid and arc drawing are plain TypeScript working on the page directly, so the screen stays exact whatever UI is built around them.
+
+## The control bar
+
+A small floating bar sits at the top right of the window (`src/bar/`, React and [shadcn/ui](https://ui.shadcn.com)). Every button has a tooltip:
+
+| Button | What it does |
+| --- | --- |
+| grip | drag it to move the bar anywhere in the window; the place is remembered in this browser, and a double-click puts it back at the top right |
+| camera | saves what the screen shows as a PNG, 512 x 256 (each pixel 4 x 4), named `grey-area-<date>-<time>.png` |
+| restart | restarts Grey Area as `run-norns-mac.sh restart` does, saving norns' state first |
+| grid | a menu: virtual grid off, 64, 128 or 256 (as "Virtual grid" below) |
+| arc | a menu: virtual arc off, 2 or 4, and which arc's push it acts like (as "Virtual arc" below) |
+| microphone | a menu: off or on. Changing it saves the setting in `<work dir>/settings/mic` and restarts Grey Area, since JACK opens the microphone only at start. `GA_MIC=on` or `off` on the command line still wins |
+| folder | a menu: open your folder, audio or tapes in Finder |
+| maiden | opens maiden, the script editor, in a new tab (only when it is built) |
+| ... | opens the full panel. A placeholder for now: the panel is the next step |
+
+The bar shows only what works where the page is served. With the run script's face server, everything (restart and the microphone need the run script to have started it; the folder menu needs macOS). With any other static server, only the screenshot and the panel. It never sends norns events, and the screen, the light model, the link and the grid and arc drawing stay plain TypeScript outside React: the bar only calls them (`screenCanvas()` in `src/face.ts`, `onGrid` and `setGridSize` in `src/grid.ts`, `onArc`, `setArcSize` and `setArcPush` in `src/arc.ts`). Hiding the bar will be a setting in the full panel.
+
+Its look is shadcn's own (the `radix-nova` style, as in Weft's editor, dark theme): the theme is `src/ui.css`, the components are in `src/components/ui/` and are ours to edit (`pnpm dlx shadcn@latest add <name>` adds another). Tailwind and shadcn's base styles sit in CSS layers, so the page's own `src/style.css` always wins over them, and the page's type is set on `main` so the bar's menus and tooltips keep shadcn's.
 
 ## Controls
 

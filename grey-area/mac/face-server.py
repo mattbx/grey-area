@@ -19,6 +19,17 @@ small API under /api/ for the page's files bar (grey-area/face/src/files.ts):
   POST /api/open?what=WHAT    opens the user folder (WHAT=folder), its audio folder
                               (audio) or tapes (tape) in Finder; macOS only
 
+and the page's control bar (grey-area/face/src/bar/):
+
+  POST /api/restart           restarts Grey Area as run-norns-mac.sh restart does (saving
+                              norns' state first), detached, since the restart stops this
+                              server too; only when the run script started it (GA_RUN, GA_WE)
+  POST /api/mic?on=1|0        saves the microphone setting in <work dir>/settings/mic, which
+                              the run script reads at start, then restarts Grey Area
+
+/api/info also says "restart" (whether those two work), "mic" ("on" or "off" for this run,
+null when there is no Mac audio to change) and "maiden" (its URL, or null when it isn't built).
+
 and the face window's virtual grid and arc (grey-area/face/src/grid.ts, arc.ts):
 
   GET  /api/grid/events       a live stream (server-sent events) of the grid: whether it is
@@ -333,8 +344,12 @@ class Handler(SimpleHTTPRequestHandler):
             if not self.api_allowed():
                 return self.reply(403, {"error": "not from the face page"})
             if url.path == "/api/info":
+                restart = can_restart()
+                mic = os.environ.get("GA_MIC", "off") if restart and os.environ.get("GA_AUDIO") == "mac" else None
                 return self.reply(200, {"audio": True, "open": sys.platform == "darwin",
-                                        "grid": self.has_virtual(), "arc": self.has_virtual()})
+                                        "grid": self.has_virtual(), "arc": self.has_virtual(),
+                                        "restart": restart, "mic": mic,
+                                        "maiden": os.environ.get("GA_FACE_MAIDEN") or None})
             if url.path == "/api/status":
                 return self.reply(200, self.audio_status())
             return self.reply(404, {"error": "no such call"})
@@ -349,6 +364,18 @@ class Handler(SimpleHTTPRequestHandler):
             return self.save_audio(q.get("name", [""])[0])
         if url.path == "/api/open":
             return self.open_folder(q.get("what", [""])[0])
+        if url.path in ("/api/restart", "/api/mic"):
+            if not can_restart():
+                return self.reply(503, {"error": "not started by run-norns-mac.sh"})
+            if url.path == "/api/mic":
+                on = q.get("on", [""])[0]
+                if on not in ("0", "1"):
+                    return self.reply(400, {"error": "on is 0 or 1"})
+                folder = os.path.join(os.environ["GA_WE"], "settings")
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, "mic"), "w") as f:
+                    f.write("on\n" if on == "1" else "off\n")
+            return self.restart_grey_area()
         if url.path in ("/api/grid", "/api/grid/key", "/api/arc", "/api/arc/enc", "/api/arc/key"):
             if not self.has_virtual():
                 return self.reply(503, {"error": f"no virtual grid or arc (port {VIRTUAL_PORT} is taken)"})
@@ -375,6 +402,19 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(409, {"error": f"no such {'key' if kind == 'grid' else 'encoder'} on the virtual {kind}"})
             return self.reply(200, {})
         return self.reply(404, {"error": "no such call"})
+
+    def restart_grey_area(self):
+        # detached (a new session, none of our files), as grey-area/mac/bin/sudo does for the
+        # menu's RESTART: the restart stops this server, and must outlive it. Without GA_MIC in
+        # its environment, so the setting just saved (<work dir>/settings/mic) applies
+        run, we = os.environ["GA_RUN"], os.environ["GA_WE"]
+        env = {k: v for k, v in os.environ.items() if k != "GA_MIC"}
+        with open(os.path.join(we, "logs", "lifecycle.log"), "a") as log:
+            log.write(f"grey-area: restart from the face's control bar ({self.path})\n")
+            log.flush()
+            subprocess.Popen([run, we, "restart"], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             close_fds=True, start_new_session=True, env=env)
+        return self.reply(202, {"restarting": True})
 
     def has_virtual(self):
         return bool(self.virtual and self.virtual.available)
@@ -460,6 +500,11 @@ class Handler(SimpleHTTPRequestHandler):
         subprocess.Popen(["open", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, close_fds=True)
         return self.reply(200, {"opened": path})
+
+
+def can_restart():
+    """whether run-norns-mac.sh started this server, so it can restart Grey Area"""
+    return bool(os.environ.get("GA_RUN") and os.environ.get("GA_WE"))
 
 
 def main():

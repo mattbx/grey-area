@@ -128,7 +128,23 @@ interface GridState {
   levels?: string;
 }
 
+// for the control bar (src/bar/): the latest state, and setSize as setGridSize
+type GridListener = (s: GridState) => void;
+const listeners = new Set<GridListener>();
+let latest: GridState | null = null;
+
+/** calls back with each new grid state (and the latest one now); returns an unsubscribe */
+export function onGrid(l: GridListener): () => void {
+  listeners.add(l);
+  if (latest) l(latest);
+  return () => listeners.delete(l);
+}
+export { setSize as setGridSize };
+export type { GridState };
+
 function draw(s: GridState) {
+  latest = s;
+  for (const l of listeners) l(s);
   for (const a of bar.querySelectorAll("a[data-size]")) {
     a.classList.toggle("on", Number((a as HTMLElement).dataset.size) === s.size);
   }

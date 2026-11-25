@@ -7,9 +7,11 @@
   --wait: #d8b45a;
   --err: #e07070;
 }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
-  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
-main { min-height: 100%; display: flex; flex-direction: column; align-items: center;
+html, body { margin: 0; height: 100%; background: var(--bg); }
+/* the page's own type is set on main, not body, so the control bar's menus and tooltips
+   (shadcn, drawn outside main) keep shadcn's own (ui.css) */
+main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  min-height: 100%; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 16px; padding: 16px; box-sizing: border-box; }
 /* 760px: as wide as the virtual grid 128 (grid.ts WIDTH), so the two line up */
 #device { position: relative; width: min(100%, 760px, calc((100vh - 120px) * 1.53));
