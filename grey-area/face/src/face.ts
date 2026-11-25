@@ -25,7 +25,7 @@ const PX_PER_DETENT_DRAG = 12; // pointer drag per encoder step
 const DEG_PER_DETENT = 15; // only for the marker on the knob
 
 /** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right. Exported for
- * the key hints under the face (src/bar/key-hints.tsx), so they always match. */
+ * the controls help (src/bar/controls-help.tsx), so they always match. */
 export const KEYMAP: Record<string, number> = { Digit1: 1, Digit2: 2, Digit3: 3 };
 export const ENCMAP: Record<string, [number, number]> = {
   KeyQ: [1, -1], KeyW: [1, 1],

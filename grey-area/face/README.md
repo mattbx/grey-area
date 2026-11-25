@@ -32,7 +32,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `src/files.ts`, `src/status.ts` | dropping sound files in, and the sound-stopped banner |
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
 | `src/style.css` | the page's own styles |
-| `src/bar/` | the React parts: the floating control bar (see "The control bar") and the key hints under the face |
+| `src/bar/` | the React parts: the floating control bar and the keyboard and mouse controls (see "The control bar") |
 | `src/components/ui/`, `src/lib/utils.ts`, `src/ui.css`, `components.json` | shadcn/ui: its components, theme and settings |
 | `public/skins/` | the skins, copied into `dist/skins/` as they are |
 
@@ -47,16 +47,19 @@ A small floating bar sits at the top right of the window (`src/bar/`, React and 
 | grip | drag it to move the bar anywhere in the window; the place is remembered in this browser, and a double-click puts it back at the top right |
 | camera | saves what the screen shows as a PNG, 512 x 256 (each pixel 4 x 4), named `grey-area-<date>-<time>.png` |
 | restart | restarts Grey Area as `run-norns-mac.sh restart` does, saving norns' state first; the bar waits for the face server to come back, then shows the new run's settings |
-| grid | a menu: virtual grid off, 64, 128 or 256 (as "Virtual grid" below). While it is on, the menu says how norns sees it (or that norns hasn't found it yet) and how to latch a key |
-| arc | a menu: virtual arc off, 2 or 4, and which arc's push it acts like (as "Virtual arc" below). While it is on, the menu says how norns sees it and how to turn and push a ring |
+| grid | a menu: virtual grid off, 64, 128 or 256 (as "Virtual grid" below) |
+| arc | a menu: virtual arc off, 2 or 4, and which arc's push it acts like (as "Virtual arc" below) |
 | microphone | a menu: off or on. Changing it saves the setting in `<work dir>/settings/mic` and restarts Grey Area with it, since JACK opens the microphone only at start. At a start from the terminal, `GA_MIC=on` or `off` wins over the saved setting; the restart button keeps whatever this run has |
-| folder | a menu: open your folder, audio or tapes in Finder, and a reminder that sound files dropped on the window go into audio |
+| folder | a menu: open your folder, audio or tapes in Finder |
 | maiden | opens maiden, the script editor, in a new tab (only when it is built) |
+| keyboard | shows or hides the keyboard and mouse controls (below); so does `?`. On until you turn it off, then remembered in this browser |
 | ... | opens the full panel. A placeholder for now: the panel is the next step |
 
 The bar shows only what works where the page is served. With the run script's face server, everything (restart and the microphone need the run script to have started it; the folder menu needs macOS). With any other static server, only the screenshot and the panel. It never sends norns events, and the screen, the light model, the link and the grid and arc drawing stay plain TypeScript outside React: the bar only calls them (`screenCanvas()` in `src/face.ts`, `onGrid` and `setGridSize` in `src/grid.ts`, `onArc`, `setArcSize` and `setArcPush` in `src/arc.ts`). Hiding the bar will be a setting in the full panel.
 
-Two other bits of the page use shadcn's look too. At the top left, the link to matron: a dot and a line of text, green with a ping (Tailwind's `animate-ping`, as in shadcn's examples) once the screen is live, amber while it connects or retries, red if the skin can't load. On a narrow window only the dot shows; its tooltip has the text. `src/face.ts` sets it (`#link` in `index.html`). Under the face, the key hints, drawn with shadcn's `Kbd` (`src/bar/key-hints.tsx`) from `face.ts`'s own key maps, so they can't drift from what the keys do; the skin's note sits under them.
+Two other bits of the page use shadcn's look too. At the top left, the link to matron: a dot and a line of text, green with a ping (Tailwind's `animate-ping`, as in shadcn's examples) once the screen is live, amber while it connects or retries, red if the skin can't load. On a narrow window only the dot shows; its tooltip has the text. `src/face.ts` sets it (`#link` in `index.html`).
+
+Under it, the keyboard and mouse controls (`src/bar/controls-help.tsx`), as text on the background drawn with shadcn's `Kbd`: the norns' always, and the grid's and arc's while they are on. The norns keys come from `face.ts`'s own key maps, so the list can't drift from what the keys do. Windows narrower than 1280 px have no room beside the face, so there the list sits under the face instead (both places are drawn; CSS shows one).
 
 Its look is shadcn's own (the `radix-nova` style, as in Weft's editor, dark theme): the theme is `src/ui.css`, the components are in `src/components/ui/` and are ours to edit (`pnpm dlx shadcn@latest add <name>` adds another). Tailwind and shadcn's base styles sit in CSS layers, so the page's own `src/style.css` always wins over them, and the page's type is set on `main` so the bar's menus and tooltips keep shadcn's.
 

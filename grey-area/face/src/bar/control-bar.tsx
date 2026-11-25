@@ -7,6 +7,7 @@
 // everything; with any other static server (or later the web version), the screenshot and
 // the panel.
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CameraIcon,
   CircleDashedIcon,
@@ -14,6 +15,7 @@ import {
   FolderOpenIcon,
   GripVerticalIcon,
   Grid3X3Icon,
+  KeyboardIcon,
   MicIcon,
   MicOffIcon,
   RotateCcwIcon,
@@ -34,11 +36,13 @@ import {
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { screenCanvas } from "@/face";
 import { onGrid, setGridSize, type GridState } from "@/grid";
 import { onArc, setArcPush, setArcSize, type ArcState } from "@/arc";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
+import { ControlsHelp } from "./controls-help";
 import { saveScreenshot } from "./screenshot";
 import { usePosition } from "./use-position";
 
@@ -110,11 +114,33 @@ const PUSH = [
   { value: "none", label: "None (2012-2019 arcs)" },
 ];
 
-/** what the grid or arc menu says about the device: how norns sees it, or why it doesn't */
-function deviceNote(s: GridState | ArcState, name: string) {
-  if (s.lost) return "Link lost, reconnecting";
-  if (!s.size) return null;
-  return s.claimed ? `norns sees "${name}"` : "Waiting for norns to find it";
+const HELP_STORE = "ga-controls-help";
+
+/** whether the controls help shows: on until it is turned off, then remembered in this browser */
+function useHelp() {
+  const [help, setHelp] = useState(() => {
+    try {
+      return localStorage.getItem(HELP_STORE) !== "off";
+    } catch {
+      return true; // private window
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(HELP_STORE, help ? "on" : "off");
+    } catch {
+      /* private window */
+    }
+  }, [help]);
+  // ? (shift and /) shows and hides it too; no norns key uses it
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "?" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) setHelp((h) => !h);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return [help, setHelp] as const;
 }
 
 export function ControlBar() {
@@ -125,6 +151,8 @@ export function ControlBar() {
   const [restarting, setRestarting] = useState(false);
   const [panel, setPanel] = useState(false);
   const { ref, pos, grip } = usePosition();
+  const [help, setHelp] = useHelp();
+  const helpRoots = ["controls-help", "controls-help-below"].map((id) => document.getElementById(id));
 
   useEffect(() => {
     getInfo().then(setInfo);
@@ -141,9 +169,6 @@ export function ControlBar() {
 
   // after a restart, wait for the face server to go and come back (or 60 s), then show the
   // new run's settings (its microphone, say) and let the buttons work again
-  const gridNote = deviceNote(grid, `monome ${grid.size} virtual`);
-  const arcNote = deviceNote(arc, `monome arc ${arc.size} virtual`);
-
   const restart = async (path: string) => {
     if (restarting || !(await post(path))) return;
     setRestarting(true);
@@ -215,15 +240,6 @@ export function ControlBar() {
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
-            {gridNote && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>{gridNote}</DropdownMenuLabel>
-                <DropdownMenuLabel>
-                  <Kbd>Shift</Kbd> click a key to latch it
-                </DropdownMenuLabel>
-              </>
-            )}
           </BarMenu>
         )}
         {info.arc && (
@@ -245,21 +261,6 @@ export function ControlBar() {
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
-            {arcNote && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>{arcNote}</DropdownMenuLabel>
-                <DropdownMenuLabel>Scroll or drag around a ring to turn it</DropdownMenuLabel>
-                {push !== "none" && (
-                  <>
-                    <DropdownMenuLabel>Click its middle to push it</DropdownMenuLabel>
-                    <DropdownMenuLabel>
-                      <Kbd>Shift</Kbd> click to latch the push
-                    </DropdownMenuLabel>
-                  </>
-                )}
-              </>
-            )}
           </BarMenu>
         )}
 
@@ -285,12 +286,6 @@ export function ControlBar() {
             <DropdownMenuItem onSelect={() => post("/api/open?what=folder")}>Your folder</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => post("/api/open?what=audio")}>Audio</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => post("/api/open?what=tape")}>Tapes</DropdownMenuItem>
-            {info.audio && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Drop sound files on the window to add them to Audio</DropdownMenuLabel>
-              </>
-            )}
           </BarMenu>
         )}
         {info.maiden && (
@@ -302,10 +297,26 @@ export function ControlBar() {
         )}
 
         <Separator orientation="vertical" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Toggle size="sm" aria-label="Keyboard and mouse controls" pressed={help} onPressedChange={setHelp}>
+              <KeyboardIcon />
+            </Toggle>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {help ? "Hide" : "Show"} keyboard and mouse controls <Kbd>?</Kbd>
+          </TooltipContent>
+        </Tooltip>
         <BarButton label="All controls" onClick={() => setPanel(true)}>
           <EllipsisIcon />
         </BarButton>
       </div>
+
+      {help &&
+        helpRoots.map(
+          (root) =>
+            root && createPortal(<ControlsHelp grid={grid.size > 0} arc={arc.size > 0} push={push} />, root, root.id),
+        )}
 
       <Sheet open={panel} onOpenChange={setPanel}>
         <SheetContent>

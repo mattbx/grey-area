@@ -125,8 +125,6 @@ interface GridState {
   intensity?: number;
   claimed?: boolean;
   levels?: string;
-  /** set here, not by the server: the link to face-server dropped, and is reconnecting */
-  lost?: boolean;
 }
 
 // for the control bar (src/bar/): the latest state, and setSize as setGridSize
@@ -143,13 +141,9 @@ export function onGrid(l: GridListener): () => void {
 export { setSize as setGridSize };
 export type { GridState };
 
-function tell(s: GridState) {
+function draw(s: GridState) {
   latest = s;
   for (const l of listeners) l(s);
-}
-
-function draw(s: GridState) {
-  tell(s);
   if (!s.size || !s.cols || !s.rows || !s.levels) {
     wrap.hidden = true;
     if (cells.length) { releaseAll(); cells = []; cols = rows = 0; gridEl.replaceChildren(); }
@@ -193,7 +187,6 @@ async function start() {
   es.onerror = () => {
     // face-server stopped or restarted; EventSource reconnects by itself
     releaseAll();
-    if (latest) tell({ ...latest, lost: true });
   };
 }
 

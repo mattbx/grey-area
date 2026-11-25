@@ -244,8 +244,6 @@ interface ArcState {
   intensity?: number;
   claimed?: boolean;
   levels?: string;
-  /** set here, not by the server: the link to face-server dropped, and is reconnecting */
-  lost?: boolean;
 }
 
 // for the control bar (src/bar/): the latest state with the push mode, and the setters
@@ -312,10 +310,6 @@ async function start() {
   es.onerror = () => {
     // face-server stopped or restarted; EventSource reconnects by itself
     releaseAll();
-    if (latest) {
-      latest = { ...latest, lost: true };
-      tell();
-    }
   };
 }
 
