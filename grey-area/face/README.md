@@ -47,10 +47,10 @@ A small floating bar sits at the top right of the window (`src/bar/`, React and 
 | --- | --- |
 | grip | drag it to move the bar anywhere in the window; the place is remembered in this browser, and a double-click puts it back at the top right |
 | camera | saves what the screen shows as a PNG, 512 x 256 (each pixel 4 x 4), named `grey-area-<date>-<time>.png` |
-| restart | restarts Grey Area as `run-norns-mac.sh restart` does, saving norns' state first; the bar waits for the face server to come back, then shows the new run's settings |
+| restart | asks first (a shadcn alert dialog, Cancel focused, since the button is easy to hit by mistake), then restarts Grey Area as `run-norns-mac.sh restart` does, saving norns' state first; the bar waits for the face server to come back, then shows the new run's settings |
 | grid | a menu: virtual grid off, 64, 128 or 256 (as "Virtual grid" below) |
 | arc | a menu: virtual arc off, 2 or 4, and which arc's push it acts like (as "Virtual arc" below) |
-| microphone | a menu: off or on. Changing it saves the setting in `<work dir>/settings/mic` and restarts Grey Area with it, since JACK opens the microphone only at start. At a start from the terminal, `GA_MIC=on` or `off` wins over the saved setting; the restart button keeps whatever this run has |
+| microphone | a menu: off or on. Changing it asks first, as restart does, then saves the setting in `<work dir>/settings/mic` and restarts Grey Area with it, since JACK opens the microphone only at start. At a start from the terminal, `GA_MIC=on` or `off` wins over the saved setting; the restart button keeps whatever this run has |
 | folder | a menu: open your folder, audio or tapes in Finder |
 | maiden | opens maiden, the script editor, in a new tab (only when it is built) |
 | keyboard | shows or hides the keyboard and mouse controls (below); so does `?`. On until you turn it off, then remembered in this browser |
