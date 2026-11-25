@@ -1,11 +1,12 @@
-// files.ts - get sound files in and folders open from the face window.
+// files.ts - get sound files in from the face window.
 //
 // Drop sound files anywhere on the window and they are saved into your folder's audio/,
-// where norns' file browsers (TAPE, scripts) find them. The footer's links open your
-// folder, audio and tapes in Finder. Both go through the run script's face server
-// (grey-area/mac/face-server.py, /api/...). Served by any other static server (or, later,
-// in the web version), /api/info doesn't answer and none of this shows: the face itself
-// never depends on it. These controls never send norns events, so the norns stays exact.
+// where norns' file browsers (TAPE, scripts) find them; a line under the face says how it
+// went, and shows only then. (Opening folders in Finder is in the control bar, src/bar/.)
+// It goes through the run script's face server (grey-area/mac/face-server.py, /api/...).
+// Served by any other static server (or, later, in the web version), /api/info doesn't answer
+// and none of this happens: the face itself never depends on it. Dropping never sends norns
+// events, so the norns stays exact.
 
 const bar = document.getElementById("files") as HTMLElement;
 const note = document.getElementById("files-note") as HTMLElement;
@@ -14,9 +15,15 @@ const SOUND = /\.(wav|wave|aif|aiff|flac|ogg)$/i;
 // softcut and TAPE read files at their own rate, without converting (as on the device)
 const RATE = 48000;
 
+/** the line shows while there is something to say, or while files are dragged over */
+function show() {
+  bar.hidden = !note.textContent && !document.body.classList.contains("dropping");
+}
+
 function say(text: string, state = "") {
   note.textContent = text;
   note.dataset.state = state;
+  show();
 }
 
 async function api(path: string, init: RequestInit = {}) {
@@ -41,7 +48,10 @@ function setupDrop() {
   window.addEventListener("dragenter", (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    if (depth++ === 0) document.body.classList.add("dropping");
+    if (depth++ === 0) {
+      document.body.classList.add("dropping");
+      show();
+    }
   });
   window.addEventListener("dragover", (e) => {
     if (!hasFiles(e)) return;
@@ -50,7 +60,11 @@ function setupDrop() {
   });
   window.addEventListener("dragleave", (e) => {
     if (!hasFiles(e)) return;
-    if (--depth <= 0) { depth = 0; document.body.classList.remove("dropping"); }
+    if (--depth <= 0) {
+      depth = 0;
+      document.body.classList.remove("dropping");
+      show();
+    }
   });
   window.addEventListener("drop", async (e) => {
     if (!hasFiles(e)) return;
@@ -82,28 +96,8 @@ function setupDrop() {
   });
 }
 
-function setupLinks(canOpen: boolean) {
-  // only the Mac can open a Finder window; elsewhere the links aren't shown
-  (document.getElementById("files-open") as HTMLElement).hidden = !canOpen;
-  if (!canOpen) return;
-  for (const a of bar.querySelectorAll("[data-open]")) {
-    const el = a as HTMLElement;
-    el.addEventListener("click", async (e) => {
-      e.preventDefault();
-      try {
-        await api(`/api/open?what=${el.dataset.open}`, { method: "POST" });
-        say("");
-      } catch (err) {
-        say(`couldn't open it: ${(err as Error).message}`, "error");
-      }
-    });
-  }
-}
-
 api("/api/info")
   .then((info) => {
-    bar.hidden = false;
-    setupLinks(!!info.open);
     if (info.audio) setupDrop();
   })
-  .catch(() => { /* a plain static server: no files bar */ });
+  .catch(() => { /* a plain static server: no dropping */ });

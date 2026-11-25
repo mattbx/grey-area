@@ -6,32 +6,24 @@
 <title>Grey Area</title>
 </head>
 <body>
+<!-- the link to matron, at the top left: a green dot (pinging) once the screen is live -->
+<div id="link" data-state="wait" class="group fixed top-4 left-4 z-40 flex items-center gap-2 text-sm text-muted-foreground">
+  <span class="relative flex size-2">
+    <span class="absolute hidden size-full rounded-full bg-green-400 opacity-75 group-data-[state=ok]:inline-flex group-data-[state=ok]:animate-ping"></span>
+    <span class="relative inline-flex size-2 rounded-full bg-amber-500 group-data-[state=ok]:bg-green-500 group-data-[state=error]:bg-destructive"></span>
+  </span>
+  <span id="status" class="sr-only md:not-sr-only">loading</span>
+</div>
 <main>
   <div id="audio-alert" role="alert" hidden></div>
   <div id="device"></div>
   <div id="grid-wrap" hidden><div id="grid"></div></div>
   <div id="arc-wrap" hidden><svg id="arc" role="img" aria-label="virtual arc"></svg></div>
   <footer>
-    <span id="status" data-state="wait">loading</span>
-    <span>keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> (hold) · encoders <kbd>Q</kbd>/<kbd>W</kbd> <kbd>A</kbd>/<kbd>S</kbd> <kbd>Z</kbd>/<kbd>X</kbd> · scroll or drag a knob · shift-click a key to latch it</span>
-    <span id="note"></span>
+    <div id="keys"></div>
+    <span id="note" class="text-center font-sans text-xs text-muted-foreground"></span>
   </footer>
-  <div id="files" hidden>
-    <span>drop sound files here to add them to audio/</span>
-    <span id="files-open">open: <a data-open="folder">your folder</a> · <a data-open="audio">audio</a> · <a data-open="tape">tapes</a></span>
-    <span id="files-note"></span>
-  </div>
-  <div id="grid-bar" hidden>
-    <span>virtual grid: <a data-size="0">off</a> · <a data-size="64">64</a> · <a data-size="128">128</a> · <a data-size="256">256</a></span>
-    <span id="grid-note"></span>
-    <span>shift-click a key to latch it</span>
-  </div>
-  <div id="arc-bar" hidden>
-    <span>virtual arc: <a data-size="0">off</a> · <a data-size="2">2</a> · <a data-size="4">4</a></span>
-    <span id="arc-note"></span>
-    <span>push: <a data-push="each" title="the 2011 arc: a key in each encoder">each ring</a> · <a data-push="one" title="the 2025 arc: one key, key 1">one key</a> · <a data-push="none" title="the 2012, 2016 and 2019 arcs">none</a></span>
-    <span>scroll or drag around a ring to turn it · click its middle to push</span>
-  </div>
+  <div id="files" hidden><span id="files-note"></span></div>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>

@@ -31,12 +31,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { screenCanvas } from "@/face";
-import { onGrid, setGridSize } from "@/grid";
-import { onArc, setArcPush, setArcSize } from "@/arc";
+import { onGrid, setGridSize, type GridState } from "@/grid";
+import { onArc, setArcPush, setArcSize, type ArcState } from "@/arc";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
 import { saveScreenshot } from "./screenshot";
 import { usePosition } from "./use-position";
@@ -109,10 +110,17 @@ const PUSH = [
   { value: "none", label: "None (2012-2019 arcs)" },
 ];
 
+/** what the grid or arc menu says about the device: how norns sees it, or why it doesn't */
+function deviceNote(s: GridState | ArcState, name: string) {
+  if (s.lost) return "Link lost, reconnecting";
+  if (!s.size) return null;
+  return s.claimed ? `norns sees "${name}"` : "Waiting for norns to find it";
+}
+
 export function ControlBar() {
   const [info, setInfo] = useState<Info>(NO_SERVER);
-  const [grid, setGrid] = useState(0);
-  const [arc, setArc] = useState(0);
+  const [grid, setGrid] = useState<GridState>({ size: 0 });
+  const [arc, setArc] = useState<ArcState>({ size: 0 });
   const [push, setPush] = useState("each");
   const [restarting, setRestarting] = useState(false);
   const [panel, setPanel] = useState(false);
@@ -120,9 +128,9 @@ export function ControlBar() {
 
   useEffect(() => {
     getInfo().then(setInfo);
-    const offGrid = onGrid((s) => setGrid(s.size));
+    const offGrid = onGrid(setGrid);
     const offArc = onArc((s, p) => {
-      setArc(s.size);
+      setArc(s);
       setPush(p);
     });
     return () => {
@@ -133,6 +141,9 @@ export function ControlBar() {
 
   // after a restart, wait for the face server to go and come back (or 60 s), then show the
   // new run's settings (its microphone, say) and let the buttons work again
+  const gridNote = deviceNote(grid, `monome ${grid.size} virtual`);
+  const arcNote = deviceNote(arc, `monome arc ${arc.size} virtual`);
+
   const restart = async (path: string) => {
     if (restarting || !(await post(path))) return;
     setRestarting(true);
@@ -197,19 +208,28 @@ export function ControlBar() {
         {info.grid && (
           <BarMenu label="Virtual grid" icon={<Grid3X3Icon />}>
             <DropdownMenuLabel>Virtual grid</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={String(grid)} onValueChange={(v) => setGridSize(Number(v))}>
+            <DropdownMenuRadioGroup value={String(grid.size)} onValueChange={(v) => setGridSize(Number(v))}>
               {GRID_SIZES.map((s) => (
                 <DropdownMenuRadioItem key={s} value={s}>
                   {s === "0" ? "Off" : s}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
+            {gridNote && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{gridNote}</DropdownMenuLabel>
+                <DropdownMenuLabel>
+                  <Kbd>Shift</Kbd> click a key to latch it
+                </DropdownMenuLabel>
+              </>
+            )}
           </BarMenu>
         )}
         {info.arc && (
           <BarMenu label="Virtual arc" icon={<CircleDashedIcon />}>
             <DropdownMenuLabel>Virtual arc</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={String(arc)} onValueChange={(v) => setArcSize(Number(v))}>
+            <DropdownMenuRadioGroup value={String(arc.size)} onValueChange={(v) => setArcSize(Number(v))}>
               {ARC_SIZES.map((s) => (
                 <DropdownMenuRadioItem key={s} value={s}>
                   {s === "0" ? "Off" : s}
@@ -225,6 +245,21 @@ export function ControlBar() {
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
+            {arcNote && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{arcNote}</DropdownMenuLabel>
+                <DropdownMenuLabel>Scroll or drag around a ring to turn it</DropdownMenuLabel>
+                {push !== "none" && (
+                  <>
+                    <DropdownMenuLabel>Click its middle to push it</DropdownMenuLabel>
+                    <DropdownMenuLabel>
+                      <Kbd>Shift</Kbd> click to latch the push
+                    </DropdownMenuLabel>
+                  </>
+                )}
+              </>
+            )}
           </BarMenu>
         )}
 
@@ -250,6 +285,12 @@ export function ControlBar() {
             <DropdownMenuItem onSelect={() => post("/api/open?what=folder")}>Your folder</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => post("/api/open?what=audio")}>Audio</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => post("/api/open?what=tape")}>Tapes</DropdownMenuItem>
+            {info.audio && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Drop sound files on the window to add them to Audio</DropdownMenuLabel>
+              </>
+            )}
           </BarMenu>
         )}
         {info.maiden && (

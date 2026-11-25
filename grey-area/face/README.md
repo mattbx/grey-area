@@ -7,7 +7,7 @@ grey-area/phase0/run-norns-mac.sh       # builds the page if needed, serves it o
 open http://127.0.0.1:5557              # ?skin=<folder> picks another skin
 ```
 
-Any static server works on the built page (`python3 -m http.server 5557 --bind 127.0.0.1` in `dist/`), without the files bar. The page can't be opened as a `file://` URL, because it fetches the skin.
+Any static server works on the built page (`python3 -m http.server 5557 --bind 127.0.0.1` in `dist/`), without dropping files or the bar's server buttons. The page can't be opened as a `file://` URL, because it fetches the skin.
 
 ## Building the page
 
@@ -29,10 +29,10 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `src/main.ts` | the one entry: the styles, then each part below, one at a time in this order, so one that fails doesn't stop the rest |
 | `src/face.ts` | the skin, the screen canvas, the keys and encoders, the link to matron |
 | `src/light.ts` | levels to light (see "Light") |
-| `src/files.ts`, `src/status.ts` | the files bar and the sound-stopped banner |
+| `src/files.ts`, `src/status.ts` | dropping sound files in, and the sound-stopped banner |
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
 | `src/style.css` | the page's own styles |
-| `src/bar/` | the floating control bar (React), see "The control bar" |
+| `src/bar/` | the React parts: the floating control bar (see "The control bar") and the key hints under the face |
 | `src/components/ui/`, `src/lib/utils.ts`, `src/ui.css`, `components.json` | shadcn/ui: its components, theme and settings |
 | `public/skins/` | the skins, copied into `dist/skins/` as they are |
 
@@ -47,14 +47,16 @@ A small floating bar sits at the top right of the window (`src/bar/`, React and 
 | grip | drag it to move the bar anywhere in the window; the place is remembered in this browser, and a double-click puts it back at the top right |
 | camera | saves what the screen shows as a PNG, 512 x 256 (each pixel 4 x 4), named `grey-area-<date>-<time>.png` |
 | restart | restarts Grey Area as `run-norns-mac.sh restart` does, saving norns' state first; the bar waits for the face server to come back, then shows the new run's settings |
-| grid | a menu: virtual grid off, 64, 128 or 256 (as "Virtual grid" below) |
-| arc | a menu: virtual arc off, 2 or 4, and which arc's push it acts like (as "Virtual arc" below) |
+| grid | a menu: virtual grid off, 64, 128 or 256 (as "Virtual grid" below). While it is on, the menu says how norns sees it (or that norns hasn't found it yet) and how to latch a key |
+| arc | a menu: virtual arc off, 2 or 4, and which arc's push it acts like (as "Virtual arc" below). While it is on, the menu says how norns sees it and how to turn and push a ring |
 | microphone | a menu: off or on. Changing it saves the setting in `<work dir>/settings/mic` and restarts Grey Area with it, since JACK opens the microphone only at start. At a start from the terminal, `GA_MIC=on` or `off` wins over the saved setting; the restart button keeps whatever this run has |
-| folder | a menu: open your folder, audio or tapes in Finder |
+| folder | a menu: open your folder, audio or tapes in Finder, and a reminder that sound files dropped on the window go into audio |
 | maiden | opens maiden, the script editor, in a new tab (only when it is built) |
 | ... | opens the full panel. A placeholder for now: the panel is the next step |
 
 The bar shows only what works where the page is served. With the run script's face server, everything (restart and the microphone need the run script to have started it; the folder menu needs macOS). With any other static server, only the screenshot and the panel. It never sends norns events, and the screen, the light model, the link and the grid and arc drawing stay plain TypeScript outside React: the bar only calls them (`screenCanvas()` in `src/face.ts`, `onGrid` and `setGridSize` in `src/grid.ts`, `onArc`, `setArcSize` and `setArcPush` in `src/arc.ts`). Hiding the bar will be a setting in the full panel.
+
+Two other bits of the page use shadcn's look too. At the top left, the link to matron: a dot and a line of text, green with a ping (Tailwind's `animate-ping`, as in shadcn's examples) once the screen is live, amber while it connects or retries, red if the skin can't load. On a narrow window only the dot shows; its tooltip has the text. `src/face.ts` sets it (`#link` in `index.html`). Under the face, the key hints, drawn with shadcn's `Kbd` (`src/bar/key-hints.tsx`) from `face.ts`'s own key maps, so they can't drift from what the keys do; the skin's note sits under them.
 
 Its look is shadcn's own (the `radix-nova` style, as in Weft's editor, dark theme): the theme is `src/ui.css`, the components are in `src/components/ui/` and are ours to edit (`pnpm dlx shadcn@latest add <name>` adds another). Tailwind and shadcn's base styles sit in CSS layers, so the page's own `src/style.css` always wins over them, and the page's type is set on `main` so the bar's menus and tooltips keep shadcn's.
 
@@ -69,12 +71,12 @@ The real knobs have no marker, so each encoder shows only a small dimple in its 
 
 ## Files
 
-Under the controls is a files bar (`src/files.ts`), shown only when the page is served by the run script's `grey-area/mac/face-server.py`:
+When the page is served by the run script's `grey-area/mac/face-server.py` (`src/files.ts`):
 
-- **Drop sound files anywhere on the window** (wav, aiff, flac, ogg) and they are saved into your folder's `audio/`, where TAPE's and scripts' file browsers find them. A file never replaces one already there: a number is added (`kick 2.wav`). If a file isn't 48 kHz the bar says so, because softcut and TAPE play files at their own rate, as on the device. mp3 is left out because the device's libsndfile can't read it.
-- **open: your folder · audio · tapes** opens them in Finder (macOS only; elsewhere the links aren't shown).
+- **Drop sound files anywhere on the window** (wav, aiff, flac, ogg) and they are saved into your folder's `audio/`, where TAPE's and scripts' file browsers find them. A line under the face says how it went, and shows only then. A file never replaces one already there: a number is added (`kick 2.wav`). If a file isn't 48 kHz the line says so, because softcut and TAPE play files at their own rate, as on the device. mp3 is left out because the device's libsndfile can't read it.
+- The control bar's folder menu opens your folder, audio or tapes in Finder (macOS only; elsewhere it isn't shown).
 
-The server's `/api/` answers only the face page itself: the Host must be `127.0.0.1` or `localhost`, an Origin must be its own, and the page sends an `X-Grey-Area` header that another site's page can't add without a CORS preflight, which the server never approves. File names are cut down to a plain name with a sound extension, so nothing lands outside `audio/`. With any other static server the bar stays hidden and the face works as before. None of it sends norns events. When the Grey Area panel (plan section 17) is designed, these links move into it.
+The server's `/api/` answers only the face page itself: the Host must be `127.0.0.1` or `localhost`, an Origin must be its own, and the page sends an `X-Grey-Area` header that another site's page can't add without a CORS preflight, which the server never approves. File names are cut down to a plain name with a sound extension, so nothing lands outside `audio/`. With any other static server dropping does nothing and the face works as before. None of it sends norns events.
 
 ## When the sound stops
 
@@ -82,20 +84,20 @@ If jackd quits while Grey Area runs (most often because its output device change
 
 ## Virtual grid
 
-Under the files bar, **virtual grid: off · 64 · 128 · 256** puts a monome grid under the norns (`src/grid.ts`), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.
+The control bar's grid menu (**off · 64 · 128 · 256**) puts a monome grid under the norns (`src/grid.ts`), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.
 
 - Click and hold a key to press it; shift-click latches a key down (click again to let go), so one mouse can hold several. Touch screens press several keys at once. Leaving the window lets go of held keys.
 - 16 brightness levels and `led/intensity` (`g:intensity`) are drawn; level 1 still shows. The colours are guesses, not matched to a real grid.
 - `g:rotation(1)` on a 128 makes it 8 wide and 16 tall, drawn that way up, as a real grid reached through serialosc would behave (the device's matron sends the same LED data either way).
 
-How: face-server.py runs the grid as a serialosc device (`grey-area/mac/serialosc_device.py`, shared with `fake-serialosc.py`) and answers serialosc's `/serialosc/list` on UDP `127.0.0.1:12012`, where matron asks besides serialosc's own 12002 (`matron/src/platform/monome_shim.c`). So matron opens it the same way as a real grid through serialosc and has no grid code of its own, and the virtual grid works beside a running serialosc and a real grid. The page reads the LEDs from `GET /api/grid/events` (server-sent events, at most 60 updates a second) and presses keys with `POST /api/grid/key`. If 12012 is taken (a second Grey Area), there is no virtual grid and the bar stays hidden.
+How: face-server.py runs the grid as a serialosc device (`grey-area/mac/serialosc_device.py`, shared with `fake-serialosc.py`) and answers serialosc's `/serialosc/list` on UDP `127.0.0.1:12012`, where matron asks besides serialosc's own 12002 (`matron/src/platform/monome_shim.c`). So matron opens it the same way as a real grid through serialosc and has no grid code of its own, and the virtual grid works beside a running serialosc and a real grid. The page reads the LEDs from `GET /api/grid/events` (server-sent events, at most 60 updates a second) and presses keys with `POST /api/grid/key`. If 12012 is taken (a second Grey Area), there is no virtual grid and the control bar has no grid menu.
 
 ## Virtual arc
 
-Under the grid bar, **virtual arc: off · 2 · 4** puts a monome arc under the norns (`src/arc.ts`), the same way: scripts see "monome arc 2/4 virtual" in `arc.devices`, on the first free arc port, and it can be on together with the virtual grid. Its rings draw 64 LEDs each as thin rounded bars pointing out from the middle, like a real arc's, LED 0 at the top counting clockwise, with the same levels and colours as the grid.
+The control bar's arc menu (**off · 2 · 4**) puts a monome arc under the norns (`src/arc.ts`), the same way: scripts see "monome arc 2/4 virtual" in `arc.devices`, on the first free arc port, and it can be on together with the virtual grid. Its rings draw 64 LEDs each as thin rounded bars pointing out from the middle, like a real arc's, LED 0 at the top counting clockwise, with the same levels and colours as the grid.
 
 - **Turn a ring** with the scroll wheel or a trackpad over it, the same way round as the face's knobs (about a full turn per 1000 px of scroll), or by dragging around it, which follows the pointer's angle one to one. A turn is 1024 ticks, as on a real arc.
-- **Push a ring** by clicking its middle; shift-click latches the push. Arcs differ in their keys, so **push: each ring · one key · none** on the bar picks which arc it acts like: each ring is the 2011 arc (a key in each encoder, keys 1-4, the default), one key is the 2025 arc (any middle sends key 1), none is the 2012, 2016 and 2019 arcs (no keys; the middle turns like the rest). The choice is remembered in the browser. Editions per monome's norns study 4b.
+- **Push a ring** by clicking its middle; shift-click latches the push. Arcs differ in their keys, so **Push** in the arc menu picks which arc it acts like: each ring is the 2011 arc (a key in each encoder, keys 1-4, the default), one key is the 2025 arc (any middle sends key 1), none is the 2012, 2016 and 2019 arcs (no keys; the middle turns like the rest). The choice is remembered in the browser. Editions per monome's norns study 4b.
 - Big turns reach matron as several deltas of at most 8 ticks (`ARC_MAX_STEP` in face-server.py), because a real arc reports small deltas often and some scripts act once per delta. 8 is a guess, not measured on an arc.
 
 The page turns rings with `POST /api/arc/enc?n=&d=`, pushes with `POST /api/arc/key`, and reads the rings from `GET /api/arc/events`. The arc is listed on 12012 beside the grid, one `/serialosc/device` answer each.

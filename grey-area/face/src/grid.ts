@@ -7,15 +7,14 @@
 //   GET  /api/grid/events        live LED levels (server-sent events)
 //   POST /api/grid?size=N        on as a 64, 128 or 256, or off (0)
 //   POST /api/grid/key?x=&y=&z=  a key down or up (0-based, as serialosc's)
-// Shown only when the page is served by face-server.py. The size picked last is remembered
-// in this browser and turned on again when the page opens.
+// Shown only when the page is served by face-server.py. The control bar's grid menu picks the
+// size and shows the state (src/bar/). The size picked last is remembered in this browser and
+// turned on again when the page opens.
 
 const HEADERS = { "X-Grey-Area": "1" };
 const STORE = "ga-grid-size";
 const WIDTH: Record<number, number> = { 64: 380, 128: 760, 256: 600 }; // px at most; the window may be narrower
 
-const bar = document.getElementById("grid-bar") as HTMLElement;
-const note = document.getElementById("grid-note") as HTMLElement;
 const wrap = document.getElementById("grid-wrap") as HTMLElement;
 const gridEl = document.getElementById("grid") as HTMLElement;
 
@@ -126,6 +125,8 @@ interface GridState {
   intensity?: number;
   claimed?: boolean;
   levels?: string;
+  /** set here, not by the server: the link to face-server dropped, and is reconnecting */
+  lost?: boolean;
 }
 
 // for the control bar (src/bar/): the latest state, and setSize as setGridSize
@@ -142,16 +143,16 @@ export function onGrid(l: GridListener): () => void {
 export { setSize as setGridSize };
 export type { GridState };
 
-function draw(s: GridState) {
+function tell(s: GridState) {
   latest = s;
   for (const l of listeners) l(s);
-  for (const a of bar.querySelectorAll("a[data-size]")) {
-    a.classList.toggle("on", Number((a as HTMLElement).dataset.size) === s.size);
-  }
+}
+
+function draw(s: GridState) {
+  tell(s);
   if (!s.size || !s.cols || !s.rows || !s.levels) {
     wrap.hidden = true;
     if (cells.length) { releaseAll(); cells = []; cols = rows = 0; gridEl.replaceChildren(); }
-    note.textContent = "";
     return;
   }
   wrap.hidden = false;
@@ -164,7 +165,6 @@ function draw(s: GridState) {
       cells[i].style.setProperty("--l", String(v / 1000));
     }
   }
-  note.textContent = s.claimed ? `monome ${s.size} virtual, ${s.cols}x${s.rows}` : "waiting for norns to find it";
 }
 
 // ---- start: only with face-server.py, which says whether it has a grid ----
@@ -179,10 +179,6 @@ async function start() {
     return;
   }
   if (!info.grid) return;
-  bar.hidden = false;
-  for (const a of bar.querySelectorAll("a[data-size]")) {
-    a.addEventListener("click", () => setSize(Number((a as HTMLElement).dataset.size)));
-  }
   const es = new EventSource("/api/grid/events");
   es.onmessage = (e) => {
     const s = JSON.parse(e.data);
@@ -197,7 +193,7 @@ async function start() {
   es.onerror = () => {
     // face-server stopped or restarted; EventSource reconnects by itself
     releaseAll();
-    note.textContent = "grid link lost, reconnecting";
+    if (latest) tell({ ...latest, lost: true });
   };
 }
 

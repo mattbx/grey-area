@@ -1,4 +1,4 @@
-/* the face page's styles (moved out of index.html unchanged) */
+/* the face page's own styles (the control bar, the link line and the key hints use shadcn's, in ui.css) */
 :root {
   --bg: #0a0a0b;
   --fg: #c9c9cc;
@@ -25,15 +25,9 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 /* ?hits=1: show the hit areas, for checking a skin's skin.json against its art */
 .show-hits .controls .hit { fill: rgba(255, 60, 60, 0.25); stroke: rgba(255, 60, 60, 0.9); stroke-width: 2; }
 .controls .marker { fill: url(#ga-dimple); pointer-events: none; }
-footer { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; color: var(--dim); }
-#status::before { content: "\25CF"; margin-right: 6px; }
-#status[data-state="ok"]::before { color: var(--ok); }
-#status[data-state="wait"]::before { color: var(--wait); }
-#status[data-state="error"]::before { color: var(--err); }
-kbd { font: inherit; color: var(--fg); }
+/* the key hints, then the skin's note under them */
+footer { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--dim); }
 #files { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; color: var(--dim); }
-#files a { color: var(--fg); text-decoration: none; border-bottom: 1px dotted var(--dim); cursor: pointer; }
-#files a:hover { border-bottom-color: var(--fg); }
 #files-note[data-state="ok"] { color: var(--ok); }
 #files-note[data-state="wait"] { color: var(--wait); }
 #files-note[data-state="warn"] { color: var(--wait); }
@@ -49,8 +43,6 @@ body.dropping #files-note::after { content: "drop to add to audio/"; color: var(
 #grid .cell { border-radius: 14%; cursor: pointer;
   background: color-mix(in srgb, var(--led) calc(var(--l, 0) * 100%), var(--key)); }
 #grid .cell.down { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4); }
-#grid-bar a { color: var(--fg); text-decoration: none; border-bottom: 1px dotted var(--dim); cursor: pointer; }
-#grid-bar a.on { border-bottom: 1px solid var(--fg); font-weight: 600; }
 /* the padding is on the wrap, so the SVG's box is exactly its viewBox (arc.ts reads it) */
 #arc-wrap { width: min(100%, var(--arc-w, 760px)); padding: 1.5%; border-radius: 10px; background: #111113;
   box-sizing: border-box; }
@@ -61,8 +53,5 @@ body.dropping #files-note::after { content: "drop to add to audio/"; color: var(
 #arc .cap { fill: #1e1e21; stroke: #2c2c30; stroke-width: 1; cursor: pointer; }
 #arc .cap.down { fill: #2c2c30; stroke: rgba(255, 255, 255, 0.4); }
 #arc.nokey .cap { cursor: inherit; pointer-events: none; }
-#grid-bar, #arc-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; color: var(--dim); }
-#arc-bar a { color: var(--fg); text-decoration: none; border-bottom: 1px dotted var(--dim); cursor: pointer; }
-#arc-bar a.on { border-bottom: 1px solid var(--fg); font-weight: 600; }
 #audio-alert { max-width: 640px; padding: 8px 14px; border: 1px solid var(--err); border-radius: 6px;
   color: var(--err); text-align: center; }
