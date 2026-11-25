@@ -11,7 +11,7 @@ Any static server works on the built page (`python3 -m http.server 5557 --bind 1
 
 ## Building the page
 
-The page is TypeScript, built with [Vite](https://vite.dev) into `dist/`, which the run script's face server serves. It needs Node.js 20.19 or later and pnpm (`brew install node pnpm` on a Mac). The run script builds it at start or restart when `dist/` is missing or older than any source, so after a `git pull` nothing else is needed. By hand, in this folder:
+The page is TypeScript, built with [Vite](https://vite.dev) into `dist/`, which the run script's face server serves. It needs Node.js 22.12 or later and pnpm (`brew install node pnpm` on a Mac). The run script builds it at start or restart when `dist/` is missing or older than any source, so after a `git pull` nothing else is needed. By hand, in this folder:
 
 ```
 pnpm install            # once, and when pnpm-lock.yaml changes
@@ -26,7 +26,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | Where | What |
 | --- | --- |
 | `index.html` | the page's markup |
-| `src/main.ts` | the one entry: the styles, then each part below, in this order |
+| `src/main.ts` | the one entry: the styles, then each part below, one at a time in this order, so one that fails doesn't stop the rest |
 | `src/face.ts` | the skin, the screen canvas, the keys and encoders, the link to matron |
 | `src/light.ts` | levels to light (see "Light") |
 | `src/files.ts`, `src/status.ts` | the files bar and the sound-stopped banner |

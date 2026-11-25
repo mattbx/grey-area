@@ -7,7 +7,7 @@
 # No Xvfb, no SDL window: the face window (grey-area/face, built into grey-area/face/dist) is
 # served on http://127.0.0.1:5557 and talks to matron on ws://127.0.0.1:5558 (GA_FACE_PORT moves
 # the page, GA_FACE_PORT=none skips it). start and restart build the page first when dist/ is
-# missing or older than its sources, which needs Node.js 20.19+ and pnpm. maiden, if built (grey-area/mac/build-maiden.sh), is on http://127.0.0.1:5559
+# missing or older than its sources, which needs Node.js 22.12+ and pnpm. maiden, if built (grey-area/mac/build-maiden.sh), is on http://127.0.0.1:5559
 # (GA_MAIDEN_PORT moves it, none skips it).
 #
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
@@ -68,26 +68,47 @@ save_state() {
 }
 
 # the face page is TypeScript built by Vite (grey-area/face/README.md, "Building the page"):
-# build it when dist/ is missing or any source is newer, installing its packages first when
-# they are missing or the lockfile changed. A failed build keeps the last good dist/ if there is
-# one, so the norns still starts; with no dist/ at all, nothing starts.
+# build it when dist/ is missing, any source is newer, or a source was added or removed (the
+# file list is kept in dist/.sources), installing its packages first when they are missing or
+# the lockfile changed. It builds into dist.new and swaps it in only when the build worked, so a
+# running copy's page is never half written, and a failed build keeps the last good dist/ and
+# the norns still starts; with no dist/ at all, nothing starts.
 FACE_SRC="$N/grey-area/face"
+face_sources() {
+  (cd "$FACE_SRC" && find src public index.html package.json pnpm-lock.yaml vite.config.ts \
+    tsconfig.json tsconfig.node.json -type f 2>/dev/null | LC_ALL=C sort)
+}
 build_face() {
   [ "${GA_FACE_PORT:-5557}" = none ] && return 0
-  if [ -f "$FACE_SRC/dist/index.html" ] && [ -z "$(find "$FACE_SRC/src" "$FACE_SRC/public" \
-      "$FACE_SRC/index.html" "$FACE_SRC/package.json" "$FACE_SRC/pnpm-lock.yaml" \
-      "$FACE_SRC/vite.config.ts" -newer "$FACE_SRC/dist/index.html" 2>/dev/null | head -1)" ]; then
+  if [ -f "$FACE_SRC/dist/index.html" ] && [ "$(face_sources)" = "$(cat "$FACE_SRC/dist/.sources" 2>/dev/null)" ] \
+      && [ -z "$(cd "$FACE_SRC" && face_sources | tr '\n' '\0' | xargs -0 -I{} find {} -newer dist/index.html | head -1)" ]; then
     return 0
   fi
   echo "run-norns-mac.sh: building the face page (grey-area/face)"
   if ! command -v pnpm > /dev/null 2>&1; then
-    face_build_failed "pnpm isn't installed (Node.js 20.19+ and pnpm: brew install node pnpm)"
+    face_build_failed "pnpm isn't installed (Node.js 22.12+ and pnpm: brew install node pnpm)"
     return
   fi
   if [ ! -f "$FACE_SRC/node_modules/.modules.yaml" ] || [ "$FACE_SRC/pnpm-lock.yaml" -nt "$FACE_SRC/node_modules/.modules.yaml" ]; then
-    (cd "$FACE_SRC" && pnpm install --frozen-lockfile --reporter=silent) || { face_build_failed "pnpm install failed"; return; }
+    # with packages already there (a checkout that only touched the lockfile, say), try the
+    # build anyway: it fails by itself if they really are out of date
+    if ! (cd "$FACE_SRC" && pnpm install --frozen-lockfile --reporter=silent) && [ ! -d "$FACE_SRC/node_modules" ]; then
+      face_build_failed "pnpm install failed"
+      return
+    fi
   fi
-  (cd "$FACE_SRC" && pnpm run --silent build > /dev/null) || face_build_failed "the build failed (its error is above)"
+  log=$(mktemp "${TMPDIR:-/tmp}/ga-face-build.XXXXXX")
+  if (cd "$FACE_SRC" && pnpm run --silent build --outDir dist.new) > "$log" 2>&1; then
+    face_sources > "$FACE_SRC/dist.new/.sources"
+    rm -rf "$FACE_SRC/dist.old"
+    [ -d "$FACE_SRC/dist" ] && mv "$FACE_SRC/dist" "$FACE_SRC/dist.old"
+    mv "$FACE_SRC/dist.new" "$FACE_SRC/dist" && rm -rf "$FACE_SRC/dist.old"
+    rm -f "$log"
+  else
+    cat "$log" >&2
+    rm -rf "$log" "$FACE_SRC/dist.new"
+    face_build_failed "the build failed (its output is above)"
+  fi
 }
 face_build_failed() {
   if [ -f "$FACE_SRC/dist/index.html" ]; then
