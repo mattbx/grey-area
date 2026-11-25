@@ -329,7 +329,8 @@ rm -f "$WE/pids"
 # as either half changes its sample rate. grey-area/mac/audio-device.c (a small CoreAudio tool,
 # built here into <work dir>/bin) finds the UID.
 # the microphone setting the face's control bar saves (face-server.py, /api/mic) in
-# <work dir>/settings/mic; GA_MIC on the command line wins over it. Exported, so the face server
+# <work dir>/settings/mic; GA_MIC on the command line wins over it (a mic change from the bar
+# restarts without GA_MIC, so the new setting applies). Exported, so the face server
 # can show it.
 if [ -z "${GA_MIC:-}" ] && [ -f "$WE/settings/mic" ]; then GA_MIC=$(cat "$WE/settings/mic"); fi
 case "${GA_MIC:-off}" in on) GA_MIC=on ;; *) GA_MIC=off ;; esac

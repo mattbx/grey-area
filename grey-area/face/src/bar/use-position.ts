@@ -40,12 +40,18 @@ export function usePosition() {
   const [pos, setPos] = useState<Pos>(load);
   const drag = useRef<{ id: number; dx: number; dy: number } | null>(null);
 
-  // a smaller window, or a saved place from a bigger one: pull it back inside
+  // a smaller window, a saved place from a bigger one, or the bar growing as its buttons
+  // appear: pull it back inside
   useEffect(() => {
     const fit = () => setPos((p) => (p ? clamp(p, ref.current) : p));
     fit();
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    const grew = new ResizeObserver(fit);
+    if (ref.current) grew.observe(ref.current);
+    return () => {
+      window.removeEventListener("resize", fit);
+      grew.disconnect();
+    };
   }, []);
 
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {

@@ -25,7 +25,8 @@ and the page's control bar (grey-area/face/src/bar/):
                               norns' state first), detached, since the restart stops this
                               server too; only when the run script started it (GA_RUN, GA_WE)
   POST /api/mic?on=1|0        saves the microphone setting in <work dir>/settings/mic, which
-                              the run script reads at start, then restarts Grey Area
+                              the run script reads at start, then restarts Grey Area with it
+                              (a plain restart keeps the run's GA_MIC)
 
 /api/info also says "restart" (whether those two work), "mic" ("on" or "off" for this run,
 null when there is no Mac audio to change) and "maiden" (its URL, or null when it isn't built).
@@ -375,7 +376,7 @@ class Handler(SimpleHTTPRequestHandler):
                 os.makedirs(folder, exist_ok=True)
                 with open(os.path.join(folder, "mic"), "w") as f:
                     f.write("on\n" if on == "1" else "off\n")
-            return self.restart_grey_area()
+            return self.restart_grey_area(drop_mic=url.path == "/api/mic")
         if url.path in ("/api/grid", "/api/grid/key", "/api/arc", "/api/arc/enc", "/api/arc/key"):
             if not self.has_virtual():
                 return self.reply(503, {"error": f"no virtual grid or arc (port {VIRTUAL_PORT} is taken)"})
@@ -403,12 +404,13 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(200, {})
         return self.reply(404, {"error": "no such call"})
 
-    def restart_grey_area(self):
+    def restart_grey_area(self, drop_mic=False):
         # detached (a new session, none of our files), as grey-area/mac/bin/sudo does for the
-        # menu's RESTART: the restart stops this server, and must outlive it. Without GA_MIC in
-        # its environment, so the setting just saved (<work dir>/settings/mic) applies
+        # menu's RESTART: the restart stops this server, and must outlive it. A plain restart
+        # keeps this run's GA_MIC; after a mic change it goes without, so the setting just saved
+        # (<work dir>/settings/mic) applies
         run, we = os.environ["GA_RUN"], os.environ["GA_WE"]
-        env = {k: v for k, v in os.environ.items() if k != "GA_MIC"}
+        env = {k: v for k, v in os.environ.items() if not (drop_mic and k == "GA_MIC")}
         with open(os.path.join(we, "logs", "lifecycle.log"), "a") as log:
             log.write(f"grey-area: restart from the face's control bar ({self.path})\n")
             log.flush()

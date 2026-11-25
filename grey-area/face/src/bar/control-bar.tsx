@@ -56,7 +56,17 @@ function BarButton({ label, children, ...props }: React.ComponentProps<typeof Bu
 }
 
 /** an icon button that opens a dropdown menu, with a tooltip of its own */
-function BarMenu({ label, icon, children }: { label: string; icon: React.ReactNode; children: React.ReactNode }) {
+function BarMenu({
+  label,
+  icon,
+  disabled,
+  children,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
   // the tooltip stays shut while the menu is open, and just after it closes (Radix would
   // otherwise show it over the menu, and again when focus returns to the button)
   const [menu, setMenu] = useState(false);
@@ -77,7 +87,7 @@ function BarMenu({ label, icon, children }: { label: string; icon: React.ReactNo
       >
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={label}>
+            <Button variant="ghost" size="icon-sm" aria-label={label} disabled={disabled}>
               {icon}
             </Button>
           </DropdownMenuTrigger>
@@ -121,8 +131,22 @@ export function ControlBar() {
     };
   }, []);
 
+  // after a restart, wait for the face server to go and come back (or 60 s), then show the
+  // new run's settings (its microphone, say) and let the buttons work again
   const restart = async (path: string) => {
-    if (await post(path)) setRestarting(true);
+    if (restarting || !(await post(path))) return;
+    setRestarting(true);
+    let gone = false;
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const now = await getInfo();
+      if (!now.audio) gone = true;
+      else if (gone) {
+        setInfo(now);
+        break;
+      }
+    }
+    setRestarting(false);
   };
 
   return (
@@ -206,7 +230,11 @@ export function ControlBar() {
 
         {(info.mic || info.open || info.maiden) && <Separator orientation="vertical" />}
         {info.mic && (
-          <BarMenu label={`Microphone: ${info.mic}`} icon={info.mic === "on" ? <MicIcon /> : <MicOffIcon />}>
+          <BarMenu
+            label={restarting ? "Restarting..." : `Microphone: ${info.mic}`}
+            icon={info.mic === "on" ? <MicIcon /> : <MicOffIcon />}
+            disabled={restarting}
+          >
             <DropdownMenuLabel>Microphone (changing it restarts Grey Area)</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={info.mic}
