@@ -41,6 +41,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { screenCanvas } from "@/face";
 import { onGrid, setGridSize, type GridState } from "@/grid";
 import { onArc, setArcPush, setArcSize, type ArcState } from "@/arc";
+import { forPageUI } from "@/keys";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
 import { ControlsHelp } from "./controls-help";
 import { saveScreenshot } from "./screenshot";
@@ -135,6 +136,7 @@ function useHelp() {
   // ? (shift and /) shows and hides it too; no norns key uses it
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (forPageUI(e)) return; // typed into a menu, the panel or a field
       if (e.key === "?" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) setHelp((h) => !h);
     };
     window.addEventListener("keydown", onKey);
@@ -199,9 +201,10 @@ export function ControlBar() {
       >
         <Tooltip>
           <TooltipTrigger asChild>
+            {/* hidden from screen readers: moving the bar is a mouse convenience, not a function */}
             <div
               {...grip}
-              aria-label="Move the bar (double-click: back to the top right)"
+              aria-hidden="true"
               className="flex h-7 cursor-grab touch-none items-center text-muted-foreground active:cursor-grabbing"
             >
               <GripVerticalIcon />
@@ -299,7 +302,7 @@ export function ControlBar() {
         <Separator orientation="vertical" />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Toggle size="sm" aria-label="Keyboard and mouse controls" pressed={help} onPressedChange={setHelp}>
+            <Toggle size="sm" aria-label="Keyboard and mouse controls" aria-keyshortcuts="?" pressed={help} onPressedChange={setHelp}>
               <KeyboardIcon />
             </Toggle>
           </TooltipTrigger>

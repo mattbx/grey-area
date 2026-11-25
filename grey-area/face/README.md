@@ -28,6 +28,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `index.html` | the page's markup |
 | `src/main.ts` | the one entry: the styles, then each part below, one at a time in this order, so one that fails doesn't stop the rest |
 | `src/face.ts` | the skin, the screen canvas, the keys and encoders, the link to matron |
+| `src/keys.ts` | whether a key press is for the page's own menus and fields rather than the norns |
 | `src/light.ts` | levels to light (see "Light") |
 | `src/files.ts`, `src/status.ts` | dropping sound files in, and the sound-stopped banner |
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
@@ -70,7 +71,7 @@ Its look is shadcn's own (the `radix-nova` style, as in Weft's editor, dark them
 | K1-K3 | press and hold; shift-click latches a key down (click again to let go), so two keys can be held with one mouse | hold `1` `2` `3` |
 | E1-E3 | scroll over a knob (up is clockwise), or drag up or right; each detent is its own event, as on the device | `Q`/`W`, `A`/`S`, `Z`/`X` (left key turns anticlockwise; hold to keep turning) |
 
-The real knobs have no marker, so each encoder shows only a small dimple in its top, to show it turning. Its shading stays lit from above wherever it is (dark upper edge, lighter lower edge, as a scoop looks). Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
+The real knobs have no marker, so each encoder shows only a small dimple in its top, to show it turning. Its shading stays lit from above wherever it is (dark upper edge, lighter lower edge, as a scoop looks). Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. The keyboard shortcuts (and `?`) are ignored while a bar menu, the panel or a text field has the focus (`src/keys.ts`), so typing there never plays the norns; a key let go there still reaches it. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
 
 ## Files
 

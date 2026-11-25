@@ -12,6 +12,7 @@
 // six controls are, in the SVG's own coordinates. Swap skins with ?skin=name
 // (a folder in skins/). Nothing here knows what the art looks like.
 
+import { forPageUI } from "./keys";
 import { W, H, parseFrame, render, hexToLinear } from "./light";
 
 const params = new URLSearchParams(location.search);
@@ -134,6 +135,9 @@ async function loadSkin(): Promise<Face> {
   canvas.width = W;
   canvas.height = H;
   canvas.className = "screen";
+  // a name for screen readers; attributes don't touch the pixels
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", "norns screen");
   Object.assign(canvas.style, {
     left: `${((s.x - vx) / vw) * 100}%`,
     top: `${((s.y - vy) / vh) * 100}%`,
@@ -257,6 +261,7 @@ function wireEncoder(el: SVGElement, n: number) {
 
 window.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (forPageUI(e)) return; // typed into a menu, the panel or a field (keys.ts)
   const k = KEYMAP[e.code];
   if (k) {
     e.preventDefault();
@@ -278,21 +283,29 @@ window.addEventListener("blur", releaseAll);
 
 // ---- link -----------------------------------------------------------
 
-/** the link line at the top left: its text, and its dot's colour (ok, wait or error) */
+/** the link line at the top left: its text, and its dot's colour (ok, wait or error). The text
+ * is a live region (role="status"), so it is written only when it changes */
 function setStatus(text: string, state: string) {
-  status.textContent = text;
-  link.title = text; // the text is hidden on narrow windows, where only the dot shows
+  if (status.textContent !== text) {
+    status.textContent = text;
+    link.title = text; // the text is hidden on narrow windows, where only the dot shows
+  }
   link.dataset.state = state;
 }
+
+/** true between a lost link and the next one: the line keeps saying "waiting" through the
+ * retries, rather than flipping to "connecting" and back every second */
+let retrying = false;
 
 function connect(face: Face) {
   const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
   const img = ctx.createImageData(W, H);
-  setStatus(`connecting to matron (${URL_})`, "wait");
+  if (!retrying) setStatus(`connecting to matron (${URL_})`, "wait");
   // matron's socket is a nanomsg bus, which only answers this subprotocol
   ws = new WebSocket(URL_, "bus.sp.nanomsg.org");
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
+    retrying = false;
     setStatus("linked to matron", "ok");
     // a key that was down when the link dropped never got its key up
     for (const n of stuck) send(`k ${n} 0`);
@@ -315,6 +328,7 @@ function connect(face: Face) {
       held[n].clear();
       keyEls[n]?.classList.remove("down");
     }
+    retrying = true;
     setStatus(`waiting for matron (${URL_}), retrying`, "wait");
     setTimeout(() => connect(face), 1000);
   };

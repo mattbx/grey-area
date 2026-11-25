@@ -7,8 +7,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ControlBar } from "./control-bar";
 
-const root = document.createElement("div");
+// an aside, so the bar sits in a landmark of its own for screen readers
+const root = document.createElement("aside");
 root.id = "control-bar";
+root.setAttribute("aria-label", "Control bar");
 document.body.appendChild(root);
 createRoot(root).render(
   <StrictMode>

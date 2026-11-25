@@ -9,23 +9,24 @@
 <!-- top left: the link to matron (a green dot, pinging, once the screen is live), and under it
      the keyboard and mouse controls on wide windows, which the control bar's keyboard button
      shows and hides (on narrower windows they go under the face, #controls-help-below) -->
-<div class="fixed top-4 left-4 z-40 flex flex-col items-start gap-6">
+<header aria-label="Link and controls" class="fixed top-4 left-4 z-40 flex flex-col items-start gap-6">
+  <h1 class="sr-only">Grey Area</h1>
   <div id="link" data-state="wait" class="group flex items-center gap-2 text-sm text-muted-foreground">
     <span class="relative flex size-2">
-      <span class="absolute hidden size-full rounded-full bg-green-400 opacity-75 group-data-[state=ok]:inline-flex group-data-[state=ok]:animate-ping"></span>
+      <span class="absolute hidden size-full rounded-full bg-green-400 opacity-75 group-data-[state=ok]:inline-flex group-data-[state=ok]:motion-safe:animate-ping"></span>
       <span class="relative inline-flex size-2 rounded-full bg-amber-500 group-data-[state=ok]:bg-green-500 group-data-[state=error]:bg-destructive"></span>
     </span>
-    <span id="status" class="sr-only md:not-sr-only">loading</span>
+    <span id="status" role="status" class="sr-only md:not-sr-only">loading</span>
   </div>
   <div id="controls-help" class="hidden xl:block"></div>
-</div>
+</header>
 <main>
   <div id="audio-alert" role="alert" hidden></div>
   <div id="device"></div>
   <div id="grid-wrap" hidden><div id="grid"></div></div>
   <div id="arc-wrap" hidden><svg id="arc" role="img" aria-label="virtual arc"></svg></div>
   <div id="controls-help-below" class="xl:hidden"></div>
-  <div id="files" hidden><span id="files-note"></span></div>
+  <div id="files" hidden><span id="files-note" role="status"></span></div>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>
