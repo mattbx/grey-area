@@ -50,7 +50,8 @@ import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { screenCanvas } from "@/face";
 import { onGrid, setGridSize, type GridState } from "@/grid";
-import { onArc, setArcPush, setArcSize, type ArcState } from "@/arc";
+import { onArc, setArcFine, setArcPush, setArcSize, type ArcState } from "@/arc";
+import { FINE_DEFAULT, FINE_PRESETS, isFine, type Fine } from "@/wheel-accel";
 import { forPageUI } from "@/keys";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
 import { ControlsHelp } from "./controls-help";
@@ -168,6 +169,7 @@ export function ControlBar() {
   const [grid, setGrid] = useState<GridState>({ size: 0 });
   const [arc, setArc] = useState<ArcState>({ size: 0 });
   const [push, setPush] = useState("each");
+  const [fine, setFine] = useState<Fine>(FINE_DEFAULT);
   const [restarting, setRestarting] = useState(false);
   // a restart is easy to click by mistake, so each one asks first
   // (kept after closing, so the dialog's text doesn't empty while it fades out)
@@ -185,9 +187,10 @@ export function ControlBar() {
   useEffect(() => {
     getInfo().then(setInfo);
     const offGrid = onGrid(setGrid);
-    const offArc = onArc((s, p) => {
+    const offArc = onArc((s, p, f) => {
       setArc(s);
       setPush(p);
+      setFine(f);
     });
     return () => {
       offGrid();
@@ -292,6 +295,16 @@ export function ControlBar() {
             <DropdownMenuLabel>Push</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={push} onValueChange={setArcPush}>
               {PUSH.map((p) => (
+                <DropdownMenuRadioItem key={p.value} value={p.value}>
+                  {p.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            {/* how much less a slow scroll turns a ring; fast scrolling is the same in all */}
+            <DropdownMenuLabel>Fine control (slow scrolling)</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={fine} onValueChange={(v) => isFine(v) && setArcFine(v)}>
+              {FINE_PRESETS.map((p) => (
                 <DropdownMenuRadioItem key={p.value} value={p.value}>
                   {p.label}
                 </DropdownMenuRadioItem>

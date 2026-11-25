@@ -19,6 +19,16 @@ function Keys({ codes }: { codes: string[] }) {
   );
 }
 
+/** Alt and a scroll, for turning an arc ring finely (Mac keyboards call Alt Option) */
+const ALT = /Mac|iPhone|iPad/.test(navigator.platform) ? "Option" : "Alt";
+function AltScroll() {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Kbd>{ALT}</Kbd> scroll
+    </span>
+  );
+}
+
 /** Shift and a click, for latching */
 function ShiftClick() {
   return (
@@ -69,7 +79,10 @@ export function ControlsHelp({ grid, arc, push }: { grid: boolean; arc: boolean;
       ["Click the middle", "Push"],
       [<ShiftClick />, "Latch the push"],
     ];
-    sections.push(["Arc", [["Scroll or drag", "Turn a ring"], ...(push === "none" ? [] : pushRows)]]);
+    sections.push([
+      "Arc",
+      [["Scroll or drag", "Turn a ring"], [<AltScroll />, "Turn it finely"], ...(push === "none" ? [] : pushRows)],
+    ]);
   }
 
   return (

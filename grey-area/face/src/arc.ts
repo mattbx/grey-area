@@ -8,21 +8,27 @@
 //   POST /api/arc/enc?n=&d=   encoder n (0-based) turned by d ticks, 1024 to a full turn
 //   POST /api/arc/key?n=&z=   encoder n's push key down or up
 // A ring turns with the scroll wheel or trackpad over it (the same way round as the face's
-// knobs), or by dragging around it, which follows the pointer's angle one to one. Clicking
+// knobs), or by dragging around it, which follows the pointer's angle one to one. Scrolling
+// slowly turns it less (the arc menu's "Fine control", wheel-accel.ts), and holding Alt (Option)
+// finer still; ?wheel=1 shows each scroll event and what it turned (wheel-readout.ts). Clicking
 // the middle of a ring pushes it; shift-click latches the push. Arcs differ in their keys, so
 // "push" in the control bar's arc menu picks one: each ring (the 2011 arc, keys 1-4), one key
 // (the 2025 arc, key 1 whichever middle is clicked) or none (the 2012, 2016 and 2019 arcs).
 // Shown only when the page is served by face-server.py; the control bar's arc menu picks the
-// size and shows the state (src/bar/). The size and push picked last are remembered in this
-// browser.
+// size and shows the state (src/bar/). The size, push and fine control picked last are
+// remembered in this browser.
+
+import { ALT_GAIN, FINE_DEFAULT, WheelAccel, fineGain, gain, isFine, type Fine } from "./wheel-accel";
+import { wheelReadout } from "./wheel-readout";
 
 const HEADERS = { "X-Grey-Area": "1" };
 const STORE = "ga-arc-size";
 const PUSH_STORE = "ga-arc-push";
 const PUSH_MODES = ["each", "one", "none"];
+const FINE_STORE = "ga-arc-fine";
 const WIDTH: Record<number, number> = { 2: 380, 4: 760 }; // px at most, as wide as the grid 64 and 128
 const TICKS = 1024; // a real arc's encoders: ticks per turn
-const TICKS_PER_PX = 1; // scroll: about a full turn per 1000 px, close to the face's knobs
+const TICKS_PER_PX = 1; // fast scroll: about a full turn per 1000 px, close to the face's knobs
 const CELL = 100; // each ring's square in the SVG
 const R_LED_IN = 29; // each LED is a thin rounded bar pointing out from the middle,
 const R_LED_OUT = 39; // from this radius to this one, as on a real arc
@@ -39,9 +45,12 @@ let caps: SVGElement[] = [];
 let shown: number[] = [];
 let restored = false;
 let push = "each";
+let fine: Fine = FINE_DEFAULT;
 try {
   const p = localStorage.getItem(PUSH_STORE);
   if (p && PUSH_MODES.includes(p)) push = p;
+  const f = localStorage.getItem(FINE_STORE);
+  if (isFine(f)) fine = f;
 } catch { /* private window */ }
 
 function post(path: string) {
@@ -91,6 +100,11 @@ function locate(e: PointerEvent | WheelEvent) {
   return { n, angle: Math.atan2(dx, -dy), dist: Math.hypot(dx, dy) };
 }
 
+// each ring keeps its own scroll speed, so turning one doesn't speed up the next
+const accels: WheelAccel[] = [];
+const readout = wheelReadout();
+let lastWheel = -Infinity;
+
 svg.addEventListener(
   "wheel",
   (e) => {
@@ -99,7 +113,16 @@ svg.addEventListener(
     e.preventDefault();
     // deltaMode 1 is lines, 2 is pages: turn both into pixels (as face.ts does)
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 16 * 20 : 1;
-    turn(at.n, -e.deltaY * scale * TICKS_PER_PX);
+    const px = -e.deltaY * scale;
+    const accel = (accels[at.n] ??= new WheelAccel());
+    let out = accel.step(px, e.timeStamp, fineGain(fine));
+    if (e.altKey) out *= ALT_GAIN;
+    turn(at.n, out * TICKS_PER_PX);
+    if (readout) {
+      const g = gain(accel.speed, fineGain(fine)) * (e.altKey ? ALT_GAIN : 1);
+      readout({ mode: e.deltaMode, deltaY: e.deltaY, dt: e.timeStamp - lastWheel, speed: accel.speed, gain: g, ticks: out * TICKS_PER_PX });
+      lastWheel = e.timeStamp;
+    }
   },
   { passive: false },
 );
@@ -133,6 +156,12 @@ function releaseAll() {
 /** which key a click in ring n's middle presses, or -1 for none */
 function keyFor(n: number) {
   return push === "none" ? -1 : push === "one" ? 0 : n;
+}
+
+function setFine(f: Fine) {
+  fine = f;
+  try { localStorage.setItem(FINE_STORE, f); } catch { /* private window */ }
+  tell();
 }
 
 function setPush(mode: string) {
@@ -246,21 +275,21 @@ interface ArcState {
   levels?: string;
 }
 
-// for the control bar (src/bar/): the latest state with the push mode, and the setters
-type ArcListener = (s: ArcState, push: string) => void;
+// for the control bar (src/bar/): the latest state with the push mode and fine control, and the setters
+type ArcListener = (s: ArcState, push: string, fine: Fine) => void;
 const listeners = new Set<ArcListener>();
 let latest: ArcState | null = null;
 
-/** calls back with each new arc state and push mode (and the latest now); returns an unsubscribe */
+/** calls back with each new arc state, push mode and fine control (and the latest now); returns an unsubscribe */
 export function onArc(l: ArcListener): () => void {
   listeners.add(l);
-  if (latest) l(latest, push);
+  if (latest) l(latest, push, fine);
   return () => listeners.delete(l);
 }
 function tell() {
-  if (latest) for (const l of listeners) l(latest, push);
+  if (latest) for (const l of listeners) l(latest, push, fine);
 }
-export { setSize as setArcSize, setPush as setArcPush, PUSH_MODES };
+export { setSize as setArcSize, setPush as setArcPush, setFine as setArcFine, PUSH_MODES };
 export type { ArcState };
 
 function draw(s: ArcState) {
