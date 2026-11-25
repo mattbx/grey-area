@@ -6,8 +6,7 @@ work. Each one is listed here, so that a rebase knows why the change is there, a
 can be offered to monome later (the maintainer's call). Each fix is marked `grey-area:` in a
 comment where it is.
 
-Add an entry in the same commit as the fix. If you find a bug and don't fix it, list it under
-"Found, not fixed".
+Add an entry in the same commit as the fix.
 
 ## Fixed here
 
@@ -45,27 +44,3 @@ Add an entry in the same commit as the fix. If you find a bug and don't fix it, 
   "stack-use-after-scope" in `jack_port_register` (`Client.h:119`). With the fix it registers all
   16 ports with the right names.
 - **Fix:** keep the string in a local until the port is registered.
-
-## Found, not fixed
-
-### softcut-lib: fade curves built from fields that haven't been set yet
-
-- **Where:** `crone/softcut/softcut-lib/src/FadeCurves.cpp`, `FadeCurves::init()`. It is in the
-  softcut-lib submodule (monome/softcut-lib), so it can't be fixed without changing that
-  submodule.
-- **Bug:** `FadeCurves.h` gives none of its fields a default value, and every setter that
-  `init()` calls rebuilds a curve straight away. The first, `setPreShape()`, builds the pre-fade
-  curve from `preWindowMinFrames` and `preWindowRatio` before either is set. The second,
-  `setRecShape()`, builds the rec-fade curve from `recDelayMinFrames` and `recDelayRatio` before
-  either is set. With garbage in them, both `calcPreFade()` and `calcRecFade()` write past their
-  1001-float stack buffers, and `calcRecFade()`'s `n - ndr` wraps around.
-- **Seen:** only under AddressSanitizer, which fills new heap memory with 0xbe (crone stopped at
-  `FadeCurves.cpp:100`). It can't go wrong in crone today: the curves sit inside the engine
-  object, about 19 MB (`sizeof(softcut::Softcut<6>)` = 18930000), made once at crone's start, and an
-  allocation that size gets fresh pages from the system on glibc and macOS (from how their
-  allocators work, not measured), which are always zeroed. With zeros in
-  the fields, the curves come out right. It would show if softcut were built somewhere smaller
-  or reused memory.
-- **Possible fix:** give all six fields (both shapes, both ratios, both minimum frame counts)
-  default values in `FadeCurves.h`, or assign them before `init()` calls the first setter.
-  Reordering the setters alone wouldn't do it, since each one rebuilds a curve.
