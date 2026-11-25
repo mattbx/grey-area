@@ -133,8 +133,6 @@ interface Confirm {
   path: string;
 }
 
-const RESTART_NOTE = "norns saves its state first. The screen goes blank for a few seconds while it starts again.";
-
 const HELP_STORE = "ga-controls-help";
 
 /** whether the controls help shows: on until it is turned off, then remembered in this browser */
@@ -257,7 +255,7 @@ export function ControlBar() {
             onClick={() =>
               ask({
                 title: "Restart Grey Area?",
-                description: RESTART_NOTE,
+                description: "norns saves first.",
                 action: "Restart",
                 path: "/api/restart",
               })
@@ -315,8 +313,8 @@ export function ControlBar() {
               onValueChange={(v) =>
                 v !== info.mic &&
                 ask({
-                  title: `Turn the microphone ${v} and restart?`,
-                  description: `Grey Area restarts to ${v === "on" ? "open" : "close"} the microphone. ${RESTART_NOTE}`,
+                  title: `Turn the mic ${v}?`,
+                  description: "Grey Area restarts to apply it.",
                   action: "Restart",
                   path: `/api/mic?on=${v === "on" ? 1 : 0}`,
                 })
