@@ -3,6 +3,7 @@
 Gotchas we hit and the rule each one taught, so nobody finds them twice. Each is "when you do
 X, do Y, because Z", with the evidence. Add one in the same commit as the fix that needed it.
 Diary entries and things the code already says don't belong here.
+Bugs in stock norns itself that we fix (or found and left) are listed in `upstream-bugs.md`.
 
 ## Processes, start and stop
 
@@ -189,6 +190,14 @@ Diary entries and things the code already says don't belong here.
   at boot whose engine hangs would otherwise make every load in the sweep look hung.
 - **When something breaks, reproduce it in the cloud first and run the null case there**
   (Benjolis hung the same way without sc3-plugins before the fix was trusted).
+
+- **When a compiler warns about upstream code (`-Wdangling-gsl` in crone's Client.h), check it
+  with AddressSanitizer before calling it harmless.** Build into its own waf out dir with gcc and
+  `-fsanitize=address` (clang's ASan runtime isn't installed in the cloud). ASan fills new heap
+  memory with 0xbe, which turns uninitialised reads into crashes: crone's ASan run first stopped
+  in softcut-lib's FadeCurves. `ASAN_OPTIONS=max_malloc_fill_size=0` steps past that one to find
+  the next. Configuring another out dir rewrites waf's lock file, so configure your usual out dir
+  again afterwards.
 
 ## The face window
 
