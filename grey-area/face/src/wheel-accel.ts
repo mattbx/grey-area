@@ -41,7 +41,7 @@ export const FINE_PRESETS = [
   { value: "strong", label: "Strong", fine: 0.1 },
 ] as const;
 export type Fine = (typeof FINE_PRESETS)[number]["value"];
-export const FINE_DEFAULT: Fine = "medium";
+export const FINE_DEFAULT: Fine = "strong"; // the maintainer's pick on a trackpad, 2026-11-25
 
 export function isFine(v: unknown): v is Fine {
   return FINE_PRESETS.some((p) => p.value === v);
