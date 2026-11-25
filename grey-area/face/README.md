@@ -3,11 +3,38 @@
 The norns face in a browser window: the screen shows what matron sends the OLED, and the keys and encoders are clickable. It talks to matron over a local WebSocket, so the same page will later sit inside a native Mac (or iPad) window unchanged.
 
 ```
-grey-area/phase0/run-norns-mac.sh       # also serves this folder on http://127.0.0.1:5557
+grey-area/phase0/run-norns-mac.sh       # builds the page if needed, serves it on http://127.0.0.1:5557
 open http://127.0.0.1:5557              # ?skin=<folder> picks another skin
 ```
 
-Any static server works (`python3 -m http.server 5557 --bind 127.0.0.1` in this folder), without the files bar. The page can't be opened as a `file://` URL, because it fetches the skin.
+Any static server works on the built page (`python3 -m http.server 5557 --bind 127.0.0.1` in `dist/`), without the files bar. The page can't be opened as a `file://` URL, because it fetches the skin.
+
+## Building the page
+
+The page is TypeScript, built with [Vite](https://vite.dev) into `dist/`, which the run script's face server serves. It needs Node.js 22.12 or later and pnpm (`brew install node pnpm` on a Mac). The run script builds it at start or restart when `dist/` is missing or older than any source, so after a `git pull` nothing else is needed. By hand, in this folder:
+
+```
+pnpm install            # once, and when pnpm-lock.yaml changes
+pnpm build              # writes dist/
+pnpm dev                # live-reloading page on http://localhost:5173, /api/ passed to the face server on 5557
+pnpm typecheck          # tsc, strict
+pnpm test               # Vitest: the light model against numbers worked out by hand
+```
+
+CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and build on every pull request. `dist/` and `node_modules/` are never committed.
+
+| Where | What |
+| --- | --- |
+| `index.html` | the page's markup |
+| `src/main.ts` | the one entry: the styles, then each part below, one at a time in this order, so one that fails doesn't stop the rest |
+| `src/face.ts` | the skin, the screen canvas, the keys and encoders, the link to matron |
+| `src/light.ts` | levels to light (see "Light") |
+| `src/files.ts`, `src/status.ts` | the files bar and the sound-stopped banner |
+| `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
+| `src/style.css` | all the styles |
+| `public/skins/` | the skins, copied into `dist/skins/` as they are |
+
+The screen, the light model, the link and the grid and arc drawing are plain TypeScript working on the page directly, so the screen stays exact whatever UI is later built around them.
 
 ## Controls
 
@@ -20,7 +47,7 @@ The real knobs have no marker, so each encoder shows only a small dimple in its 
 
 ## Files
 
-Under the controls is a files bar (`files.js`), shown only when the page is served by the run script's `grey-area/mac/face-server.py`:
+Under the controls is a files bar (`src/files.ts`), shown only when the page is served by the run script's `grey-area/mac/face-server.py`:
 
 - **Drop sound files anywhere on the window** (wav, aiff, flac, ogg) and they are saved into your folder's `audio/`, where TAPE's and scripts' file browsers find them. A file never replaces one already there: a number is added (`kick 2.wav`). If a file isn't 48 kHz the bar says so, because softcut and TAPE play files at their own rate, as on the device. mp3 is left out because the device's libsndfile can't read it.
 - **open: your folder · audio · tapes** opens them in Finder (macOS only; elsewhere the links aren't shown).
@@ -29,11 +56,11 @@ The server's `/api/` answers only the face page itself: the Host must be `127.0.
 
 ## When the sound stops
 
-If jackd quits while Grey Area runs (most often because its output device changed sample rate under it), a red banner above the face says so, until the next start: there is no sound, engines won't load and scripts may hang at init, while the screen carries on. `status.js` asks the face server's `/api/status` every 2 s; `grey-area/mac/jack-watch.sh` writes what it reports. SYSTEM > RESTART brings the sound back. With any other static server nothing shows.
+If jackd quits while Grey Area runs (most often because its output device changed sample rate under it), a red banner above the face says so, until the next start: there is no sound, engines won't load and scripts may hang at init, while the screen carries on. `src/status.ts` asks the face server's `/api/status` every 2 s; `grey-area/mac/jack-watch.sh` writes what it reports. SYSTEM > RESTART brings the sound back. With any other static server nothing shows.
 
 ## Virtual grid
 
-Under the files bar, **virtual grid: off · 64 · 128 · 256** puts a monome grid under the norns (`grid.js`), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.
+Under the files bar, **virtual grid: off · 64 · 128 · 256** puts a monome grid under the norns (`src/grid.ts`), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.
 
 - Click and hold a key to press it; shift-click latches a key down (click again to let go), so one mouse can hold several. Touch screens press several keys at once. Leaving the window lets go of held keys.
 - 16 brightness levels and `led/intensity` (`g:intensity`) are drawn; level 1 still shows. The colours are guesses, not matched to a real grid.
@@ -43,7 +70,7 @@ How: face-server.py runs the grid as a serialosc device (`grey-area/mac/serialos
 
 ## Virtual arc
 
-Under the grid bar, **virtual arc: off · 2 · 4** puts a monome arc under the norns (`arc.js`), the same way: scripts see "monome arc 2/4 virtual" in `arc.devices`, on the first free arc port, and it can be on together with the virtual grid. Its rings draw 64 LEDs each as thin rounded bars pointing out from the middle, like a real arc's, LED 0 at the top counting clockwise, with the same levels and colours as the grid.
+Under the grid bar, **virtual arc: off · 2 · 4** puts a monome arc under the norns (`src/arc.ts`), the same way: scripts see "monome arc 2/4 virtual" in `arc.devices`, on the first free arc port, and it can be on together with the virtual grid. Its rings draw 64 LEDs each as thin rounded bars pointing out from the middle, like a real arc's, LED 0 at the top counting clockwise, with the same levels and colours as the grid.
 
 - **Turn a ring** with the scroll wheel or a trackpad over it, the same way round as the face's knobs (about a full turn per 1000 px of scroll), or by dragging around it, which follows the pointer's angle one to one. A turn is 1024 ticks, as on a real arc.
 - **Push a ring** by clicking its middle; shift-click latches the push. Arcs differ in their keys, so **push: each ring · one key · none** on the bar picks which arc it acts like: each ring is the 2011 arc (a key in each encoder, keys 1-4, the default), one key is the 2025 arc (any middle sends key 1), none is the 2012, 2016 and 2019 arcs (no keys; the middle turns like the rest). The choice is remembered in the browser. Editions per monome's norns study 4b.
@@ -64,11 +91,11 @@ Frames come from the ssd1322 driver, so matron must be built **without** `--desk
 
 ## Light
 
-`light.js` turns levels into light: the gray table (gamma) and contrast as the SSD1322 datasheet describes them, then sRGB. Two numbers in it are choices, not measurements: `EXPOSURE` (default contrast puts a full level just under white) and `GLOW` (level 1 still glows from pre-charge; raised from 0.004 to 0.03 on 2026-11-24 because awake's level-1 lines were invisible here but clear on the reference norns; `?glow=0.05` on the page tries another value, for matching the device by eye). Both get calibrated against photos of the reference norns (`scenarios/photo.json`). Pre-charge (`screen.brightness`, SYSTEM > DISPLAY brightness) isn't modelled yet: the frame carries it, but until the photos show how much it dims, changing it does nothing here while the device dims. `node test-light.mjs` checks the model against numbers worked out by hand.
+`src/light.ts` turns levels into light: the gray table (gamma) and contrast as the SSD1322 datasheet describes them, then sRGB. Two numbers in it are choices, not measurements: `EXPOSURE` (default contrast puts a full level just under white) and `GLOW` (level 1 still glows from pre-charge; raised from 0.004 to 0.03 on 2026-11-24 because awake's level-1 lines were invisible here but clear on the reference norns; `?glow=0.05` on the page tries another value, for matching the device by eye). Both get calibrated against photos of the reference norns (`scenarios/photo.json`). Pre-charge (`screen.brightness`, SYSTEM > DISPLAY brightness) isn't modelled yet: the frame carries it, but until the photos show how much it dims, changing it does nothing here while the device dims. `pnpm test` checks the model against numbers worked out by hand.
 
 ## Skins
 
-A skin is a folder in `skins/` holding an SVG and `skin.json`:
+A skin is a folder in `public/skins/` holding an SVG and `skin.json`:
 
 ```json
 {
@@ -87,6 +114,6 @@ Everything is in the SVG's own coordinates. The page lays the screen canvas and 
 ### Updating the black art
 
 1. Export the Figma frame as SVG at 1575 x 1030, 1 unit = 0.1 mm, with the body's top-left at (1, 15) and the jacks above it from y = 0. Keep that frame size and the body where it is, and nothing else needs to change.
-2. Save it over `skins/black/norns-black.svg`. Keep the glass fill `#000000` (set it in Figma, or change it in the file).
+2. Save it over `public/skins/black/norns-black.svg`. Keep the glass fill `#000000` (set it in Figma, or change it in the file).
 3. If a key, an encoder or the glass moved, update `skin.json` to match: each control's `cx`, `cy` is its circle's centre, `r` the outer edge of the key's gap in the shell (48) or, for an encoder, just inside its gap (72, which keeps the turn marker on the knob's top). The screen sits 24 units inside the glass at the left and 18 at the top.
 4. Open the page with `?hits=1` and check each red circle sits on its control and the screen canvas inside the glass, then take before and after screenshots for the PR.

@@ -5,13 +5,13 @@ run-norns-mac.sh runs it in place of `python3 -m http.server`:
 
   face-server.py <port> <face folder> <user folder> [audio status file]
 
-It serves the face folder as static files, as before, and adds a small API under /api/
-for the page's files bar (grey-area/face/files.js):
+It serves the face folder (the built page, grey-area/face/dist) as static files, and adds a
+small API under /api/ for the page's files bar (grey-area/face/src/files.ts):
 
   GET  /api/info              {"audio": true, "open": true/false}
   GET  /api/status            {"audio": "stopped", "at": "HH:MM:SS"} once JACK has stopped on
                               its own (grey-area/mac/jack-watch.sh writes the status file),
-                              else {"audio": "on"}; the page shows a banner from it (status.js)
+                              else {"audio": "on"}; the page shows a banner from it (status.ts)
   POST /api/audio?name=FILE   the request body is a sound file; it is saved as
                               <user folder>/audio/FILE (never over an existing file: a
                               number is added) and the answer says where, and its sample
@@ -19,7 +19,7 @@ for the page's files bar (grey-area/face/files.js):
   POST /api/open?what=WHAT    opens the user folder (WHAT=folder), its audio folder
                               (audio) or tapes (tape) in Finder; macOS only
 
-and the face window's virtual grid and arc (grey-area/face/grid.js, arc.js):
+and the face window's virtual grid and arc (grey-area/face/src/grid.ts, arc.ts):
 
   GET  /api/grid/events       a live stream (server-sent events) of the grid: whether it is
                               on, its size and its LED level (0-15) per key, sent on change
@@ -297,7 +297,7 @@ class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
         if not self.path.startswith("/api/"):
             # the page's own files change with each git pull: the browser asks every time and
-            # gets a 304 when nothing changed, rather than keeping an old grid.js for hours
+            # gets a 304 when nothing changed, rather than keeping an old page for hours
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 

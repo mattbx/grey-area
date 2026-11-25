@@ -99,6 +99,32 @@ jobs:
       - name: luacheck
         run: luacheck lua/ --codes
 
+  face:
+    # the face window's page (grey-area/face): TypeScript, built by Vite into dist/, which
+    # face-server.py serves. The same three commands the face README lists.
+    name: face page
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: grey-area/face
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6 # the version in package.json's packageManager
+        with:
+          package_json_file: grey-area/face/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: grey-area/face/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: typecheck
+        run: pnpm typecheck
+      - name: tests (the light model)
+        run: pnpm test
+      - name: build
+        run: pnpm build
+
   checks:
     name: format and our tools
     runs-on: ubuntu-24.04
@@ -114,8 +140,6 @@ jobs:
             echo "clang-format changed the files above: run ./clang-format.sh and commit the result"
             exit 1
           fi
-      - name: face page light model
-        run: node grey-area/face/test-light.mjs
       - name: python tools parse
         run: python3 -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' $(git ls-files 'grey-area/*.py')
       - name: shell scripts parse

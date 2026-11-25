@@ -187,7 +187,7 @@ Diary entries and things the code already says don't belong here.
   with curl: no header, another Origin and another Host each give 403. (A4)
 
 - **When a dim element shows on the device but not in the face, suspect the light model before
-  the frame.** The frame's levels are exact (0 px against the device); only `light.js` turns
+  the frame.** The frame's levels are exact (0 px against the device); only `light.ts` turns
   them into light, and level 1 is nothing but the pre-charge `GLOW`, a guess. At 0.004 awake's
   level-1 lines were near black (13/255); 0.03 gives 48/255. Photos of the device settle it.
 - **When a page element uses the `hidden` attribute, make sure no CSS `display` rule beats it.**
@@ -209,6 +209,14 @@ Diary entries and things the code already says don't belong here.
   build, restart) never ran; `/api/info` without `"grid"` showed it. face-server.py now sends
   `Cache-Control: no-cache` for the page's files anyway, so a reload always revalidates. Write
   instructions to run from the repo folder, without a `cd` to a guessed path. (C1)
+
+- **When comparing face screenshots across two builds of the page, let it settle before each
+  shot: about 1.5 s after the frame arrives, then two animation frames.** At 0.5 s, about 12 px
+  of the art's SVG edges came out 1-3 levels apart in one phone-width shot per run of the Vite
+  build (twice even between two runs of the same build), while the old page happened to be
+  steady. With the longer wait, 3 runs of 21 shots each matched the old page to 0 px. A
+  stand-in matron (a WebSocket on 5558 sending one fixed frame on "h") and the real
+  face-server.py give the page everything but norns. (Vite PR)
 
 ## Checking against the device
 

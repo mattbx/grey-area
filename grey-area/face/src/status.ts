@@ -1,15 +1,14 @@
-// @ts-check
-// status.js - a banner on the face window when Grey Area's sound has stopped.
+// status.ts - a banner on the face window when Grey Area's sound has stopped.
 //
 // When jackd quits on its own (most often its output device changed sample rate under it),
 // crone, softcut and the engines have no sound, engines stop loading and scripts hang at init,
 // while the screen keeps going as if nothing happened. grey-area/mac/jack-watch.sh notices and
 // the run script's face server (grey-area/mac/face-server.py) reports it on /api/status; this
 // polls that every 2 s and shows the banner until the next start. Served by any other static
-// server, /api/status doesn't answer and nothing shows. Like files.js, it never sends norns
+// server, /api/status doesn't answer and nothing shows. Like files.ts, it never sends norns
 // events, so the norns stays exact.
 
-const banner = /** @type {HTMLElement} */ (document.getElementById("audio-alert"));
+const banner = document.getElementById("audio-alert") as HTMLElement;
 const POLL_MS = 2000;
 
 async function check() {
