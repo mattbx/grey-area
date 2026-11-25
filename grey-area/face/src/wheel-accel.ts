@@ -11,17 +11,26 @@
 // before, so the top speed doesn't change), with an S-shaped ramp between so there is no step to
 // feel. fine = 1 is off: every event passes through unchanged.
 //
-// Speed is a running rate of scroll in px/s: each event adds its pixels, and the total leaks away
-// with a time constant of TAU_MS. That works whatever the gap between events (even 0 ms, when the
-// browser hands over two at once), and after a pause it has leaked away, so each new gesture
-// starts fine. The event's own pixels count towards the speed it is scaled by.
+// Speed (px/s) is the lower of two estimates, because each one reads too high in one case:
+// - a running rate: each event adds its pixels and the total leaks away with a time constant of
+//   TAU_MS. It copes with any gap (even 0 ms, when the browser hands over two events at once),
+//   but an event on its own reads as its pixels over TAU_MS, so a mouse wheel's big notches would
+//   always look fast, however slowly the wheel turns.
+// - this event's pixels over the time since the last one (at least DT_MIN_MS). Right for sparse
+//   notches, but jumpy when events bunch up.
+// The first event after a pause reads as slow by the second estimate, so each new gesture starts
+// fine. The event's own pixels count towards the speed it is scaled by.
+//
+// A trackpad flick's momentum tail slows through the ramp too, so a flick coasts a little less
+// far than before (the fast part of it is unchanged).
 //
 // SLOW, FAST and TAU_MS are first guesses, to be tuned from real deltas (?wheel=1 shows them).
 // No DOM here, so wheel-accel.test.ts can check it with plain numbers.
 
 export const SLOW = 150; // px/s: at or below this the gain is `fine`
 export const FAST = 1500; // px/s: at or above this the gain is 1
-export const TAU_MS = 50; // how quickly the speed forgets earlier events
+export const TAU_MS = 50; // how quickly the running rate forgets earlier events
+export const DT_MIN_MS = 8; // the shortest gap the per-event rate believes
 export const ALT_GAIN = 0.1; // holding Alt (Option) scales a turn down this much more
 
 /** the arc menu's choices: the gain at slow speeds */
@@ -61,10 +70,11 @@ export function gain(speed: number, fine: number): number {
 export class WheelAccel {
   private rate = 0; // px per ms
   private last = -Infinity; // ms, the last event's timeStamp
+  private latest = 0; // the speed after the last event, px/ms
 
   /** the speed after the last event, px/s */
   get speed(): number {
-    return this.rate * 1000;
+    return this.latest * 1000;
   }
 
   /**
@@ -75,6 +85,7 @@ export class WheelAccel {
     const dt = Math.max(0, t - this.last);
     this.last = t;
     this.rate = this.rate * Math.exp(-dt / TAU_MS) + Math.abs(px) / TAU_MS;
+    this.latest = Math.min(this.rate, Math.abs(px) / Math.max(dt, DT_MIN_MS));
     return px * gain(this.speed, fine);
   }
 }

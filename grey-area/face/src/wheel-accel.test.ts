@@ -62,10 +62,20 @@ describe("WheelAccel", () => {
   });
 
   test("a lone slow nudge is scaled by fine", () => {
-    // 2 px on its own: speed 2 / 50 ms = 40 px/s, under SLOW, so 2 * 0.25
+    // 2 px with nothing before it: the per-event rate is 2 px over forever, 0 px/s, so 2 * 0.25
     const a = new WheelAccel();
     expect(a.step(2, 1000, 0.25)).toBe(0.5);
-    expect(a.speed).toBe((2 / TAU_MS) * 1000);
+    expect(a.speed).toBe(0);
+  });
+
+  test("a mouse wheel's big notches read at their real speed", () => {
+    // 100 px every 250 ms is 400 px/s (the running rate alone would say 100 / 50 ms = 2000).
+    // t = (400 - 150) / 1350 = 0.1852, smoothstep 0.0902, gain 0.25 + 0.75 * 0.0902 = 0.3176
+    const a = new WheelAccel();
+    let out = 0;
+    for (let i = 0; i < 5; i++) out = a.step(100, i * 250, 0.25);
+    expect(a.speed).toBeCloseTo(400, 6);
+    expect(out).toBeCloseTo(31.76, 2);
   });
 
   test("the sign is kept", () => {
@@ -79,9 +89,11 @@ describe("WheelAccel", () => {
     const a = new WheelAccel();
     const out: number[] = [];
     for (let i = 0; i < 20; i++) out.push(a.step(20, i * 10, 0.25));
-    expect(out[0]).toBeLessThan(20); // the first event alone is 400 px/s
+    expect(out[0]).toBe(5); // the first event of a gesture reads as slow: 20 * 0.25
     const r = Math.exp(-10 / TAU_MS);
-    expect(a.speed).toBeCloseTo(((20 / TAU_MS) * (1 - r ** 20)) / (1 - r) * 1000, 6);
+    // the per-event rate is 20 px / 10 ms = 2000 px/s, under that, so it is the one used
+    expect(((20 / TAU_MS) * (1 - r ** 20)) / (1 - r) * 1000).toBeGreaterThan(2000);
+    expect(a.speed).toBe(2000);
     for (const v of out.slice(6)) expect(v).toBe(20);
   });
 
@@ -96,6 +108,7 @@ describe("WheelAccel", () => {
     a.step(3, 500, 0.25);
     const v = a.step(3, 500, 0.25);
     expect(Number.isFinite(v)).toBe(true);
+    // the running rate (6 px / 50 ms) is under the per-event one (3 px / 8 ms)
     expect(a.speed).toBe((6 / TAU_MS) * 1000);
   });
 });
