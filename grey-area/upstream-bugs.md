@@ -53,12 +53,15 @@ Add an entry in the same commit as the fix. If you find a bug and don't fix it, 
 - **Where:** `crone/softcut/softcut-lib/src/FadeCurves.cpp`, `FadeCurves::init()`. It is in the
   softcut-lib submodule (monome/softcut-lib), so it can't be fixed without changing that
   submodule.
-- **Bug:** `init()` calls `setPreShape()` first. That builds the pre-fade curve from
-  `preWindowMinFrames` and `preWindowRatio`, which are set only on the next lines and aren't
-  initialised before that. When they hold garbage, `calcPreFade()` writes past its 1001-float
-  stack buffer.
+- **Bug:** `FadeCurves.h` gives none of its fields a default value, and every setter that
+  `init()` calls rebuilds a curve straight away. The first, `setPreShape()`, builds the pre-fade
+  curve from `preWindowMinFrames` and `preWindowRatio` before either is set. The second,
+  `setRecShape()`, builds the rec-fade curve from `recDelayMinFrames` and `recDelayRatio` before
+  either is set. With garbage in them, both `calcPreFade()` and `calcRecFade()` write past their
+  1001-float stack buffers, and `calcRecFade()`'s `n - ndr` wraps around.
 - **Seen:** only under AddressSanitizer, which fills new heap memory with 0xbe (crone stopped at
   `FadeCurves.cpp:100`). Fresh memory from the system is zeroed, which hides it. On reused heap
   memory it could corrupt crone's stack at start.
-- **Possible fix:** set the two fields before the shapes, or give them default values in
-  `FadeCurves.h`.
+- **Possible fix:** give all six fields (both shapes, both ratios, both minimum frame counts)
+  default values in `FadeCurves.h`, or assign them before `init()` calls the first setter.
+  Reordering the setters alone wouldn't do it, since each one rebuilds a curve.
