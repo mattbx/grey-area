@@ -61,8 +61,9 @@ Add an entry in the same commit as the fix. If you find a bug and don't fix it, 
   1001-float stack buffers, and `calcRecFade()`'s `n - ndr` wraps around.
 - **Seen:** only under AddressSanitizer, which fills new heap memory with 0xbe (crone stopped at
   `FadeCurves.cpp:100`). It can't go wrong in crone today: the curves sit inside the engine
-  object, about 19 MB (`sizeof(softcut::Softcut<6>)` = 18930000), which is big enough that glibc
-  and macOS both hand it fresh pages from the system, and those are always zeroed. With zeros in
+  object, about 19 MB (`sizeof(softcut::Softcut<6>)` = 18930000), made once at crone's start, and an
+  allocation that size gets fresh pages from the system on glibc and macOS (from how their
+  allocators work, not measured), which are always zeroed. With zeros in
   the fields, the curves come out right. It would show if softcut were built somewhere smaller
   or reused memory.
 - **Possible fix:** give all six fields (both shapes, both ratios, both minimum frame counts)
