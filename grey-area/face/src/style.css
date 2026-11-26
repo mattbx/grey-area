@@ -30,8 +30,16 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 #files-text[data-state="wait"] { color: var(--wait); }
 #files-text[data-state="warn"] { color: var(--wait); }
 #files-text[data-state="error"] { color: var(--err); }
-body.dropping main { outline: 2px dashed var(--ok); outline-offset: -10px; }
-body.dropping #files-text::after { content: "drop to add to audio/"; color: var(--ok); }
+/* while files are dragged over the window: a frame round the window itself (fixed, so it stays
+   inside the window however tall the page grows with the grid and arc), with its hint at the
+   bottom of the frame, always in view */
+body.dropping::before { content: ""; position: fixed; inset: 10px; z-index: 60; pointer-events: none;
+  border: 2px dashed var(--ok); border-radius: 8px; }
+/* on its own backing, since the grid or arc may sit under it */
+body.dropping::after { content: "Drop to add to audio"; position: fixed; bottom: 22px; left: 50%;
+  transform: translateX(-50%); z-index: 60; pointer-events: none; padding: 4px 12px;
+  border-radius: 6px; background: var(--bg); color: var(--ok);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
 [hidden] { display: none !important; }
 #grid-wrap { width: min(100%, var(--grid-w, 760px)); container-type: inline-size; }
 #grid { display: grid; grid-template-columns: repeat(var(--cols, 16), 1fr); gap: 1.1cqw;

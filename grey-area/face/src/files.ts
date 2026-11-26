@@ -19,9 +19,10 @@ const SOUND = /\.(wav|wave|aif|aiff|flac|ogg)$/i;
 // softcut and TAPE read files at their own rate, without converting (as on the device)
 const RATE = 48000;
 
-/** the line shows while there is something to say, or while files are dragged over */
+/** the line shows while there is something to say (the drop hint is the window frame's, in
+ * style.css, so it stays in view however tall the page is) */
 function show() {
-  bar.hidden = !note.textContent && !document.body.classList.contains("dropping");
+  bar.hidden = !note.textContent;
 }
 
 function say(text: string, state = "") {
@@ -38,9 +39,9 @@ async function api(path: string, init: RequestInit = {}) {
 
 async function upload(file: File) {
   const res = await api(`/api/audio?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
-  let text = `added ${res.saved}`;
+  let text = `Added ${res.saved}`;
   if (res.rate && res.rate !== RATE) {
-    text += ` (${res.rate / 1000} kHz: softcut scripts play it at the wrong speed; 48 kHz is safe)`;
+    text += ` (${res.rate / 1000} kHz, may play off-speed; use 48 kHz)`;
   }
   return { text, warn: !!(res.rate && res.rate !== RATE) };
 }
@@ -51,10 +52,7 @@ function setupDrop() {
   window.addEventListener("dragenter", (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    if (depth++ === 0) {
-      document.body.classList.add("dropping");
-      show();
-    }
+    if (depth++ === 0) document.body.classList.add("dropping");
   });
   window.addEventListener("dragover", (e) => {
     if (!hasFiles(e)) return;
@@ -66,7 +64,6 @@ function setupDrop() {
     if (--depth <= 0) {
       depth = 0;
       document.body.classList.remove("dropping");
-      show();
     }
   });
   window.addEventListener("drop", async (e) => {
@@ -78,23 +75,23 @@ function setupDrop() {
     const sounds = files.filter((f) => SOUND.test(f.name));
     const skipped = files.length - sounds.length;
     if (sounds.length === 0) {
-      say("only sound files (wav, aiff, flac, ogg) go in audio/", "error");
+      say("Sound files only (wav, aiff, flac, ogg)", "error");
       return;
     }
     const lines = [];
     let warn = false;
     for (const [i, f] of sounds.entries()) {
-      say(`adding ${f.name} (${i + 1} of ${sounds.length})...`, "wait");
+      say(`Adding ${f.name} (${i + 1} of ${sounds.length})`, "wait");
       try {
         const r = await upload(f);
         lines.push(r.text);
         warn = warn || r.warn;
       } catch (err) {
-        lines.push(`couldn't add ${f.name}: ${(err as Error).message}`);
+        lines.push(`Couldn't add ${f.name}: ${(err as Error).message}`);
         warn = true;
       }
     }
-    if (skipped) lines.push(`${skipped} not a sound file, left out`);
+    if (skipped) lines.push(`Skipped ${skipped} (${skipped === 1 ? "not a sound file" : "not sound files"})`);
     say(lines.join(" · "), warn ? "warn" : "ok");
   });
 }

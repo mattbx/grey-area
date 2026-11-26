@@ -85,7 +85,7 @@ function Block({ section }: { section: Section }) {
   return (
     <motion.div
       role="group"
-      aria-label={`${section.title} controls`}
+      aria-label={`${section.title} shortcuts`}
       inert={!present}
       layout="position"
       initial={{ opacity: 0, y: 8 }}
@@ -131,8 +131,8 @@ export function ControlsHelp({
     id: "norns",
     title: "norns",
     rows: [
-      [<Keys codes={keys} />, "Hold K1, K2, K3"],
-      ...[1, 2, 3].map((n): Row => [<Keys codes={enc(n)} />, `Turn E${n} left, right`]),
+      [<Keys codes={keys} />, "K1-K3"],
+      ...[1, 2, 3].map((n): Row => [<Keys codes={enc(n)} />, `Turn E${n}`]),
       ["Scroll or drag", "Turn a knob"],
       [<ShiftClick />, "Latch a key"],
     ],
@@ -151,7 +151,7 @@ export function ControlsHelp({
       title: "Arc",
       rows: [
         ["Scroll or drag", "Turn a ring"],
-        [<AltScroll />, "Turn it finely"],
+        [<AltScroll />, "Fine turn"],
         ...(push === "none"
           ? []
           : ([

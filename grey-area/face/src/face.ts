@@ -289,27 +289,29 @@ window.addEventListener("blur", releaseAll);
 // ---- link -----------------------------------------------------------
 
 /** the link line at the top left: its text, and its dot's colour (ok, wait or error). The text
- * is announced once per change and shimmers while it waits (live-text.ts) */
-function setStatus(text: string, state: string) {
+ * is announced once per change and shimmers while it waits (live-text.ts). It is one word, next
+ * to the logo; the hover text adds matron's address (and is all there is on narrow windows,
+ * where only the dot shows) */
+function setStatus(text: string, state: string, hover = `${text} - matron at ${URL_}`) {
   linkText(text, state);
-  link.title = text; // the text is hidden on narrow windows, where only the dot shows
+  link.title = hover;
   link.dataset.state = state;
 }
 
-/** true between a lost link and the next one: the line keeps saying "waiting" through the
- * retries, rather than flipping to "connecting" and back every second */
+/** true between a lost link and the next one: the line keeps saying "Reconnecting" through
+ * the retries, rather than flipping to "Connecting" and back every second */
 let retrying = false;
 
 function connect(face: Face) {
   const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
   const img = ctx.createImageData(W, H);
-  if (!retrying) setStatus(`connecting to matron (${URL_})`, "wait");
+  if (!retrying) setStatus("Connecting", "wait");
   // matron's socket is a nanomsg bus, which only answers this subprotocol
   ws = new WebSocket(URL_, "bus.sp.nanomsg.org");
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     retrying = false;
-    setStatus("linked to matron", "ok");
+    setStatus("Connected", "ok");
     // a key that was down when the link dropped never got its key up
     for (const n of stuck) send(`k ${n} 0`);
     stuck.clear();
@@ -332,14 +334,18 @@ function connect(face: Face) {
       keyEls[n]?.classList.remove("down");
     }
     retrying = true;
-    setStatus(`waiting for matron (${URL_}), retrying`, "wait");
+    setStatus("Reconnecting", "wait");
     setTimeout(() => connect(face), 1000);
   };
 }
 
 loadSkin()
   .then((face) => connect(face))
-  .catch((err) => setStatus(`can't load skin "${SKIN}": ${err}`, "error"));
+  .catch((err) => {
+    console.error(err);
+    // the line stays short; the hover text (and the console) has the details, not matron's address
+    setStatus(`Can't load skin "${SKIN}"`, "error", `Can't load skin "${SKIN}": ${err}`);
+  });
 
 // for the screenshot loop and tests
 Object.assign(window, { gaFace: { frames: () => frames, turn, press } });

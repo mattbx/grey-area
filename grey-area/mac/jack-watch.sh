@@ -22,12 +22,13 @@ AT=$(date '+%H:%M:%S')
 {
   echo "grey-area: ERROR: jackd stopped on its own at $AT, so Grey Area has no sound and engines won't load."
   echo "  Most often its output device's sample rate was changed under it (in Audio MIDI Setup, or by"
-  echo "  another app). SYSTEM > RESTART, or run-norns-mac.sh restart, brings the sound back."
+  echo "  another app). Restart in the face's control bar, SYSTEM > RESTART, or run-norns-mac.sh restart"
+  echo "  brings the sound back."
 } >> "$WE/logs/jack.log"
 printf '{"audio": "stopped", "at": "%s"}\n' "$AT" > "$WE/audio-status.json.tmp" \
   && mv -f "$WE/audio-status.json.tmp" "$WE/audio-status.json"
 if [ "$(uname)" = Darwin ]; then
-  osascript -e 'display notification "JACK stopped, so there is no sound. SYSTEM > RESTART brings it back." with title "Grey Area"' \
+  osascript -e 'display notification "Sound stopped. Restart Grey Area to bring it back." with title "Grey Area"' \
     > /dev/null 2>&1
 fi
 exit 0
