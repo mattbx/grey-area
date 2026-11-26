@@ -1,8 +1,14 @@
-# source this from the grey-area clone: sets the environment for the macOS build
-# (deps built into ~/Github/audio-apps/grey-area-deps/prefix: FreeType 2.10.4, fontconfig
-# 2.13.1, Cairo 1.16.0, Lua 5.3.6, libmonome; the rest from Homebrew)
-D=$HOME/Github/audio-apps/grey-area-deps
-P=$D/prefix
+# source this (bash or zsh): sets the environment for building Grey Area on macOS by hand.
+# setup.sh does this for you. The deps (FreeType 2.10.4, fontconfig 2.13.1, Cairo 1.16.0,
+# Lua 5.3.6, libmonome) are in GA_PREFIX, default ~/Library/GreyArea/prefix (paths.sh); the
+# rest come from Homebrew.
+# shellcheck disable=SC2296  # ${(%):-%x} is zsh's name for the sourced file
+if [ -n "${BASH_SOURCE:-}" ]; then _ga_env=${BASH_SOURCE[0]}; elif [ -n "${ZSH_VERSION:-}" ]; then _ga_env=${(%):-%x}; else _ga_env=grey-area/mac/env-mac.sh; fi
+GA_CLONE=$(cd "$(dirname "$_ga_env")/../.." && pwd)
+. "$GA_CLONE/grey-area/mac/paths.sh"
+ga_paths
+D=$GA_DEPS
+P=$GA_PREFIX
 B=$(brew --prefix)
 export WAF=$D/waf-2.0.27   # run as: python3 $WAF ...
 export PKG_CONFIG_PATH=$P/lib/pkgconfig:$B/opt/ncurses/lib/pkgconfig:$B/lib/pkgconfig
@@ -15,3 +21,4 @@ export CFLAGS="-I$P/include -I$B/opt/liblo/include -I$B/opt/readline/include $WN
 export CXXFLAGS="-I$P/include -I$B/opt/liblo/include"
 export LDFLAGS="-L$P/lib -L$B/opt/readline/lib -Wl,-rpath,$P/lib"
 export FONTCONFIG_FILE=$P/etc/fonts/fonts.conf
+unset _ga_env

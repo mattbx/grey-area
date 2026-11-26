@@ -17,7 +17,10 @@
 # Usage: grey-area/mac/build-maiden.sh            (again after a pin change; it rebuilds)
 set -eu
 MAIDEN_COMMIT=5587f2448c64a9868a9d3fdc386549ed2aea924d   # v1.1.6-1-g5587f24, 2023-08-02
-P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
+GA_CLONE=$(cd "$(dirname "$0")/../.." && pwd)
+. "$GA_CLONE/grey-area/mac/paths.sh"   # GA_PREFIX: ~/Library/GreyArea/prefix unless set
+ga_paths
+P=$GA_PREFIX
 SRC=${GA_MAIDEN_SRC:-$(dirname "$P")/maiden-src}
 
 for t in go node; do

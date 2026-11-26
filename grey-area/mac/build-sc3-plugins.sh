@@ -14,7 +14,10 @@
 # Usage: grey-area/mac/build-sc3-plugins.sh            (again after a tag change; it rebuilds)
 set -eu
 SC3_TAG=Version-3.13.0
-P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
+GA_CLONE=$(cd "$(dirname "$0")/../.." && pwd)
+. "$GA_CLONE/grey-area/mac/paths.sh"   # GA_PREFIX: ~/Library/GreyArea/prefix unless set
+ga_paths
+P=$GA_PREFIX
 DEPS=$(dirname "$P")
 SRC=${GA_SC3_PLUGINS_SRC:-$DEPS/src/sc3-plugins}
 SC_SRC=${GA_SC_SRC:-$DEPS/src/sc-3.13.0}

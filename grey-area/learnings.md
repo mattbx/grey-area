@@ -33,6 +33,29 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   the real sudo asks for a password in the terminal, and typing it would shut the Mac down.
   `grey-area/mac/bin/sudo` stands in and refuses all but SLEEP, RESTART and RESET. (PR 4, 6)
 
+- **When a script starts something in the background after a `cd`, write
+  `(cd dir && exec prog) &`, not `cd dir && prog &`.** The second form forks a bash that waits
+  on prog and keeps the script's stdout open, so a start piped into `tee` or a log never seemed
+  to end (it sat there until Grey Area stopped). Found in the cloud piping a start into `tail`.
+  (setup PR)
+- **When two Grey Areas could run at once, check the ports before starting, not the lock.**
+  The lock and pids file are per work dir, so a copy with another work dir isn't seen, and the
+  second matron and crone die with "liblo error 9904 cannot find free port" (UDP 8888, 10111 and
+  9999 held by the first). Worse, the stop before a start matches jackd and sclang by their
+  arguments alone and would kill the other copy's. Start now looks up who holds 5555-5559,
+  8888, 9999 and 10111 with lsof first, skips holders with its own work dir on their command
+  line, and names any other. Read the command line with `ps -ww -o args=`: macOS's ps cuts it
+  to the terminal width (79 columns when piped) and the face server's work dir comes later than
+  that, so plain `ps -o args=` would name this copy's own face page as another copy. Found on
+  the test Mac with ~/GreyAreaTest/we beside the default. (setup PR)
+- **When you write shell for the Mac, run it under bash 3.2 as well.** macOS ships bash 3.2:
+  no associative arrays, no `${var,,}`, no `mapfile`, and `set -u` rejects an empty array. In
+  the cloud, bash-3.2.57 from ftp.gnu.org builds in a minute with
+  `./configure --without-bash-malloc CFLAGS="-O1 -std=gnu89 -Wno-implicit-function-declaration
+  -Wno-int-conversion -Wno-implicit-int -Wno-incompatible-pointer-types"`. (setup PR)
+- **When you use `gum spin`, pass `--spinner.foreground ""`.** It colours the spinner pink by
+  default, and our terminal output keeps colour for pass, warn and fail only. (setup PR)
+
 - **When you give a run-norns-mac.sh command, check the argument order: the work dir comes
   first.** `run-norns-mac.sh restart` used to take "restart" as the work dir and start a second
   copy in ./restart, whose matron couldn't find its relative paths (so maiden had no REPL). A
@@ -119,7 +142,12 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   `grey-area:`), and the nb library does it on its first line (`debug.getinfo(1).source:match("@?"
   .. _path.code ..)`), so every script with nb in it fails to load. We can't fix nb or other
   scripts, so the folder matron sees as HOME must have no `-`, `%`, `(`, `)`, `[`, `*`, `+` or
-  `?` in it (`.` and spaces are fine). Proven in the cloud: nb failed to load from a
+  `?` in it (`.` is fine), and no space either: norns' own Lua hands paths to the shell
+  unquoted (`os.execute("mkdir -p " .. path)` in util.make_dir, `ls` in TAPE, `rm` in RESET), so
+  a space splits them. The default is `~/Library/GreyArea/we`; a home that breaks either rule
+  (a macOS username with a hyphen) is run through a link from a clean folder,
+  `/Users/Shared/GreyArea/<uid>_<cksum>`, so HOME is the link's path, and start refuses only if
+  it can't make the link. Proven in the cloud: nb failed to load from a
   hyphenated work dir and loaded from a clean one. (mods thread, 2026-11-26)
 - **When the folder matron uses as HOME moves, clear the old paths from `sclang_conf.yaml`.**
   norns-config.sc adds `~/norns/sc/core`, `~/norns/sc/engines` and `~/dust` with the new HOME
@@ -215,11 +243,11 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
 
 ## Debugging
 
-- **When you test anything by hand, run `run-norns-mac.sh "" logs` in a second Terminal.** It
+- **When you test anything by hand, run `grey-area/run logs` in a second Terminal.** It
   follows every log at once, labelled, with errors in red (`logs --errors` shows only those).
   Each start moves the last run's logs into `<work dir>/logs/previous`, so a crash's evidence
   survives the restart that follows it.
-- **When scripts get installed or the build changes, run `run-norns-mac.sh "" sweep`.** It loads
+- **When scripts get installed or the build changes, run `grey-area/run sweep`.** It loads
   every script and lists Lua errors, hung engines and missing engines in one pass. Before it
   starts it waits out (or restarts past) an engine still loading from boot: a script resumed
   at boot whose engine hangs would otherwise make every load in the sweep look hung.

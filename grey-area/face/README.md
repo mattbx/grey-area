@@ -3,7 +3,7 @@
 The norns face in a browser window: the screen shows what matron sends the OLED, and the keys and encoders are clickable. It talks to matron over a local WebSocket, so the same page will later sit inside a native Mac (or iPad) window unchanged.
 
 ```
-grey-area/phase0/run-norns-mac.sh       # builds the page if needed, serves it on http://127.0.0.1:5557
+grey-area/run                           # builds the page if needed, serves it on http://127.0.0.1:5557
 open http://127.0.0.1:5557              # ?skin=<folder> picks another skin
 ```
 
