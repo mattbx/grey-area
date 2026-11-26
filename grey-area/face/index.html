@@ -4,29 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grey Area</title>
+<!-- the logo on a black rounded square; the PNGs are for browsers without SVG icons
+     (public/, made from favicon.svg: see README "Logo and favicon") -->
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 </head>
 <body>
-<!-- top left: the link to matron (a green dot, pinging, once the screen is live), and under it
-     the keyboard and mouse controls on wide windows, which the control bar's keyboard button
-     shows and hides (on narrower windows they go under the face, #controls-help-below) -->
-<header aria-label="Link and controls" class="fixed top-4 left-4 z-40 flex flex-col items-start gap-6">
-  <h1 class="sr-only">Grey Area</h1>
+<!-- top left: the Grey Area logo and the link to matron (a green dot, pinging, once the screen
+     is live). The logo's tile is as tall as the control bar at the top right, so the logo, the
+     link line and the bar share one top edge and one middle. -->
+<header aria-label="Link to matron" class="fixed top-4 left-4 z-40 flex items-center gap-4">
+  <h1 class="flex size-9.5 shrink-0 items-center justify-center rounded-lg bg-black text-white">
+    <svg viewBox="0 0 36 36" class="size-8" aria-hidden="true" fill="currentColor">
+      <rect width="3" height="10.5" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 4.21143 19.7678)"/>
+      <rect width="3" height="23" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 8.80762 25.0711)"/>
+      <rect width="3" height="10.5" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 22.2422 21.5355)"/>
+    </svg>
+    <span class="sr-only">Grey Area</span>
+  </h1>
   <div id="link" data-state="wait" class="group flex items-center gap-2 text-sm text-muted-foreground">
     <span class="relative flex size-2">
       <span class="absolute hidden size-full rounded-full bg-green-400 opacity-75 group-data-[state=ok]:inline-flex group-data-[state=ok]:motion-safe:animate-ping"></span>
       <span class="relative inline-flex size-2 rounded-full bg-amber-500 group-data-[state=ok]:bg-green-500 group-data-[state=error]:bg-destructive"></span>
     </span>
-    <span id="status" role="status" class="sr-only md:not-sr-only">loading</span>
+    <!-- announced (once per change), and seen (shimmering while it waits): src/live-text.ts -->
+    <span id="status" role="status" class="sr-only">loading</span>
+    <span id="link-text" data-state="wait" aria-hidden="true" class="hidden md:inline">loading</span>
   </div>
-  <div id="controls-help" class="hidden xl:block"></div>
 </header>
+<!-- bottom left on wide windows: the keyboard and mouse controls, which the control bar's
+     keyboard button shows and hides (on narrower windows they go under the face,
+     #controls-help-below). Blocks stack up from the bottom: norns on top, then the grid and
+     arc in the order they were turned on, the newest lowest. -->
+<div id="controls-help" class="fixed bottom-4 left-4 z-40 hidden xl:block"></div>
 <main>
   <div id="audio-alert" role="alert" hidden></div>
   <div id="device"></div>
   <div id="grid-wrap" hidden><div id="grid"></div></div>
   <div id="arc-wrap" hidden><svg id="arc" role="img" aria-label="virtual arc"></svg></div>
   <div id="controls-help-below" class="xl:hidden"></div>
-  <div id="files" hidden><span id="files-note" role="status"></span></div>
+  <div id="files" hidden><span id="files-note" role="status" class="sr-only"></span><span id="files-text" aria-hidden="true"></span></div>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>

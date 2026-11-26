@@ -14,6 +14,7 @@
 
 import { forPageUI } from "./keys";
 import { W, H, parseFrame, render, hexToLinear } from "./light";
+import { statusLine } from "./live-text";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
@@ -35,7 +36,11 @@ export const ENCMAP: Record<string, [number, number]> = {
 };
 
 const link = document.getElementById("link") as HTMLElement;
-const status = document.getElementById("status") as HTMLElement;
+const linkText = statusLine(
+  "link",
+  document.getElementById("status") as HTMLElement,
+  document.getElementById("link-text") as HTMLElement,
+);
 const device = document.getElementById("device") as HTMLElement;
 
 let ws: WebSocket | null = null;
@@ -284,12 +289,10 @@ window.addEventListener("blur", releaseAll);
 // ---- link -----------------------------------------------------------
 
 /** the link line at the top left: its text, and its dot's colour (ok, wait or error). The text
- * is a live region (role="status"), so it is written only when it changes */
+ * is announced once per change and shimmers while it waits (live-text.ts) */
 function setStatus(text: string, state: string) {
-  if (status.textContent !== text) {
-    status.textContent = text;
-    link.title = text; // the text is hidden on narrow windows, where only the dot shows
-  }
+  linkText(text, state);
+  link.title = text; // the text is hidden on narrow windows, where only the dot shows
   link.dataset.state = state;
 }
 

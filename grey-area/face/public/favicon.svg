@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+  <!-- Grey Area's logo, white on a black rounded square (the same tile as the page's top left) -->
+  <rect width="36" height="36" rx="8" fill="#000"/>
+  <g fill="#fff" transform="translate(18 18) scale(0.85) translate(-18 -18)">
+    <rect width="3" height="10.5" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 4.21143 19.7678)"/>
+    <rect width="3" height="23" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 8.80762 25.0711)"/>
+    <rect width="3" height="10.5" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 22.2422 21.5355)"/>
+  </g>
+</svg>

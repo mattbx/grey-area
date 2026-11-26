@@ -8,8 +8,12 @@
 // and none of this happens: the face itself never depends on it. Dropping never sends norns
 // events, so the norns stays exact.
 
+import { statusLine } from "./live-text";
+
 const bar = document.getElementById("files") as HTMLElement;
 const note = document.getElementById("files-note") as HTMLElement;
+// announced once per change, and shimmering while files are being added (live-text.ts)
+const noteText = statusLine("files", note, document.getElementById("files-text") as HTMLElement);
 const HDR = { "X-Grey-Area": "1" };
 const SOUND = /\.(wav|wave|aif|aiff|flac|ogg)$/i;
 // softcut and TAPE read files at their own rate, without converting (as on the device)
@@ -21,8 +25,7 @@ function show() {
 }
 
 function say(text: string, state = "") {
-  note.textContent = text;
-  note.dataset.state = state;
+  noteText(text, state);
   show();
 }
 
