@@ -69,7 +69,7 @@ To get a stack sample without turning on Developer Mode, re-sign matron with the
 
 For a quick check, SELECT > GREY-AREA-HELLO (`grey-area/scripts/hello`, copied into dust at each boot) plays PolyPerc: K2 plays a note, K3 starts a little tune, E2 sets the pitch and E3 the brightness.
 
-If JACK stops while Grey Area runs (it quits when its device's sample rate is changed, in Audio MIDI Setup or by another app), `grey-area/mac/jack-watch.sh` notices: an ERROR line in `jack.log`, a red banner on the face and a notification. Until a restart there's no sound, engines don't load and scripts can hang at init. SYSTEM > RESTART, or `run-norns-mac.sh restart`, brings it back.
+If JACK stops while Grey Area runs (it quits when its device's sample rate is changed, in Audio MIDI Setup or by another app), `grey-area/mac/jack-watch.sh` notices: an ERROR line in `jack.log`, a red banner on the face and a notification. Until a restart there's no sound, engines don't load and scripts can hang at init. Restart in the face's control bar, SYSTEM > RESTART, or `run-norns-mac.sh restart` brings it back.
 
 crone used to abort unless JACK had two physical inputs; it now connects what there is (none, or the one channel of a Mac's built-in microphone).
 

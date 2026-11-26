@@ -27,7 +27,7 @@ AT=$(date '+%H:%M:%S')
 printf '{"audio": "stopped", "at": "%s"}\n' "$AT" > "$WE/audio-status.json.tmp" \
   && mv -f "$WE/audio-status.json.tmp" "$WE/audio-status.json"
 if [ "$(uname)" = Darwin ]; then
-  osascript -e 'display notification "JACK stopped, so there is no sound. SYSTEM > RESTART brings it back." with title "Grey Area"' \
+  osascript -e 'display notification "Sound stopped. Restart Grey Area to bring it back." with title "Grey Area"' \
     > /dev/null 2>&1
 fi
 exit 0

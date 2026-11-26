@@ -121,9 +121,9 @@ function BarMenu({
 const GRID_SIZES = ["0", "64", "128", "256"];
 const ARC_SIZES = ["0", "2", "4"];
 const PUSH = [
-  { value: "each", label: "Each ring (2011 arc)" },
-  { value: "one", label: "One key (2025 arc)" },
-  { value: "none", label: "None (2012-2019 arcs)" },
+  { value: "each", label: "Each ring (2011)" },
+  { value: "one", label: "One key (2025)" },
+  { value: "none", label: "None (2012-19)" },
 ];
 
 /** a restart waiting for a yes: what the dialog says, and the face server call it makes */
@@ -221,7 +221,7 @@ export function ControlBar() {
       <div
         ref={ref}
         role="toolbar"
-        aria-label="Grey Area controls"
+        aria-label="Grey Area"
         className={cn(
           "fixed z-50 flex items-center gap-1 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md",
           !pos && "top-4 right-4",
@@ -239,11 +239,11 @@ export function ControlBar() {
               <GripVerticalIcon />
             </div>
           </TooltipTrigger>
-          <TooltipContent side="bottom">Drag to move · double-click to put it back</TooltipContent>
+          <TooltipContent side="bottom">Drag to move</TooltipContent>
         </Tooltip>
 
         <BarButton
-          label="Save a screenshot of the screen"
+          label="Screenshot"
           onClick={() => {
             const c = screenCanvas();
             if (c) saveScreenshot(c);
@@ -253,7 +253,7 @@ export function ControlBar() {
         </BarButton>
         {info.restart && (
           <BarButton
-            label={restarting ? "Restarting..." : "Restart Grey Area (saves first)"}
+            label={restarting ? "Restarting…" : "Restart"}
             disabled={restarting}
             onClick={() =>
               ask({
@@ -302,7 +302,7 @@ export function ControlBar() {
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             {/* how much less a slow scroll turns a ring; fast scrolling is the same in all */}
-            <DropdownMenuLabel>Fine control (slow scrolling)</DropdownMenuLabel>
+            <DropdownMenuLabel>Fine control</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={fine} onValueChange={(v) => isFine(v) && setArcFine(v)}>
               {FINE_PRESETS.map((p) => (
                 <DropdownMenuRadioItem key={p.value} value={p.value}>
@@ -316,18 +316,18 @@ export function ControlBar() {
         {(info.mic || info.open || info.maiden) && <Separator orientation="vertical" />}
         {info.mic && (
           <BarMenu
-            label={restarting ? "Restarting..." : `Microphone: ${info.mic}`}
+            label={restarting ? "Restarting…" : `Mic ${info.mic}`}
             icon={info.mic === "on" ? <MicIcon /> : <MicOffIcon />}
             disabled={restarting}
           >
-            <DropdownMenuLabel>Microphone (changing it restarts Grey Area)</DropdownMenuLabel>
+            <DropdownMenuLabel>Mic</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={info.mic}
               onValueChange={(v) =>
                 v !== info.mic &&
                 ask({
-                  title: `Turn the mic ${v}?`,
-                  description: "Grey Area restarts to apply it.",
+                  title: `Turn mic ${v}?`,
+                  description: "Grey Area will restart.",
                   action: "Restart",
                   path: `/api/mic?on=${v === "on" ? 1 : 0}`,
                 })
@@ -339,14 +339,14 @@ export function ControlBar() {
           </BarMenu>
         )}
         {info.open && (
-          <BarMenu label="Open a folder in Finder" icon={<FolderOpenIcon />}>
-            <DropdownMenuItem onSelect={() => post("/api/open?what=folder")}>Your folder</DropdownMenuItem>
+          <BarMenu label="Open in Finder" icon={<FolderOpenIcon />}>
+            <DropdownMenuItem onSelect={() => post("/api/open?what=folder")}>Grey Area</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => post("/api/open?what=audio")}>Audio</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => post("/api/open?what=tape")}>Tapes</DropdownMenuItem>
           </BarMenu>
         )}
         {info.maiden && (
-          <BarButton label="Open maiden, the script editor" asChild>
+          <BarButton label="maiden" asChild>
             <a href={info.maiden} target="_blank" rel="noreferrer">
               <SquareCodeIcon />
             </a>
@@ -356,15 +356,15 @@ export function ControlBar() {
         <Separator orientation="vertical" />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Toggle size="sm" aria-label="Keyboard and mouse controls" aria-keyshortcuts="?" pressed={help} onPressedChange={setHelp}>
+            <Toggle size="sm" aria-label="Shortcuts" aria-keyshortcuts="?" pressed={help} onPressedChange={setHelp}>
               <KeyboardIcon />
             </Toggle>
           </TooltipTrigger>
           <TooltipContent side="bottom">
-            {help ? "Hide" : "Show"} keyboard and mouse controls <Kbd>?</Kbd>
+            {help ? "Hide" : "Show"} shortcuts <Kbd>?</Kbd>
           </TooltipContent>
         </Tooltip>
-        <BarButton label="All controls" onClick={() => setPanel(true)}>
+        <BarButton label="More" onClick={() => setPanel(true)}>
           <EllipsisIcon />
         </BarButton>
       </div>
@@ -396,7 +396,7 @@ export function ControlBar() {
         <SheetContent>
           <SheetHeader>
             <SheetTitle>Grey Area</SheetTitle>
-            <SheetDescription>The full panel comes next. For now the bar has the controls.</SheetDescription>
+            <SheetDescription>Coming soon.</SheetDescription>
           </SheetHeader>
         </SheetContent>
       </Sheet>

@@ -39,6 +39,16 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 
 The screen, the light model, the link and the grid and arc drawing are plain TypeScript working on the page directly, so the screen stays exact whatever UI is built around them.
 
+## Writing the page's text
+
+Every word on the page is short, since it sits beside a screen people are looking at. The rules from the text pass:
+
+- A tooltip names the control in a word or two ("Screenshot", "Restart"); the menu or dialog it opens says the rest. A button's tooltip and its `aria-label` are the same string (`BarButton`, `BarMenu`), so screen readers and voice control use the same name you see.
+- Status lines (the link line, the files line) are lowercase, a word or a short phrase. Their dot colour and shimmer already say "in progress", so no "..." or "retrying".
+- Detail for debugging goes in the hover text or the console, not the line: matron's address, a skin's load error.
+- Point at what the page has now: the bar's Restart, not only SYSTEM > RESTART.
+- One name for one thing: Mic, Shortcuts, More.
+
 ## The control bar
 
 A small floating bar sits at the top right of the window (`src/bar/`, React and [shadcn/ui](https://ui.shadcn.com)). Every button has a tooltip:
@@ -51,14 +61,14 @@ A small floating bar sits at the top right of the window (`src/bar/`, React and 
 | grid | a menu: virtual grid off, 64, 128 or 256 (as "Virtual grid" below) |
 | arc | a menu: virtual arc off, 2 or 4, which arc's push it acts like, and how fine slow scrolling is (as "Virtual arc" below) |
 | microphone | a menu: off or on. Changing it asks first, as restart does, then saves the setting in `<work dir>/settings/mic` and restarts Grey Area with it, since JACK opens the microphone only at start. At a start from the terminal, `GA_MIC=on` or `off` wins over the saved setting; the restart button keeps whatever this run has |
-| folder | a menu: open your folder, audio or tapes in Finder |
+| folder | a menu: open your folder (Grey Area), audio or tapes in Finder |
 | maiden | opens maiden, the script editor, in a new tab (only when it is built) |
-| keyboard | shows or hides the keyboard and mouse controls (below); so does `?`. On until you turn it off, then remembered in this browser |
+| keyboard | shows or hides the shortcuts, the keyboard and mouse controls (below); so does `?`. On until you turn it off, then remembered in this browser |
 | ... | opens the full panel. A placeholder for now: the panel is the next step |
 
 The bar shows only what works where the page is served. With the run script's face server, everything (restart and the microphone need the run script to have started it; the folder menu needs macOS). With any other static server, only the screenshot and the panel. It never sends norns events, and the screen, the light model, the link and the grid and arc drawing stay plain TypeScript outside React: the bar only calls them (`screenCanvas()` in `src/face.ts`, `onGrid` and `setGridSize` in `src/grid.ts`, `onArc`, `setArcSize`, `setArcPush` and `setArcFine` in `src/arc.ts`). Hiding the bar will be a setting in the full panel.
 
-Two other bits of the page use shadcn's look too. At the top left, the Grey Area logo on a small black rounded tile, then the link to matron: a dot and a line of text, green with a ping (Tailwind's `animate-ping`, as in shadcn's examples) once the screen is live, amber while it connects or retries, red if the skin can't load. The tile is as tall as the control bar, so the logo, the link line and the bar share one top edge and one middle. While the line waits (connecting, retrying, "loading") its text shimmers (Animate UI's Shimmering Text). On a narrow window only the dot shows; its tooltip has the text. `src/face.ts` sets it (`#link` in `index.html`).
+Two other bits of the page use shadcn's look too. At the top left, the Grey Area logo on a small black rounded tile, then the link to matron, norns' main program, which draws the screen and takes the keys: a dot and one word, green with a ping (Tailwind's `animate-ping`, as in shadcn's examples) once the screen is live ("connected"), amber while it connects or retries ("loading", "connecting", "reconnecting"), red if the skin can't load. The tile is as tall as the control bar, so the logo, the link line and the bar share one top edge and one middle. While the line waits its text shimmers (Animate UI's Shimmering Text). Hovering it shows matron's address too (`connected - matron at ws://127.0.0.1:5558`); on a narrow window only the dot shows, and the hover text is all there is. `src/face.ts` sets it (`#link` in `index.html`).
 
 Status lines (the link line, and the files line under the face) are two elements each, through `src/live-text.ts`: a visually hidden live region (`role="status"`) that screen readers announce once per change, and the text you see, `aria-hidden`, which `src/bar/live-text.tsx` draws, shimmering while something is in progress. Until the bar's React code has loaded (or if it never does) the visible text is written as plain text, so the lines never depend on React.
 
@@ -94,7 +104,7 @@ The server's `/api/` answers only the face page itself: the Host must be `127.0.
 
 ## When the sound stops
 
-If jackd quits while Grey Area runs (most often because its output device changed sample rate under it), a red banner above the face says so, until the next start: there is no sound, engines won't load and scripts may hang at init, while the screen carries on. `src/status.ts` asks the face server's `/api/status` every 2 s; `grey-area/mac/jack-watch.sh` writes what it reports. SYSTEM > RESTART brings the sound back. With any other static server nothing shows.
+If jackd quits while Grey Area runs (most often because its output device changed sample rate under it), a red banner above the face says so, until the next start: there is no sound, engines won't load and scripts may hang at init, while the screen carries on. `src/status.ts` asks the face server's `/api/status` every 2 s; `grey-area/mac/jack-watch.sh` writes what it reports. The control bar's Restart (or SYSTEM > RESTART) brings the sound back; `jack.log` has the details. With any other static server nothing shows.
 
 ## Virtual grid
 

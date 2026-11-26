@@ -40,7 +40,7 @@ async function upload(file: File) {
   const res = await api(`/api/audio?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
   let text = `added ${res.saved}`;
   if (res.rate && res.rate !== RATE) {
-    text += ` (${res.rate / 1000} kHz: softcut scripts play it at the wrong speed; 48 kHz is safe)`;
+    text += ` (${res.rate / 1000} kHz, may play off-speed; use 48 kHz)`;
   }
   return { text, warn: !!(res.rate && res.rate !== RATE) };
 }
@@ -78,13 +78,13 @@ function setupDrop() {
     const sounds = files.filter((f) => SOUND.test(f.name));
     const skipped = files.length - sounds.length;
     if (sounds.length === 0) {
-      say("only sound files (wav, aiff, flac, ogg) go in audio/", "error");
+      say("sound files only (wav, aiff, flac, ogg)", "error");
       return;
     }
     const lines = [];
     let warn = false;
     for (const [i, f] of sounds.entries()) {
-      say(`adding ${f.name} (${i + 1} of ${sounds.length})...`, "wait");
+      say(`adding ${f.name} (${i + 1} of ${sounds.length})`, "wait");
       try {
         const r = await upload(f);
         lines.push(r.text);
@@ -94,7 +94,7 @@ function setupDrop() {
         warn = true;
       }
     }
-    if (skipped) lines.push(`${skipped} not a sound file, left out`);
+    if (skipped) lines.push(`skipped ${skipped} (${skipped === 1 ? "not a sound file" : "not sound files"})`);
     say(lines.join(" · "), warn ? "warn" : "ok");
   });
 }

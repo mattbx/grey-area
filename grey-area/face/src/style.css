@@ -31,7 +31,7 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 #files-text[data-state="warn"] { color: var(--wait); }
 #files-text[data-state="error"] { color: var(--err); }
 body.dropping main { outline: 2px dashed var(--ok); outline-offset: -10px; }
-body.dropping #files-text::after { content: "drop to add to audio/"; color: var(--ok); }
+body.dropping #files-text::after { content: "drop to add to audio"; color: var(--ok); }
 [hidden] { display: none !important; }
 #grid-wrap { width: min(100%, var(--grid-w, 760px)); container-type: inline-size; }
 #grid { display: grid; grid-template-columns: repeat(var(--cols, 16), 1fr); gap: 1.1cqw;
