@@ -1,16 +1,39 @@
 # Grey Area on the Mac
 
-How the macOS build was set up on the test Mac (macOS 27.0.1, arm64, Apple clang 21, Homebrew 7), and what it matches. Everything except Homebrew packages goes into a private prefix, so nothing system-wide changes and the Mac's own SuperCollider.app is untouched:
+## Set up and run
 
 ```
-~/Github/audio-apps/grey-area-deps/          sources, waf 2.0.27, logs, reports (mac-build-N.md)
-~/Github/audio-apps/grey-area-deps/prefix    $P: everything we build
-~/Github/audio-apps/grey-area-deps/we        the emulator's HOME (dust/, matronrc.lua, logs/)
+grey-area/mac/setup.sh        # once: checks the tools, installs Homebrew packages, builds the rest
+grey-area/run                 # start; then open http://127.0.0.1:5557
+grey-area/run status          # what's running, one line per part
+grey-area/run stop            # saves norns' state first; restart does stop then start
 ```
+
+`setup.sh` needs the Command Line Tools (`xcode-select --install`) and Homebrew (brew.sh); it says so if either is missing. It runs in numbered steps, each with a spinner while it builds and its output in a log, and shows the last 20 lines of a step that fails. Run it again after fixing that: finished steps are skipped. The first run takes a while, most of it SuperCollider. `setup.sh --check` lists what is done and what is left without changing anything. With gum installed (`brew install gum`) the spinners are gum's; colour is only on the pass, warn and fail marks, and none at all when the output isn't a terminal or `NO_COLOR` is set.
+
+`grey-area/run` is `grey-area/phase0/run-norns-mac.sh` under a shorter name (`grey-area/run help` lists its commands). The old name works as before, so `run-norns-mac.sh "" restart` and `grey-area/run restart` are the same thing. A start prints one line per part (JACK, crone, SuperCollider, matron, face, maiden) with a tick or a cross once norns has finished starting, then the face page's address. Only one Grey Area can run at a time, since they share ports: a start first checks them (TCP 5555 to 5559, UDP 8888, 9999 and 10111) and, if another copy (one with a different work dir, say) or another app holds one, names it and starts nothing, rather than leaving matron or crone to die with "cannot find free port". `status` names it too.
+
+## Where things go
+
+Everything except Homebrew packages goes into Grey Area's own folder, so nothing system-wide changes and the Mac's own SuperCollider.app is untouched (`grey-area/mac/paths.sh` has the details):
+
+```
+~/Library/GreyArea/            GA_HOME (set it to move all three)
+~/Library/GreyArea/prefix      GA_PREFIX, $P below: everything setup.sh builds
+~/Library/GreyArea/src         sources, waf 2.0.27 and setup's logs (logs/)
+~/Library/GreyArea/we          norns' home, HOME for matron, crone and sclang (logs/, settings/)
+~/Documents/Grey Area          GA_USER_DIR: your norns files, norns' dust (see "Your files and setup")
+```
+
+**norns' home must have none of `- % ( ) [ * + ?` or a space in its path**, so `run` refuses to start from one that does, and `setup.sh` checks it first. The nb library, which many scripts carry, builds a Lua pattern from that path, where those characters are magic, and norns' own Lua hands paths to the shell unquoted (`os.execute("mkdir -p " .. path)`), so a space splits them. A macOS username with a hyphen in it trips this: set `GA_HOME` to somewhere else, such as `/Users/Shared/GreyArea`, in `~/.zshrc`.
+
+Installs from before this layout kept everything in a `grey-area-deps` folder next to the clone. That prefix keeps working where it is (its libraries have its path built in, so it can't move), as long as `~/Library/GreyArea` has no prefix of its own. Its norns home is moved into `~/Library/GreyArea/we` at the next start (a copy still running from it is stopped first), and SuperCollider's `sclang_conf.yaml` is written again for the new path: the old one, set aside as `sclang_conf.yaml.before-move`, still lists the old folders, and sclang would find every norns class twice.
 
 ## Dependencies
 
-Homebrew: `pkg-config liblo nanomsg libsndfile jack sdl2 pixman libpng ncurses findutils coreutils` (and meson for jack-example-tools).
+What `setup.sh` does, step by step, for building by hand or when a step needs a closer look. It was first worked out on the test Mac (macOS 27.0.1, arm64, Apple clang 21, Homebrew 7).
+
+Homebrew: `pkg-config liblo nanomsg libsndfile jack pixman libpng ncurses readline findutils coreutils`, meson for jack-example-tools, cmake for sc3-plugins and mi-UGens, go and yarn for maiden.
 
 The face window's page is TypeScript built with Vite, so it also needs Node.js 22.12 or later and pnpm (`brew install node pnpm`). The run script builds it when it changes; see `grey-area/face/README.md`, "Building the page".
 
@@ -39,26 +62,27 @@ cmake -DCMAKE_INSTALL_PREFIX=$P -DCMAKE_PREFIX_PATH=/opt/homebrew -DCMAKE_BUILD_
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
 ```
 
-- Two edits to SC's bundled Boost 1.74, both upstream Boost fixes, no SC code changed: Boost commit 50a1eae (numeric_conversion, in Boost 1.81; clang 21 rejects out-of-range enums in `mpl::integral_c`), and the `that_=x.that` typo in `future.hpp` (`x.that_`). The patch is `grey-area-deps/sc-3.13.0-boost-clang21.diff` on the Mac.
+- Two edits to SC's bundled Boost 1.74, both upstream Boost fixes, no SC code changed: Boost commit 50a1eae (numeric_conversion, in Boost 1.81; clang 21 rejects out-of-range enums in `mpl::integral_c`), and the `that_=x.that` typo in `future.hpp` (`x.that_`). The patch is `grey-area/mac/patches/sc-3.13.0-boost-clang21.diff`. The cmake line above also needs `-DCMAKE_CXX_FLAGS="-D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION"` for today's libc++.
 - On macOS, SC's CMake installs the class library only inside the Qt IDE bundle, so SCClassLibrary is copied into `SuperCollider.app/Contents/Resources` by hand, without the GUI and Ableton folders (as the Linux install leaves them out).
 - `$P/bin/sclang` and `$P/bin/scsynth` are small wrapper scripts, not symlinks: sclang run through a symlink can't find its class library.
 
-## Build and run
+## Build by hand
+
+`setup.sh` does all of this; for working on Grey Area's own code:
 
 ```
-source grey-area/mac/env-mac.sh
+source grey-area/mac/env-mac.sh                     # bash or zsh
 python3 $WAF configure --portable -o build-mac      # no --desktop yet: SDL windows need the main thread on macOS
 python3 $WAF build
 python3 $WAF test
-grey-area/phase0/run-norns-mac.sh                   # jackd (CoreAudio), crone, sclang + scsynth, matron; REPL on localhost:5555
+grey-area/run                                       # jackd (CoreAudio), crone, sclang + scsynth, matron; REPL on localhost:5555
 open http://127.0.0.1:5557                          # the face window (grey-area/face/README.md)
-open http://127.0.0.1:5559                          # maiden, once built (see "maiden" below)
-grey-area/phase0/run-norns-mac.sh "" stop            # saves norns' state first; "" restart does stop then start
+open http://127.0.0.1:5559                          # maiden (see "maiden" below)
 ```
 
-While you test, `grey-area/phase0/run-norns-mac.sh "" logs` in a second Terminal follows every log at once (matron, sclang, crone, jack, maiden, face and lifecycle), each line labelled, errors in red and warnings in yellow; `logs --errors` shows only those. Logs are in `grey-area-deps/we/logs`, and each start moves the last run's into `logs/previous`, so a restart doesn't wipe what went wrong.
+While you test, `grey-area/run logs` in a second Terminal follows every log at once (matron, sclang, crone, jack, maiden, face and lifecycle), each line labelled, errors in red and warnings in yellow; `logs --errors` shows only those. Logs are in `~/Library/GreyArea/we/logs`, and each start moves the last run's into `logs/previous`, so a restart doesn't wipe what went wrong.
 
-To check every installed script at once, run `grey-area/phase0/run-norns-mac.sh "" sweep` with Grey Area running (`sweep benjolis awake` checks only those). It loads each script in turn, waits for its engine, and lists what failed and why: a Lua error, an engine that never reported back (usually a missing UGen class), an sclang error, or an engine that isn't installed. A hung engine blocks every later one, so the sweep restarts Grey Area without saving when that happens. At the end it loads the script you had, and the report is also in `logs/sweep.txt`. It says nothing about how a script sounds.
+To check every installed script at once, run `grey-area/run sweep` with Grey Area running (`sweep benjolis awake` checks only those). It loads each script in turn, waits for its engine, and lists what failed and why: a Lua error, an engine that never reported back (usually a missing UGen class), an sclang error, or an engine that isn't installed. A hung engine blocks every later one, so the sweep restarts Grey Area without saving when that happens. At the end it loads the script you had, and the report is also in `logs/sweep.txt`. It says nothing about how a script sounds.
 
 Starting it while it is already running stops the running copy first (saving its state), so there is only ever one. Only one start, stop or restart runs at a time: a second one, say a menu RESTART while you start it by hand, says so and does nothing.
 
@@ -76,36 +100,36 @@ crone used to abort unless JACK had two physical inputs; it now connects what th
 
 ## sc3-plugins
 
-The norns image installs sc3-plugins next to SuperCollider, and many engines use its UGens (Benjolis needs `PulseDPW`, for one). Without it such an engine fails to build, never reports back, and its script sits on "loading..." for good; every script loaded after it hangs too, until a RESTART, exactly as on the device. To build it:
+The norns image installs sc3-plugins next to SuperCollider, and many engines use its UGens (Benjolis needs `PulseDPW`, for one). Without it such an engine fails to build, never reports back, and its script sits on "loading..." for good; every script loaded after it hangs too, until a RESTART, exactly as on the device. `setup.sh` builds it; to build it on its own:
 
 ```
 grey-area/mac/build-sc3-plugins.sh     # about a minute; needs cmake (brew install cmake)
 ```
 
-It clones sc3-plugins at tag `Version-3.13.0` into `grey-area-deps/src/sc3-plugins`, compiles it against the SuperCollider 3.13.0 source already in `grey-area-deps/src/sc-3.13.0`, and installs it in `$P/sc3-plugins`. The run script links that folder into SuperCollider's Extensions folder at each start, so restart Grey Area after building. Without it the run script says so at start.
+It clones sc3-plugins at tag `Version-3.13.0` into `src/sc3-plugins` next to the prefix, compiles it against the SuperCollider 3.13.0 source already in `src/sc-3.13.0`, and installs it in `$P/sc3-plugins`. The run script links that folder into SuperCollider's Extensions folder at each start, so restart Grey Area after building. Without it the run script says so at start.
 
 ## mi-UGens (for mods)
 
-Popular mods use Volker Boehm's SuperCollider ports of Mutable Instruments modules: emplaitress (Plaits, as an nb voice) and fx_grains (Clouds), for two. They aren't in the norns image: on the device each of those mods downloads a ready-built Linux copy into `/home/we/.local/share/SuperCollider/Extensions` the first time it starts. That can't work on a Mac, so build them here:
+Popular mods use Volker Boehm's SuperCollider ports of Mutable Instruments modules: emplaitress (Plaits, as an nb voice) and fx_grains (Clouds), for two. They aren't in the norns image: on the device each of those mods downloads a ready-built Linux copy into `/home/we/.local/share/SuperCollider/Extensions` the first time it starts. That can't work on a Mac, so `setup.sh` builds them; on their own:
 
 ```
 grey-area/mac/build-mi-ugens.sh     # a minute or two; needs cmake (brew install cmake)
 ```
 
-It clones mi-UGens at commit 762548f (the build those mods install on the device) into `grey-area-deps/src/mi-UGens`, compiles it against the SuperCollider 3.13.0 source, and installs it in `$P/mi-UGens`, which the run script links into SuperCollider's Extensions folder at each start. Restart Grey Area after building.
+It clones mi-UGens at commit 762548f (the build those mods install on the device) into `src/mi-UGens`, compiles it against the SuperCollider 3.13.0 source, and installs it in `$P/mi-UGens`, which the run script links into SuperCollider's Extensions folder at each start. Restart Grey Area after building.
 
 Without it, any mod in your folder that uses them stops SuperCollider from starting ("SUPERCOLLIDER FAIL" for every script), even when the mod is turned off, because sclang compiles every `.sc` file in dust. The run script warns at start when it sees one. The mods still print "installing mi-UGens ... PLEASE RESTART" at each start, because they look in `/home/we`; ignore it.
 
 ## maiden
 
-maiden is monome's web editor for norns: browse and edit the scripts in your folder, run them, type into the matron and SuperCollider REPLs, and install scripts from the norns community catalog. It lives in its own repo (github.com/monome/maiden), so it is built once into the deps prefix rather than kept here:
+maiden is monome's web editor for norns: browse and edit the scripts in your folder, run them, type into the matron and SuperCollider REPLs, and install scripts from the norns community catalog. It lives in its own repo (github.com/monome/maiden), so `setup.sh` builds it once into the deps prefix rather than keeping it here. On its own:
 
 ```
 brew install go node yarn
 grey-area/mac/build-maiden.sh          # clones maiden at the pinned commit next to the prefix, builds it into $GA_PREFIX/maiden
 ```
 
-After that, `run-norns-mac.sh` starts it and prints `maiden: open http://127.0.0.1:5559`. The pin is maiden 1.1.6 plus one commit (5587f24, August 2023), the last before norns 260102, the release the reference norns runs; later maiden commits follow norns' newer service layout. Not yet confirmed against the device: `curl http://norns.local/api/v1` names the version it runs.
+After that, `grey-area/run` starts it and lists it as `maiden http://127.0.0.1:5559`. The pin is maiden 1.1.6 plus one commit (5587f24, August 2023), the last before norns 260102, the release the reference norns runs; later maiden commits follow norns' newer service layout. Not yet confirmed against the device: `curl http://norns.local/api/v1` names the version it runs.
 
 What is the same as on the device: the web app and the server, untouched; catalogs and their sources in `dust/data` (copied there on start, never replacing yours); the matron REPL on 5555 and the SuperCollider REPL on 5556. To match that, sclang now runs inside ws-wrapper with `-i maiden`, as the device's norns-sclang service runs it, and the face window's link moved from 5556 to 5558.
 
@@ -121,7 +145,7 @@ The first start after this change moves an existing work dir `dust` into the fol
 
 The setup is remembered the way the device remembers it. norns saves its state (last script, mix, reverb, compressor, clock) on SLEEP and RESTART, and at the next boot resumes the last script only after such a save. Here:
 
-- `run-norns-mac.sh "" stop` asks matron to do SLEEP's save first (through the REPL, with `grey-area/mac/norns-lua.py`), then stops. The next start comes back to the same script and mix. `stop-nosave` skips the save, like pulling the power.
+- `grey-area/run stop` asks matron to do SLEEP's save first (through the REPL, with `grey-area/mac/norns-lua.py`), then stops. The next start comes back to the same script and mix. `stop-nosave` skips the save, like pulling the power.
 - **SLEEP** in the menu stops Grey Area (after norns' own save).
 - **RESTART** restarts all of it, with no script loaded and the mix kept, as on the device.
 - **RESET** clears the settings and restarts.
@@ -141,9 +165,9 @@ TAPE and scripts that load sound files work as on the device: crone and matron r
   python3 grey-area/mac/norns-lua.py --until "check done" --timeout 20 "dofile(_path.home..'/norns/grey-area/phase0/scenarios/lua/audio_files_check.lua')"
   ```
 - **With the microphone off** (the default), norns' inputs are silent. TAPE still records the output, and scripts that play files work fully; scripts that record or process the input (loopers, delays) run but hear silence. Two ways to feed them:
-  - **A sound file as the input:** `GA_INPUT=file grey-area/phase0/run-norns-mac.sh` loops a sound file into norns' inputs, as if another instrument were plugged in. You hear it straight away, because MIX's monitor level starts at 0 dB, as on the device; turn monitor down to hear only what a script does with it. The default is sc-kit's piano loop (the SuperCollider playgrounds' default too), or monome's common wave if sc-kit isn't in `~/Github/audio-apps`. `GA_INPUT_FILE=/path/to/any.wav` picks another file; any sample rate (it is converted to 48 kHz), mono or stereo, up to 5 minutes. It's `grey-area/mac/ga-input.c`, a small JACK client that the run script builds on first use.
+  - **A sound file as the input:** `GA_INPUT=file grey-area/run` loops a sound file into norns' inputs, as if another instrument were plugged in. You hear it straight away, because MIX's monitor level starts at 0 dB, as on the device; turn monitor down to hear only what a script does with it. The default is sc-kit's piano loop (the SuperCollider playgrounds' default too), or monome's common wave if sc-kit isn't next to the clone. `GA_INPUT_FILE=/path/to/any.wav` picks another file; any sample rate (it is converted to 48 kHz), mono or stereo, up to 5 minutes. It's `grey-area/mac/ga-input.c`, a small JACK client that the run script builds on first use.
   - **The Mac's microphone:** `GA_MIC=on` (macOS may ask to let Terminal use it). With both set, you hear both.
-- **Long file names** run over the labels in TAPE (over PLAY and REC) and in PARAMETERS (a file or long option over the parameter's name), as on the device: norns draws the whole name. `GA_TIDY_NAMES=1 grey-area/phase0/run-norns-mac.sh` cuts them to fit with "...". It's off by default so the screens match the device; from maiden, `require('grey_area').tidy_names = true` (or `false`) changes it while running. Grey Area's own settings like this live in `lua/core/grey_area.lua`, and become toggles in the Grey Area panel later. The file browser already trims names on the device.
+- **Long file names** run over the labels in TAPE (over PLAY and REC) and in PARAMETERS (a file or long option over the parameter's name), as on the device: norns draws the whole name. `GA_TIDY_NAMES=1 grey-area/run` cuts them to fit with "...". It's off by default so the screens match the device; from maiden, `require('grey_area').tidy_names = true` (or `false`) changes it while running. Grey Area's own settings like this live in `lua/core/grey_area.lua`, and become toggles in the Grey Area panel later. The file browser already trims names on the device.
 
 If iCloud's "Desktop & Documents" is on, the folder syncs, and "Optimize Mac Storage" can leave a file in the cloud until it is opened, which then waits for the download (not checked yet with norns: a long sample might stall a script's load). If that bites, turn optimizing off or set `GA_USER_DIR` to a folder outside Documents.
 
@@ -154,7 +178,7 @@ matron talks to controllers itself, as on the device: MIDI through CoreMIDI (`ma
 **See what's connected** (with Grey Area running or not; it changes nothing):
 
 ```
-grey-area/phase0/run-norns-mac.sh devices
+grey-area/run devices
 ```
 
 It lists the Mac's USB devices and serial ports with the programs that have each port open, whether serialosc is running and what it offers, and what norns made of it all: `midi.devices` and the MIDI ports, grids (with their size) and arcs. SYSTEM > DEVICES on the face shows the norns side too.
@@ -178,7 +202,7 @@ It lists the Mac's USB devices and serial ports with the programs that have each
 - **Clock:** to follow a DAW's tempo, have the DAW send MIDI clock to "norns virtual", then PARAMS > CLOCK: source `midi`, and "midi clock in" either `all` (the default) or the port `virtual` is on. To send norns' clock to the DAW, turn on that port under "midi clock out".
 - The port goes while Grey Area is stopped and comes back when it starts. It keeps the same CoreMIDI unique ID each time (made from its name), so a DAW should find it again by itself after a restart (not yet tried with a DAW).
 
-`run-norns-mac.sh midi` checks it without a DAW: `grey-area/mac/midi-probe.c` (a small CoreMIDI client, built on first use) lists the Mac's MIDI sources and destinations, then sends 33 messages to "norns virtual" while `midi_echo.lua` sends everything that arrives straight back out through Lua. All 33 should come back in order, byte for byte; it prints PASS or FAIL and the round trip.
+`grey-area/run midi` checks it without a DAW: `grey-area/mac/midi-probe.c` (a small CoreMIDI client, built on first use) lists the Mac's MIDI sources and destinations, then sends 33 messages to "norns virtual" while `midi_echo.lua` sends everything that arrives straight back out through Lua. All 33 should come back in order, byte for byte; it prints PASS or FAIL and the round trip.
 
 **Checks**, with Grey Area started (both clear any loaded script first):
 

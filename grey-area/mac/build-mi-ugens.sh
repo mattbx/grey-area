@@ -23,7 +23,10 @@
 # Usage: grey-area/mac/build-mi-ugens.sh            (again after a commit change; it rebuilds)
 set -eu
 MI_COMMIT=762548fd3d1fcf30e61a3176c1b764ec1cc82020   # the build the mods install on the device
-P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
+GA_CLONE=$(cd "$(dirname "$0")/../.." && pwd)
+. "$GA_CLONE/grey-area/mac/paths.sh"   # GA_PREFIX: ~/Library/GreyArea/prefix unless set
+ga_paths
+P=$GA_PREFIX
 DEPS=$(dirname "$P")
 SRC=${GA_MI_UGENS_SRC:-$DEPS/src/mi-UGens}
 SC_SRC=${GA_SC_SRC:-$DEPS/src/sc-3.13.0}

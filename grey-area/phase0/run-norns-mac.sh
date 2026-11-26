@@ -10,11 +10,17 @@
 # missing or older than its sources, which needs Node.js 22.12+ and pnpm. maiden, if built (grey-area/mac/build-maiden.sh), is on http://127.0.0.1:5559
 # (GA_MAIDEN_PORT moves it, none skips it).
 #
+# The short way to run this is grey-area/run (start, stop, restart, status, logs...), and
+# grey-area/mac/setup.sh builds everything it needs.
+#
 # Usage: [NORNS_BUILD=build-mac] run-norns-mac.sh [work dir]   start
-#        (a command alone, e.g. run-norns-mac.sh restart, uses the default work dir)
+#        (a command alone, e.g. run-norns-mac.sh restart, uses the default work dir; so does "")
 #        run-norns-mac.sh [work dir] stop       save norns' state, then stop everything it started
 #        run-norns-mac.sh [work dir] restart    the same stop, then start
 #        (stop-nosave and restart-nosave skip the save: SLEEP and RESET use them, see mac/bin/sudo)
+#        run-norns-mac.sh [work dir] status     one line per part (JACK, crone, SuperCollider,
+#                                               matron, face, maiden): running or not. Starts
+#                                               nothing; exits 3 when Grey Area isn't running
 #        run-norns-mac.sh [work dir] logs       follow all the logs live, errors in red
 #                                               (logs --errors: only errors and warnings)
 #        run-norns-mac.sh [work dir] sweep      load every installed script in turn, list what
@@ -23,38 +29,84 @@
 #                                               see, and whether serialosc holds one (read only)
 #        run-norns-mac.sh [work dir] midi       loopback check of the "norns virtual" MIDI port
 #                                               other apps use (Grey Area running)
-# The work dir (default ~/Github/audio-apps/grey-area-deps/we) becomes HOME, with a link
-# norns -> this clone. Logs go to <work dir>/logs; each start moves the last run's into
-# <work dir>/logs/previous, so a restart doesn't wipe what led up to it.
+#        (build-face builds the face page and nothing else; setup.sh uses it)
+# The work dir (default GA_WE, ~/Library/GreyArea/we: grey-area/mac/paths.sh) becomes HOME,
+# with a link norns -> this clone. It must not have - % ( ) [ * + ? or a space in it, so start
+# refuses one that does. A work dir left in grey-area-deps/we next to the clone by an earlier
+# version is moved there at the next start. Logs go to <work dir>/logs; each start moves the
+# last run's into <work dir>/logs/previous, so a restart doesn't wipe what led up to it.
+# start waits up to GA_BOOT_WAIT seconds (40) for matron to report how its startup went, then
+# prints a line per part as status does.
 # Your files live in the user folder, ~/Documents/Grey Area (GA_USER_DIR moves it): it is
 # norns' dust (code, data, audio, audio/tape), and <work dir>/dust links to it. The first start
 # moves an existing <work dir>/dust there.
 # Libraries: matron finds our Cairo, FreeType and fontconfig through its rpath; FONTCONFIG_FILE
-# points fontconfig at the config installed in the deps prefix (GA_PREFIX).
+# points fontconfig at the config installed in the deps prefix (GA_PREFIX, ~/Library/GreyArea/
+# prefix, or an earlier grey-area-deps/prefix next to the clone).
 # SuperCollider: on when $GA_PREFIX/bin/sclang exists or GA_SCLANG names an sclang; GA_SCLANG=none
 # turns it off. It must be a JACK build (the device runs 3.13.0 on JACK), not SuperCollider.app.
 set -u
 N=$(cd "$(dirname "$0")/../.." && pwd)                   # this clone
+GA_CLONE=$N
+. "$N/grey-area/mac/paths.sh"
+. "$N/grey-area/mac/ui.sh"
+ui_init
 # a command on its own (run-norns-mac.sh restart) means the default work dir: without this,
 # "restart" was taken as the work dir and a second copy started in ./restart
 case "${1:-}" in
-  start|stop|restart|stop-nosave|restart-nosave|logs|sweep|devices|midi) set -- "" "$@" ;;
+  start|stop|restart|stop-nosave|restart-nosave|status|logs|sweep|devices|midi|build-face) set -- "" "$@" ;;
 esac
-WE=${1:-$HOME/Github/audio-apps/grey-area-deps/we}
+# the default work dir (norns' home) is GA_WE, which paths.sh puts in GA_HOME
+WE_DEFAULT=0
+[ -z "${1:-}" ] && [ -z "${GA_WE:-}" ] && WE_DEFAULT=1
+[ -n "${1:-}" ] && GA_WE=$1
+ga_paths
+WE=$GA_WE
 case "$WE" in /*) ;; *) WE="$PWD/$WE" ;; esac   # matron runs from inside it, so make it absolute
 CMD=${2:-start}
-# $WE is matron's HOME: nb and other scripts use it in Lua patterns, where these are magic
-case "$CMD:$WE" in start:*[-%\(\)\[*+?]*|restart*:*[-%\(\)\[*+?]*)
-  echo "run-norns-mac.sh: $WE has one of - % ( ) [ * + ? in it, so scripts that use the nb library won't load (grey-area/learnings.md, macOS)" >&2 ;;
-esac
 B=${NORNS_BUILD:-build-mac}
-P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
-U=${GA_USER_DIR:-$HOME/Documents/Grey Area}
+P=$GA_PREFIX
+U=$GA_USER_DIR
 SCLANG=${GA_SCLANG:-$P/bin/sclang}
 # the default sound for GA_INPUT=file (below): sc-kit's piano loop, which the SuperCollider
 # playgrounds use too, if sc-kit is next to this clone; else the wave in monome's common audio
-INPUT_FILE=${GA_INPUT_FILE:-$HOME/Github/audio-apps/sc-kit/audio/piano-loop.wav}
+INPUT_FILE=${GA_INPUT_FILE:-$(dirname "$N")/sc-kit/audio/piano-loop.wav}
 [ -n "${GA_INPUT_FILE:-}" ] || [ -f "$INPUT_FILE" ] || INPUT_FILE="$U/audio/common/waves/01.wav"
+
+case "$CMD" in start|restart|restart-nosave)
+  # $WE is matron's HOME. The nb library, vendored into many scripts, builds a Lua pattern from
+  # it, where - % ( ) [ * + ? are magic, and norns' Lua hands paths to the shell unquoted, so a
+  # space splits them (paths.sh). Rather than start a norns where those scripts fail one by
+  # one, say so and stop.
+  bad=$(ga_home_bad_chars "$WE")
+  if [ -n "$bad" ]; then
+    ui_fail "Grey Area can't start" "its home folder has: $bad"
+    ui_note "$WE"
+    ui_note "Scripts that use the nb library can't load from a path with - % ( ) [ * + ? in it,"
+    ui_note "and norns' shell commands split paths at spaces. Pick another folder, for example:"
+    ui_note "  export GA_HOME=/Users/Shared/GreyArea   (add it to ~/.zshrc too)"
+    exit 1
+  fi
+  # an install from before GA_HOME kept norns' home next to the clone, in grey-area-deps/we,
+  # where the hyphen breaks nb. Move it into GA_HOME (settings, logs, the mic setting and
+  # SuperCollider's config come along), stopping a copy still running from it first.
+  if [ "$WE_DEFAULT" = 1 ] && OLD_WE=$(ga_old_we); then
+    if pgrep -f "$OLD_WE/norns/" > /dev/null 2>&1; then
+      ui_note "Stopping the copy running from $OLD_WE"
+      "$0" "$OLD_WE" stop > /dev/null
+    fi
+    mkdir -p "$(dirname "$WE")"
+    if mv "$OLD_WE" "$WE"; then
+      ui_ok "Moved norns' home" "$OLD_WE -> $WE"
+    else
+      ui_fail "Couldn't move norns' home" "$OLD_WE -> $WE"
+      exit 1
+    fi
+  fi ;;
+*)
+  # every other command works on the old home where it is, until a start moves it
+  if [ "$WE_DEFAULT" = 1 ] && OLD_WE=$(ga_old_we); then WE=$OLD_WE; fi ;;
+esac
 
 # norns saves its state (the last script, the mix and reverb, the clock) only on SLEEP or
 # RESTART, and next time resumes the last script only if it was saved that way. matron has no
@@ -65,9 +117,9 @@ save_state() {
   if python3 "$N/grey-area/mac/norns-lua.py" --until "grey-area: state saved" --timeout 5 \
       "pcall(require('core/hook').system_pre_shutdown) norns.state.clean_shutdown = true norns.state.save() pcall(cleanup) audio.level_dac(0) print('grey-area: state saved')" \
       > /dev/null; then
-    echo "run-norns-mac.sh: saved norns' state"
+    ui_ok "Saved norns' state"
   else
-    echo "run-norns-mac.sh: couldn't save norns' state (matron didn't answer), stopping anyway" >&2
+    ui_warn "Couldn't save norns' state" "matron didn't answer; stopping anyway"
   fi
 }
 
@@ -88,7 +140,7 @@ build_face() {
       && [ -z "$(cd "$FACE_SRC" && face_sources | tr '\n' '\0' | xargs -0 -I{} find {} -newer dist/index.html | head -1)" ]; then
     return 0
   fi
-  echo "run-norns-mac.sh: building the face page (grey-area/face)"
+  [ "$CMD" = build-face ] || ui_note "Building the face page (grey-area/face)"
   if ! command -v pnpm > /dev/null 2>&1; then
     face_build_failed "pnpm isn't installed (Node.js 22.12+ and pnpm: brew install node pnpm)"
     return
@@ -115,10 +167,13 @@ build_face() {
   fi
 }
 face_build_failed() {
-  if [ -f "$FACE_SRC/dist/index.html" ]; then
-    echo "run-norns-mac.sh: couldn't build the face page: $1. Using the last build." >&2
+  if [ "$CMD" = build-face ]; then
+    ui_fail "Couldn't build the face page" "$1"
+    exit 1
+  elif [ -f "$FACE_SRC/dist/index.html" ]; then
+    ui_warn "Couldn't build the face page" "$1; using the last build"
   else
-    echo "run-norns-mac.sh: couldn't build the face page: $1. Nothing started." >&2
+    ui_fail "Couldn't build the face page" "$1; nothing started"
     exit 1
   fi
 }
@@ -148,6 +203,117 @@ our_pids() {
   return 0
 }
 running() { for pid in $(our_pids); do alive "$pid" && return 0; done; return 1; }
+
+# report: one line per part of a running Grey Area (JACK, crone, SuperCollider, matron, the face
+# page, maiden), ✓ running or ✗ not, then where to open it. start prints it once the boot is
+# done, status prints it any time. Returns 1 when a part that should run isn't.
+our_pid() { pgrep -f "$1" 2>/dev/null | head -1; }
+report() {
+  st=0
+  L="$WE/logs"
+  if [ -n "$(our_pid '^jackd -d dummy -r 48000 -p 128')" ]; then
+    ui_ok "JACK" "silent (dummy driver)"
+  elif [ -n "$(our_pid '^jackd -d coreaudio -r 48000 -p 128')" ]; then
+    dev=$(sed -n "1s/^grey-area: output device '\(.*\)', at .*/\1/p" "$L/jack.log" 2>/dev/null)
+    ui_ok "JACK" "${dev:+sound out through $dev}"
+  else
+    ui_fail "JACK" "not running (jack.log)"; st=1
+  fi
+  if [ -n "$(our_pid "$WE/norns/$B/crone/crone")" ]; then ui_ok "crone"
+  else ui_fail "crone" "not running (crone.log)"; st=1; fi
+  if [ "$SCLANG" = none ]; then
+    ui_skip "SuperCollider" "off (GA_SCLANG=none)"
+  elif [ ! -x "$SCLANG" ]; then
+    ui_fail "SuperCollider" "not installed (grey-area/mac/setup.sh)"; st=1
+  elif [ -z "$(our_pid "sclang -i maiden")" ]; then
+    ui_fail "SuperCollider" "not running (sclang.log)"; st=1
+  elif grep -q "norns.startup_status.timeout" "$L/matron.log" 2>/dev/null; then
+    ui_fail "SuperCollider" "didn't answer matron (sclang.log)"; st=1
+  elif grep -q "norns.startup_status.ok" "$L/matron.log" 2>/dev/null; then
+    engines=$(sed -n 's/^available engines (\([0-9]*\)).*/\1/p' "$L/matron.log" | tail -1)
+    ui_ok "SuperCollider" "${engines:+$engines engines}"
+  else
+    ui_ok "SuperCollider" "starting"
+  fi
+  if [ -n "$(our_pid "$WE/norns/$B/matron/matron")" ]; then
+    if grep -qE "norns.startup_status.(ok|timeout)" "$L/matron.log" 2>/dev/null; then ui_ok "matron" "ready"
+    else ui_ok "matron" "starting"; fi
+  else
+    ui_fail "matron" "not running (matron.log)"; st=1
+  fi
+  FACE_URL=""
+  fpid=$(our_pid "face-server.py [0-9]* $N/grey-area/face")
+  if [ -n "$fpid" ]; then
+    FACE_URL="http://127.0.0.1:$(ps -o args= -p "$fpid" | sed -n 's/.*face-server\.py \([0-9]*\) .*/\1/p')"
+    ui_ok "face" "$FACE_URL"
+  elif [ "${GA_FACE_PORT:-5557}" = none ]; then
+    ui_skip "face" "off (GA_FACE_PORT=none)"
+  else
+    # most often the port is still held by an earlier run that wasn't stopped
+    ui_fail "face" "not running (face.log)"; st=1
+  fi
+  mpid=$(our_pid "$P/maiden/maiden server")
+  if [ -n "$mpid" ]; then
+    mport=$(lsof -nP -a -p "$mpid" -iTCP -sTCP:LISTEN 2>/dev/null | sed -n 's/.*:\([0-9]*\) (LISTEN).*/\1/p' | head -1)
+    ui_ok "maiden" "http://127.0.0.1:${mport:-${GA_MAIDEN_PORT:-5559}}"
+  elif [ "${GA_MAIDEN_PORT:-5559}" = none ]; then
+    ui_skip "maiden" "off (GA_MAIDEN_PORT=none)"
+  elif [ ! -x "$P/maiden/maiden" ]; then
+    ui_skip "maiden" "not built (grey-area/mac/setup.sh)"
+  else
+    ui_fail "maiden" "not running (maiden.log)"; st=1
+  fi
+  echo
+  [ "$st" = 0 ] || ui_note "Logs: $L   (follow them all: grey-area/run logs)"
+  [ -z "$FACE_URL" ] || ui_note "Open $FACE_URL"
+  ui_note "Your files: $U"
+  return $st
+}
+# Grey Area's ports, and whatever else holds them. Two copies with different work dirs don't
+# know about each other (the lock and pids file are per work dir), and a second matron or crone
+# can't open its OSC port and dies ("liblo error 9904 cannot find free port"). So start checks
+# first and names what holds them. TCP: the matron and SuperCollider REPLs, the face page and
+# its link, maiden; UDP: matron's OSC, crone and the remote port. Holders with this work dir on
+# their command line are this copy, which start stops itself.
+port_holders() {
+  command -v lsof > /dev/null 2>&1 || return 0
+  tcp="" udp=""
+  for p in 5555 5556 "${GA_FACE_PORT:-5557}" 5558 "${GA_MAIDEN_PORT:-5559}"; do
+    case "$p" in none) ;; *) tcp="$tcp -iTCP:$p" ;; esac
+  done
+  for p in 8888 9999 10111; do udp="$udp -iUDP:$p"; done
+  # (two calls: lsof's -sTCP:LISTEN leaves UDP sockets out of the same call)
+  # shellcheck disable=SC2086
+  { lsof -nP -sTCP:LISTEN $tcp 2>/dev/null; lsof -nP $udp 2>/dev/null; } |
+    awk '$1 != "COMMAND" { split($9, a, ":"); print a[length(a)], $2 }' | sort -un -k1,1 |
+    while read -r port pid; do
+      # this work dir's own processes all have it on their command line
+      case "$(ps -o args= -p "$pid" 2>/dev/null)" in *"$WE/"*) ;; *) echo "$port $pid" ;; esac
+    done
+}
+# prints the holders as lines under a ✗, and returns 1 when there are any
+ports_in_use() {
+  held=$(port_holders)
+  [ -z "$held" ] && return 0
+  ui_fail "$1" "another copy of Grey Area, or another app, has its ports"
+  printf '%s\n' "$held" | while read -r port pid; do
+    ui_note "port $port: pid $pid, $(ps -o args= -p "$pid" 2>/dev/null | cut -c1-110)"
+  done
+  ui_note "Stop that first (a Grey Area with another work dir: run-norns-mac.sh <its work dir> stop)."
+  return 1
+}
+# start waits for matron to say how its startup went (SuperCollider answered, or the timeout),
+# up to GA_BOOT_WAIT seconds, or for it to stop
+boot_wait() {
+  n=0
+  while [ "$n" -lt $(( ${GA_BOOT_WAIT:-40} * 5 )) ]; do
+    grep -qE "norns.startup_status.(ok|timeout)" "$WE/logs/matron.log" 2>/dev/null && return 0
+    [ "$n" -gt 15 ] && ! pgrep -f "$WE/norns/$B/matron/matron" > /dev/null 2>&1 && return 1
+    sleep 0.2
+    n=$((n + 1))
+  done
+  return 1
+}
 # wait up to $1 tenths of a second for the pids after it to end
 wait_gone() {
   n=$1; shift
@@ -172,7 +338,7 @@ stop() {
   if ! wait_gone 50 $pids; then
     pids=$(echo $pids $(our_pids) | tr ' ' '\n' | sort -un | tr '\n' ' ')
     for pid in $pids; do kill -9 "$pid" 2>/dev/null; done
-    wait_gone 30 $pids || echo "run-norns-mac.sh: some processes didn't stop: $(for p in $pids; do alive "$p" && printf "%s " "$p"; done)" >&2
+    wait_gone 30 $pids || ui_warn "Some processes didn't stop" "$(for p in $pids; do alive "$p" && printf "%s " "$p"; done)"
   fi
   rm -f "$WE/pids"
   return 0
@@ -186,7 +352,7 @@ take_lock() {
   if ! mkdir "$LOCK" 2>/dev/null; then
     holder=$(cat "$LOCK/pid" 2>/dev/null)
     if [ -n "$holder" ] && alive "$holder"; then
-      echo "run-norns-mac.sh: another start, stop or restart is running (pid $holder); try again once it's done" >&2
+      ui_fail "Another start, stop or restart is running" "pid $holder; try again once it's done"
       exit 1
     fi
     rm -rf "$LOCK"
@@ -195,6 +361,20 @@ take_lock() {
   echo $$ > "$LOCK/pid"
   trap 'rm -rf "$LOCK"' EXIT
 }
+if [ "$CMD" = status ]; then
+  if ! running; then
+    ports_in_use "Not running here" || exit 3
+    echo "Grey Area isn't running. Start it with: grey-area/run"
+    exit 3
+  fi
+  report
+  exit $?
+fi
+# setup.sh builds the page ahead of the first start. No lock: it touches only grey-area/face
+if [ "$CMD" = build-face ]; then
+  build_face
+  exit 0
+fi
 if [ "$CMD" = logs ]; then
   mkdir -p "$WE/logs"
   exec python3 "$N/grey-area/mac/watch-logs.py" "$WE/logs" "${@:3}"
@@ -228,18 +408,22 @@ take_lock
 # before stopping a running copy, so a page that can't be built leaves it running
 case "$CMD" in start|restart|restart-nosave) build_face ;; esac
 
+# before stopping anything: a copy with another work dir must be left alone (and the jackd
+# and sclang matches in our_pids don't tell copies apart)
+case "$CMD" in start|restart|restart-nosave) ports_in_use "Grey Area can't start" || exit 1 ;; esac
+
 case "$CMD" in
   start)
     # already running: stop that copy first (saving its state), rather than start a second one
     if running; then
-      echo "run-norns-mac.sh: Grey Area is already running; stopping it first"
+      ui_note "Grey Area is already running; stopping it first"
       save_state; stop
     fi ;;
   stop) save_state; stop; exit 0 ;;
   stop-nosave) stop; exit 0 ;;
   restart) save_state; stop ;;
   restart-nosave) stop ;;
-  *) echo "run-norns-mac.sh: the command is start, stop, restart, logs, sweep, devices or midi" >&2; exit 1 ;;
+  *) echo "run-norns-mac.sh: the command is start, stop, restart, status, logs, sweep, devices or midi" >&2; exit 1 ;;
 esac
 
 # keep the last run's logs (lifecycle.log runs on across starts: SLEEP and RESTART write it)
@@ -257,16 +441,16 @@ if [ -d "$WE/dust" ] && [ ! -L "$WE/dust" ]; then
     mkdir -p "$(dirname "$U")"
     rm -f "$U/.DS_Store"; rmdir "$U" 2>/dev/null
     if mv "$WE/dust" "$U"; then
-      echo "run-norns-mac.sh: moved your norns files from $WE/dust to $U"
+      ui_ok "Moved your norns files" "$WE/dust -> $U"
     else
-      echo "run-norns-mac.sh: couldn't move $WE/dust to $U, nothing started" >&2; exit 1
+      ui_fail "Couldn't move $WE/dust to $U" "nothing started"; exit 1
     fi
   else
     keep="$WE/dust.before-user-folder"
     [ -e "$keep" ] && keep="$keep-$(date +%Y%m%d-%H%M%S)"
     mv "$WE/dust" "$keep" || exit 1
-    echo "run-norns-mac.sh: $U already has files, so $WE/dust was not merged into it." >&2
-    echo "  It is now $keep: copy over anything you want to keep." >&2
+    ui_warn "$U already has files" "so $WE/dust was not merged into it"
+    ui_note "It is now $keep: copy over anything you want to keep."
   fi
 fi
 mkdir -p "$U/code" "$U/data" "$U/audio/tape" || { echo "run-norns-mac.sh: can't make $U" >&2; exit 1; }
@@ -287,10 +471,10 @@ if [ ! -d "$U/audio/common" ]; then
   if curl -sfL --max-time 60 -o "$tgz" "$COMMON_URL" \
       && [ "$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$tgz")" = "$COMMON_SHA" ] \
       && tar xzf "$tgz" -C "$U/audio"; then
-    echo "run-norns-mac.sh: added monome's common audio to $U/audio/common"
+    ui_ok "Added monome's common audio" "$U/audio/common"
   else
     rm -rf "$U/audio/common"
-    echo "run-norns-mac.sh: couldn't fetch or check monome's common audio (offline?); will try again next start" >&2
+    ui_warn "Couldn't fetch monome's common audio" "offline? It tries again next start"
   fi
   rm -f "$tgz"
 fi
@@ -309,9 +493,10 @@ export HOME="$WE" FONTCONFIG_FILE="$P/etc/fonts/fonts.conf"
 # norns' Lua shells out to GNU find (-printf) and uniq (--all-repeated), which macOS's BSD
 # versions reject: put Homebrew's GNU findutils and coreutils first on PATH (brew install
 # findutils coreutils). Only these two gnubin dirs, so everything else stays as it was.
+BREW_PREFIX=$(brew --prefix 2>/dev/null)
 for g in findutils coreutils; do
-  d="$(brew --prefix)/opt/$g/libexec/gnubin"
-  if [ -d "$d" ]; then PATH="$d:$PATH"; else echo "run-norns-mac.sh: missing $g (brew install $g)" >&2; fi
+  d="$BREW_PREFIX/opt/$g/libexec/gnubin"
+  if [ -d "$d" ]; then PATH="$d:$PATH"; else ui_warn "Missing $g" "brew install $g"; fi
 done
 # Crone.sc connects scsynth to crone with jack_connect. Homebrew's jack ships only jackd, so
 # jack_connect comes from jack-example-tools built into the deps prefix (appended, so it only
@@ -351,7 +536,7 @@ case "${GA_AUDIO:-mac}" in
     if [ ! -x "$AD" ] || [ "$N/grey-area/mac/audio-device.c" -nt "$AD" ]; then
       mkdir -p "$WE/bin"
       cc -O2 -o "$AD" "$N/grey-area/mac/audio-device.c" -framework CoreAudio -framework CoreFoundation \
-        > "$WE/logs/audio-device.log" 2>&1 || echo "run-norns-mac.sh: couldn't build audio-device, see $WE/logs/audio-device.log" >&2
+        > "$WE/logs/audio-device.log" 2>&1 || ui_warn "Couldn't build audio-device" "see $WE/logs/audio-device.log"
     fi
     dev_info=""
     if [ -x "$AD" ]; then
@@ -360,7 +545,6 @@ case "${GA_AUDIO:-mac}" in
     OUT=$(printf '%s\n' "$dev_info" | sed -n 1p)
     if [ -n "$OUT" ]; then
       OUT_NAME=$(printf '%s\n' "$dev_info" | sed -n 2p)
-      echo "run-norns-mac.sh: sound out through $OUT_NAME"
       echo "grey-area: output device '$OUT_NAME', at $(printf '%s\n' "$dev_info" | sed -n 3p) Hz before JACK sets 48000" > "$WE/logs/jack.log"
     elif [ -n "${GA_JACK_DEVICE:-}" ]; then
       OUT=$GA_JACK_DEVICE   # not an output device audio-device knows: hand it to JACK as it is
@@ -368,7 +552,7 @@ case "${GA_AUDIO:-mac}" in
     else
       # what Grey Area did before audio-device: JACK may open the microphone with the output
       OUT=none
-      echo "run-norns-mac.sh: couldn't find the default output's UID; JACK may open the microphone too" >&2
+      ui_warn "Couldn't find the default output's UID" "JACK may open the microphone too"
       : > "$WE/logs/jack.log"
     fi
     # (no arrays: macOS's bash 3.2 with set -u rejects an empty one)
@@ -404,13 +588,13 @@ if [ "${GA_INPUT:-none}" = file ]; then
     mkdir -p "$WE/bin"
     # shellcheck disable=SC2046
     cc -O2 -o "$GI" "$N/grey-area/mac/ga-input.c" $(pkg-config --cflags --libs jack sndfile) -lm \
-      > "$WE/logs/ga-input.log" 2>&1 || echo "run-norns-mac.sh: couldn't build ga-input, see $WE/logs/ga-input.log" >&2
+      > "$WE/logs/ga-input.log" 2>&1 || ui_warn "Couldn't build ga-input" "see $WE/logs/ga-input.log"
   fi
   if [ -x "$GI" ] && [ -f "$INPUT_FILE" ]; then
     "$GI" "$INPUT_FILE" >> "$WE/logs/ga-input.log" 2>&1 &
     echo $! >> "$WE/pids"
   else
-    echo "run-norns-mac.sh: GA_INPUT=file, but no file at $INPUT_FILE (GA_INPUT_FILE names one); inputs stay silent" >&2
+    ui_warn "GA_INPUT=file, but no file at $INPUT_FILE" "inputs stay silent (GA_INPUT_FILE names one)"
   fi
 elif [ "${GA_INPUT:-none}" != none ]; then
   echo "run-norns-mac.sh: GA_INPUT is file or none" >&2
@@ -438,16 +622,23 @@ if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
   # sc3-plugins, which the norns image installs too and many engines need (grey-area/mac/
   # build-sc3-plugins.sh). Without it those engines fail and their scripts hang on "loading...".
   if [ -d "$P/sc3-plugins" ]; then ln -sfn "$P/sc3-plugins" "$SCEXT/SC3plugins"; else rm -f "$SCEXT/SC3plugins"; fi
-  [ -d "$P/sc3-plugins" ] || echo "run-norns-mac.sh: no sc3-plugins in $P (grey-area/mac/build-sc3-plugins.sh); engines that need it won't load" >&2
+  [ -d "$P/sc3-plugins" ] || ui_warn "No sc3-plugins" "engines that need it won't load (grey-area/mac/setup.sh builds it)"
   # mi-UGens, the Mutable Instruments UGens (MiPlaits, MiClouds...) that mods like emplaitress and
   # fx_grains need (grey-area/mac/build-mi-ugens.sh). On the device those mods fetch a Linux copy
   # themselves, which can't work here. Without it, a mod that uses them stops SuperCollider's
   # start even when the mod is turned off, since sclang compiles everything in dust.
   if [ -d "$P/mi-UGens" ]; then ln -sfn "$P/mi-UGens" "$SCEXT/mi-UGens"; else rm -f "$SCEXT/mi-UGens"; fi
   if [ ! -d "$P/mi-UGens" ] && grep -rqlE --include='*.sc' 'Mi(Plaits|Clouds|Rings|Braids|Elements|Grids|Mu|Omi|Ripples|Tides|Verb|Warps)\.(ar|kr)' "$U/code" 2>/dev/null; then
-    echo "run-norns-mac.sh: a mod or script in $U/code uses mi-UGens, which aren't built (grey-area/mac/build-mi-ugens.sh); SuperCollider won't start until they are" >&2
+    ui_warn "A mod or script uses mi-UGens, which aren't built" "SuperCollider won't start until they are (grey-area/mac/setup.sh builds them)"
   fi
   : > "$WE/logs/sclang.log"
+  # when norns' home moves (GA_HOME, or the move out of grey-area-deps), sclang_conf.yaml still
+  # lists the old home's norns/sc and dust folders. They lead to the same files, so sclang
+  # would find every norns class twice and stop. Set it aside; the step below writes a new one.
+  if [ -f "$SCCONF/sclang_conf.yaml" ] && grep '/norns/sc/core' "$SCCONF/sclang_conf.yaml" | grep -vqF "$WE/norns/sc/core"; then
+    mv -f "$SCCONF/sclang_conf.yaml" "$SCCONF/sclang_conf.yaml.before-move"
+    echo "run-norns-mac.sh: norns' home moved, so sclang_conf.yaml was set aside (sclang_conf.yaml.before-move) and is written again" >> "$WE/logs/sclang.log"
+  fi
   if [ ! -f "$SCCONF/sclang_conf.yaml" ]; then
     # first boot: norns-config.sc adds ~/norns/sc/core, ~/norns/sc/engines and ~/dust as include
     # paths and stores them in sclang_conf.yaml; the classes there compile on the next start
@@ -467,15 +658,17 @@ fi
 # serialosc rather than opening the port as well (platform/monome_shim.h), taking turns with the
 # other apps. Say so, since a norns never runs serialosc.
 if pgrep serialosc > /dev/null 2>&1; then
-  echo "run-norns-mac.sh: serialosc is running, so grids and arcs go through it (taking turns with other"
-  echo "  apps: the last to claim a grid gets its keys; replug it to bring it back). Check: $0 devices"
+  ui_note "serialosc is running, so grids and arcs go through it, taking turns with other apps:"
+  ui_note "the last to claim a grid gets its keys; replug it to bring it back. Check: grey-area/run devices"
 fi
 
 # macOS has no setsid; nohup and a closed stdin are enough to detach it from this shell
 # the REPL runs any Lua it is sent, so listen on this Mac only (the device uses ws://*:5555);
 # GA_WS_URL overrides it
-cd "$WE" && nohup "$WE/norns/$B/ws-wrapper/ws-wrapper" "${GA_WS_URL:-ws://127.0.0.1:5555}" "$WE/norns/$B/matron/matron" \
-  > "$WE/logs/matron.log" 2>&1 < /dev/null &
+# (exec, so no shell is left waiting on it holding this script's output open: piped into
+# tee or a log, the start would otherwise never seem to end)
+(cd "$WE" && exec nohup "$WE/norns/$B/ws-wrapper/ws-wrapper" "${GA_WS_URL:-ws://127.0.0.1:5555}" "$WE/norns/$B/matron/matron" \
+  > "$WE/logs/matron.log" 2>&1 < /dev/null) &
 echo $! >> "$WE/pids"
 
 # the face window: a static page (built into dist/ by build_face, above), served by
@@ -515,21 +708,7 @@ else
   MAIDEN_PORT=none
 fi
 
-sleep "${GA_BOOT_WAIT:-8}"
-tail -5 "$WE/logs/matron.log"
-if [ "$FACE_PORT" != none ]; then
-  if kill -0 "$FACE_PID" 2>/dev/null; then
-    echo "face window: open http://127.0.0.1:$FACE_PORT"
-  else
-    # most often the port is still held by an earlier run that wasn't stopped
-    echo "run-norns-mac.sh: the face page server didn't start, see $WE/logs/face.log" >&2
-  fi
-fi
-if [ "$MAIDEN_PORT" != none ]; then
-  if kill -0 "$MAIDEN_PID" 2>/dev/null; then
-    echo "maiden: open http://127.0.0.1:$MAIDEN_PORT"
-  else
-    echo "run-norns-mac.sh: maiden didn't start, see $WE/logs/maiden.log" >&2
-  fi
-fi
-echo "your files: $U"
+ui_run "Starting Grey Area" /dev/null boot_wait
+echo
+report
+exit 0

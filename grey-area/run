@@ -1,0 +1,24 @@
+#!/bin/bash
+# Grey Area on the Mac, in short. Run it from anywhere; it finds the clone by its own path.
+#
+#   grey-area/run              start Grey Area (stops a running copy first, saving its state)
+#   grey-area/run stop         save norns' state, then stop
+#   grey-area/run restart      the same stop, then start
+#   grey-area/run status       what's running, one line per part, without starting anything
+#   grey-area/run logs         follow every log at once (logs --errors: only errors and warnings)
+#   grey-area/run sweep        load every installed script in turn and list what fails
+#   grey-area/run devices      MIDI devices, grids and arcs, as the Mac and norns see them
+#   grey-area/run midi         loopback check of the "norns virtual" MIDI port
+#   grey-area/run setup        build or finish building everything (grey-area/mac/setup.sh)
+#
+# Everything but setup is grey-area/phase0/run-norns-mac.sh, which still works as it always
+# has (run-norns-mac.sh "" restart is grey-area/run restart); its header lists the settings
+# (GA_HOME, GA_MIC, GA_INPUT, GA_AUDIO...).
+here=$(cd "$(dirname "$0")" && pwd)
+case "${1:-}" in
+  setup) shift; exec bash "$here/mac/setup.sh" "$@" ;;
+  -h|--help|help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  ""|start|stop|restart|status|logs|sweep|devices|midi) ;;
+  *) echo "grey-area/run: no command \"$1\" (grey-area/run help lists them)" >&2; exit 2 ;;
+esac
+exec bash "$here/phase0/run-norns-mac.sh" "$@"

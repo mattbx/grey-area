@@ -145,4 +145,5 @@ jobs:
       - name: shell scripts parse
         run: |
           for f in $(git ls-files 'grey-area/*.sh'); do bash -n "$f"; done
+          bash -n grey-area/run
           sh -n grey-area/mac/bin/sudo
