@@ -18,12 +18,12 @@ Grey Area runs the real [norns](https://monome.org/docs/norns) software on a Mac
 ## install
 
 ```
-git clone --recurse-submodules https://github.com/mattbx/grey-area.git
+git clone https://github.com/mattbx/grey-area.git
 cd grey-area
 grey-area/mac/setup.sh
 ```
 
-`setup.sh` installs the Homebrew packages it needs, then builds the rest at the versions a norns uses: FreeType, fontconfig, Cairo and Lua, SuperCollider 3.13.0 with sc3-plugins and the Mutable Instruments UGens, maiden, then Grey Area and its face. It runs in numbered steps with a log for each. The first run takes a while, most of it SuperCollider. If a step fails it shows the end of its log; fix what it says and run it again, and finished steps are skipped. `grey-area/mac/setup.sh --check` lists what's done without changing anything.
+`setup.sh` installs the Homebrew packages it needs, fetches norns' submodules, then builds the rest at the versions a norns uses: FreeType, fontconfig, Cairo and Lua, SuperCollider 3.13.0 with sc3-plugins and the Mutable Instruments UGens, maiden, then Grey Area and its face. It runs in numbered steps with a log for each. The first run takes a while, most of it SuperCollider. If a step fails it shows the end of its log; fix what it says and run it again, and finished steps are skipped. `grey-area/mac/setup.sh --check` lists what's done without changing anything.
 
 Everything except the Homebrew packages goes into `~/Library/GreyArea` (set `GA_HOME` to put it somewhere else), so nothing system-wide changes, and SuperCollider.app, if you have it, is left alone.
 
@@ -78,7 +78,7 @@ A few stock norns bugs that only show on the Mac are fixed here. They're listed 
 
 ## known issues
 
-- **Apple silicon only, tested on one macOS version.** Intel Macs and older macOS haven't been tried.
+- **Mac only, on Apple silicon.** There's no Windows or Linux version. Intel Macs and older macOS haven't been tried; it's tested on macOS 27.
 - **One Grey Area at a time.** Copies share ports, so a second start names whatever holds them and stops.
 - **Lua timing is looser than on a norns.** Clocks and metros jitter several times more than on the device. Most scripts won't notice; tight rhythmic ones might.
 - **The screen's brightness and glow are approximate.** The pixels are exact, but how lit they look isn't calibrated yet.
