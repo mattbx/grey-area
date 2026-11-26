@@ -279,3 +279,11 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   module itself.** `test-lua.sh` puts `lua/` and `lua/lib/` on the path but not `lua/core/`
   (matron adds that), so `require 'grey_area'` in tape.lua broke all 19 TestTape tests. The test
   now loads `lua/core/grey_area.lua` with its switch off, as on the device. (CI PR)
+- **When a Motion list is anchored to the bottom of the window, give `AnimatePresence`
+  `anchorY="bottom"` and hold the new item's fade until the others have moved.** `popLayout`
+  pins a leaving item with top/left by default (framer-motion's PopChild), but a bottom-anchored
+  list shrinks from the top, so pin it from the bottom instead (read from the source, not
+  measured against the default). And an item added at the bottom lands where the blocks above still are
+  (their layout glide has only started), so for its first ~100 ms its text sat over theirs in
+  mid-animation screenshots. A 0.1 s wait on the entrance (about 80% of `spring.reflow`'s way)
+  cleared it. (Face polish PR)

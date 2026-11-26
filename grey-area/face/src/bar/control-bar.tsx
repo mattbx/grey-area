@@ -369,11 +369,15 @@ export function ControlBar() {
         </BarButton>
       </div>
 
-      {help &&
-        helpRoots.map(
-          (root) =>
-            root && createPortal(<ControlsHelp grid={grid.size > 0} arc={arc.size > 0} push={push} />, root, root.id),
-        )}
+      {helpRoots.map(
+        (root) =>
+          root &&
+          createPortal(
+            <ControlsHelp show={help} grid={grid.size > 0} arc={arc.size > 0} push={push} />,
+            root,
+            root.id,
+          ),
+      )}
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
