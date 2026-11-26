@@ -52,7 +52,7 @@ Every word on the page is short, since it sits beside a screen people are lookin
 
 ## The control bar
 
-A small floating bar sits at the top right of the window (`src/bar/`, React and [shadcn/ui](https://ui.shadcn.com)). Every button has a tooltip:
+A small floating bar sits at the top right of the window (`src/bar/`, React and [shadcn/ui](https://ui.shadcn.com)). Every button has a tooltip, after 300 ms of hover (then at once while moving along the bar; `TooltipProvider` in `src/components/ui/tooltip.tsx`):
 
 | Button | What it does |
 | --- | --- |
