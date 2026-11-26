@@ -16,7 +16,7 @@
 // the screen's 128 x 64 canvas is only moved and scaled as a whole, never redrawn here.
 
 import { animate } from "motion";
-import { cleanOrder, DEVICES, fit, moveTo, type Area, type DeviceId, type Fit, type Rect } from "./layout";
+import { cleanOrder, DEVICE_NAMES, DEVICES, fit, moveTo, type Area, type DeviceId, type Fit, type Rect } from "./layout";
 
 type Controls = ReturnType<typeof animate>;
 
@@ -28,7 +28,6 @@ const WIDE = 768; // narrower windows keep one column that scrolls (Tailwind's m
 const MIN_SCALE = 0.4; // below this a fitted column scrolls instead of shrinking
 // each block's height / width until it can be measured (norns before its skin has loaded)
 const FALLBACK: Record<DeviceId, number> = { norns: 1030 / 1575, grid: 0.5, arc: 0.286 };
-const NAMES: Record<DeviceId, string> = { norns: "norns", grid: "Grid", arc: "Arc" };
 // Animate UI's spring.reflow and transition.fade (@animate-ui/react/utils/motion), copied
 // here so the layout doesn't load React
 const REFLOW = { type: "spring", stiffness: 500, damping: 40 } as const;
@@ -41,13 +40,19 @@ const blocks = {
   arc: document.getElementById("arc-wrap"),
 } as Record<DeviceId, HTMLElement | null>;
 const help = document.getElementById("controls-help");
+// the shortcuts under the devices, on windows too narrow to have them at the bottom left
+const helpBelow = document.getElementById("controls-help-below");
+const banner = document.getElementById("audio-alert");
 const announcer = document.getElementById("devices-status");
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let order: DeviceId[] = load();
 /** where each shown block rests, in #devices' coordinates */
 const rects: Partial<Record<DeviceId, Rect>> = {};
+/** each block's glide (FLIP), and separately its fade in: stopping a glide must never leave
+ * a block half faded */
 const anims = new Map<DeviceId, Controls>();
+const fades = new Map<DeviceId, Controls>();
 let laidOut = false;
 
 // ---- saving ----
@@ -60,9 +65,17 @@ function load(): DeviceId[] {
   }
 }
 
+/** saves the order, keeping whatever else is saved beside it (positions, later) */
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ order }));
+    let saved: unknown = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    } catch {
+      /* not JSON: start again */
+    }
+    const rest = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    localStorage.setItem(STORE, JSON.stringify({ ...rest, order }));
   } catch {
     /* a private window */
   }
@@ -181,15 +194,22 @@ function layout(move: boolean) {
       follow();
     } else if (glide && !was) {
       // just turned on: fade in where it lands
-      anims.get(id)?.stop();
-      anims.set(id, animate(el, { opacity: [0, 1] }, FADE));
+      fades.get(id)?.stop();
+      const a = animate(el, { opacity: [0, 1] }, FADE);
+      fades.set(id, a);
+      a.finished.then(() => {
+        if (fades.get(id) === a) fades.delete(id);
+      });
     } else if (glide && before[id] && !same(was, r)) {
       flip(id, el, before[id], r);
     }
   }
-  // as tall as the lowest device reaches, and on a wide window at least to the bottom margin
+  // as tall as the lowest device reaches; on a wide window at least to the bottom margin, unless
+  // the shortcuts follow underneath (768-1279 px), which then come straight after the devices
   const bottom = Math.max(0, ...Object.values(f.rects).map((r) => r.y + r.h));
-  const fill = document.documentElement.clientWidth >= WIDE ? window.innerHeight - box.top - window.scrollY - BOTTOM : 0;
+  const below = !!helpBelow && helpBelow.offsetHeight > 0;
+  const fill =
+    document.documentElement.clientWidth >= WIDE && !below ? window.innerHeight - box.top - window.scrollY - BOTTOM : 0;
   container.style.height = `${Math.ceil(Math.max(bottom, fill))}px`;
   if (shown().join() !== state.shown.join()) emit();
 }
@@ -253,17 +273,20 @@ function setOrder(next: DeviceId[]) {
 
 // ---- moving with the keys ----
 
-/** moves a device one place earlier (-1) or later (+1) among those shown, and says where it
- * went for screen readers */
+/** moves a device one place earlier (-1) or later (+1) among those shown, or (by = -Infinity
+ * or Infinity) to the first or last place, and says where it went for screen readers */
 export function moveBy(id: DeviceId, by: number) {
   const list = shown();
-  const target = list[list.indexOf(id) + by];
+  const at = list.indexOf(id);
+  if (at < 0) return;
+  const target = list[Math.max(0, Math.min(list.length - 1, at + by))];
+  if (target === id) return;
   if (!target || drag) return;
   setOrder(moveTo(order, id, order.indexOf(target)));
   reorderPage();
   layout(true);
   const now = shown();
-  if (announcer) announcer.textContent = `${NAMES[id]}, ${now.indexOf(id) + 1} of ${now.length}`;
+  if (announcer) announcer.textContent = `Moved ${DEVICE_NAMES[id]}, ${now.indexOf(id) + 1} of ${now.length}`;
 }
 
 /** back to norns, grid, arc (a double click on any handle) */
@@ -368,7 +391,7 @@ export function startDrag(id: DeviceId, e: PointerEvent, handle: HTMLElement) {
   const r = rects[id];
   if (drag || e.button !== 0 || !el || !r || !container) return;
   e.preventDefault();
-  anims.get(id)?.stop();
+  anims.get(id)?.stop(); // its glide only: a fade in carries on
   anims.delete(id);
   const box = container.getBoundingClientRect();
   const v = visual(el, box);
@@ -401,6 +424,8 @@ export function startDrag(id: DeviceId, e: PointerEvent, handle: HTMLElement) {
 // ---- start ----
 
 if (container) {
+  // the blocks are placed from here on (style.css keeps them in one plain column until then)
+  container.dataset.placed = "";
   reorderPage();
   emit();
   layout(false);
@@ -415,6 +440,14 @@ if (container) {
     mo.observe(el, { attributes: true, attributeFilter: ["hidden", "data-w"] });
     ro.observe(el);
   }
-  // the controls help growing, shrinking or hidden
-  if (help) new ResizeObserver(() => schedule(true)).observe(help);
+  // the controls help growing, shrinking or hidden, at the bottom left or underneath
+  const helpRo = new ResizeObserver(() => schedule(true));
+  if (help) helpRo.observe(help);
+  if (helpBelow) helpRo.observe(helpBelow);
+  // #devices narrowing (a scrollbar) or moving down (the sound-stopped banner above it)
+  ro.observe(container);
+  if (banner) {
+    ro.observe(banner);
+    mo.observe(banner, { attributes: true, attributeFilter: ["hidden"] });
+  }
 }

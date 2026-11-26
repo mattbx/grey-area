@@ -251,8 +251,10 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   round it, never in `%`.** Percent padding and margins are a share of the *containing block's*
   width, not the element's own, so the arc's 1.5% frame stayed the page's size while the arc
   shrank, its shape changed with every width and the layout had to measure it again. The arc's
-  frame is now `2.4cqw` inside `#arc-wrap` (a size container), as the grid's always was.
-  Absolutely placed blocks also stop a child's margin collapsing out of them. (device layout PR)
+  frame is now `2.4cqw` inside `#arc-wrap` (a size container), as the grid's always was. A
+  container's own properties can't use its `cqw` (they resolve against the next container out,
+  or the viewport), so its border radius stays in px. Absolutely placed blocks also stop a
+  child's margin collapsing out of them. (device layout PR)
 
 ## Checking against the device
 

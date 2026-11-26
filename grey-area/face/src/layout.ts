@@ -21,6 +21,8 @@ export type FitOptions = { gap: number; fitHeight: boolean; minScale: number };
 
 export const DEVICES = ["norns", "grid", "arc"] as const;
 export type DeviceId = (typeof DEVICES)[number];
+/** how the page names each device in running text (the handles, what a screen reader hears) */
+export const DEVICE_NAMES: Record<DeviceId, string> = { norns: "norns", grid: "grid", arc: "arc" };
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 

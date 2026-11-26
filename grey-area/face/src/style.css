@@ -17,7 +17,10 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 /* the norns, grid and arc: devices.ts sets each one's place and width, and #devices' height.
    760px until then: as wide as norns and the virtual grid 128 are drawn at most */
 #devices { position: relative; align-self: stretch; }
-.dev { position: absolute; top: 0; left: 0; width: 760px; transform-origin: 0 0; }
+#devices[data-placed] .dev { position: absolute; top: 0; left: 0; width: 760px; transform-origin: 0 0; }
+/* if devices.ts never runs: one plain column, as the page was */
+#devices:not([data-placed]) { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+#devices:not([data-placed]) .dev { width: min(100%, 760px); }
 /* while a device is dragged by its handle */
 .dragging-device, .dragging-device * { cursor: grabbing !important; }
 #device { user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -41,7 +44,7 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 #grid .cell.down { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4); }
 /* the frame is a margin round the SVG, so the SVG's box is exactly its viewBox (arc.ts reads
    it); in cqw, as the grid's, so the arc keeps its shape at any width (devices.ts scales it) */
-#arc-wrap { container-type: inline-size; border-radius: 1.6cqw; background: #111113; }
+#arc-wrap { container-type: inline-size; border-radius: 10px; background: #111113; }
 #arc { display: block; margin: 2.4cqw; width: calc(100% - 4.8cqw); height: auto; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab;
   --key: #2c2c30; --led: #f4ecd8; }
 #arc.turning { cursor: grabbing; }

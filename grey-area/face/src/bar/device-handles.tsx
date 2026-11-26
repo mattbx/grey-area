@@ -1,6 +1,6 @@
 // device-handles.tsx - a handle on the top edge of each device (norns, grid, arc) for putting
 // them in another order: drag it onto another device's place, or focus it and use the arrow
-// keys (left or up for earlier, right or down for later). A double click on any handle puts
+// keys (left or up for earlier, right or down for later; Home and End for first and last). A double click on any handle puts
 // them back to norns, grid, arc. Shown only while two or more devices are on, and only on
 // hover (or focus, or always on a touch screen), so the devices stay clean.
 //
@@ -11,10 +11,9 @@ import { createPortal } from "react-dom";
 import { GripHorizontalIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { DEVICES, type DeviceId } from "@/layout";
+import { DEVICE_NAMES, DEVICES, type DeviceId } from "@/layout";
 import { deviceBlock, devicesState, moveBy, onDevices, resetOrder, startDrag, type DevicesState } from "@/devices";
 
-const NAMES: Record<DeviceId, string> = { norns: "norns", grid: "grid", arc: "arc" };
 const HINT = "device-move-hint";
 
 /** the order, the devices shown and the one being dragged (devices.ts) */
@@ -25,7 +24,7 @@ export function useDevices(): DevicesState {
 }
 
 function Handle({ id, dragging }: { id: DeviceId; dragging: boolean }) {
-  const label = `Move ${NAMES[id]}`;
+  const label = `Move ${DEVICE_NAMES[id]}`;
   // the tooltip stays shut while the device is dragged (the button keeps focus and hover)
   const [tip, setTip] = useState(false);
   // and stays shut after it, though the button still has the focus the drag gave it
@@ -55,7 +54,7 @@ function Handle({ id, dragging }: { id: DeviceId; dragging: boolean }) {
             onPointerDown={(e) => startDrag(id, e.nativeEvent, e.currentTarget)}
             onDoubleClick={() => resetOrder()}
             onKeyDown={(e) => {
-              const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+              const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: -Infinity, End: Infinity }[e.key];
               if (!by) return;
               e.preventDefault();
               e.stopPropagation();
