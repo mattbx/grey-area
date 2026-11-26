@@ -1,12 +1,13 @@
 // main.tsx - mounts the control bar (React and shadcn/ui) in its own root after the page. It
 // also draws the controls help (#controls-help and #controls-help-below in index.html, by
-// portals), and the text you see of the page's status lines (#link-text and #files-text, see
-// src/live-text.ts), each in a root of its own.
+// portals), the frame and toasts for dropped sound files (drop-notice.tsx), and the text you
+// see of the link line (#link-text, see src/live-text.ts), in a root of its own.
 // The screen, light model, link and grid and arc drawing stay plain TypeScript outside React;
 // the bar only calls them (src/face.ts, grid.ts, arc.ts) and the face server.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ControlBar } from "./control-bar";
+import { DropNotice } from "./drop-notice";
 import { LiveText } from "./live-text";
 
 // an aside, so the bar sits in a landmark of its own for screen readers
@@ -20,10 +21,20 @@ createRoot(root).render(
   </StrictMode>,
 );
 
+// the file drop's frame and toasts, in a root of their own at page level, so the toasts'
+// live region isn't inside the bar's landmark
+const drops = document.createElement("div");
+drops.id = "drop-notice";
+document.body.appendChild(drops);
+createRoot(drops).render(
+  <StrictMode>
+    <DropNotice />
+  </StrictMode>,
+);
+
 // the shimmer's colours: the line's own colour, and a lighter glint
 const LINES: [name: string, id: string, color: string, glint: string][] = [
   ["link", "link-text", "var(--muted-foreground)", "var(--foreground)"],
-  ["files", "files-text", "var(--wait)", "color-mix(in oklab, var(--wait), white 50%)"],
 ];
 for (const [name, id, color, glint] of LINES) {
   const el = document.getElementById(id);
