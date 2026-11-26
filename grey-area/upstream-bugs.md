@@ -58,3 +58,17 @@ Add an entry in the same commit as the fix.
 - **Fix:** both strip the folder as plain text, as `menu/select.lua` already did (PR 3).
   `lua/test/core/mods_test.lua` covers both. The nb library has the same bug and can't be fixed
   here (see learnings.md, macOS).
+
+## Found, not fixed
+
+Bugs in stock norns we know about but leave as they are, because the device behaves the same and
+no Grey Area change needs them fixed. Each could become a fix (and move up) if it starts to bite.
+
+### matron Lua: more of the mods scan and pushd (found with the fix above)
+
+- `lua/core/mods.lua`: `gsub(relative, ".lua", "")` is a pattern too (`.` is any character), so
+  a mod folder named like `moonlua_fx` becomes `moo_fx`. And a mod folder with a `.` or a space
+  in its name gives no name, and `mods[nil] = ...` stops startup the same way as the bug above.
+- `lua/lib/fileselect.lua`: when the remembered folder isn't under the browser's folder (a script
+  that starts it in an absolute `/home/we/...` folder), `subdir` is nil and pushd still raises.
+

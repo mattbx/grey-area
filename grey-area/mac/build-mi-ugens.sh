@@ -37,7 +37,7 @@ if [ ! -d "$SRC/.git" ]; then
   git clone https://github.com/v7b1/mi-UGens.git "$SRC"
 fi
 cd "$SRC"
-git fetch -q origin
+git cat-file -e "$MI_COMMIT^{commit}" 2>/dev/null || git fetch -q origin   # offline rebuilds work
 git checkout -q --detach "$MI_COMMIT"
 git submodule update -q --init --recursive
 
@@ -57,10 +57,14 @@ rm -rf "$STAGE"; mkdir -p "$STAGE/plugins"
 for U in MiBraids MiClouds MiElements MiGrids MiMu MiOmi MiPlaits MiRings MiRipples MiTides MiVerb MiWarps; do
   echo "build-mi-ugens.sh: building $U"
   rm -rf "$U/build"
-  cmake -S "$U" -B "$U/build" $CM -DSC_PATH="$SC_SRC" >> "$log" 2>&1 \
-    && cmake --build "$U/build" -j "$JOBS" >> "$log" 2>&1 \
-    || { echo "build-mi-ugens.sh: $U failed (all in $log):" >&2; grep -n -A3 "error" "$log" | head -40 >&2; exit 1; }
-  cp "$U/build/$U".scx "$U/build/$U".so "$STAGE/plugins/" 2>/dev/null || true
+  ulog="$SRC/build-$U.log"
+  cmake -S "$U" -B "$U/build" $CM -DSC_PATH="$SC_SRC" > "$ulog" 2>&1 \
+    && cmake --build "$U/build" -j "$JOBS" >> "$ulog" 2>&1 \
+    || { echo "build-mi-ugens.sh: $U failed (all in $ulog):" >&2; grep -n -A3 "error:" "$ulog" | head -40 >&2; exit 1; }
+  # .scx on macOS, .so on Linux
+  bin=$(ls "$U/build/$U".scx "$U/build/$U".so 2>/dev/null | head -1)
+  [ -n "$bin" ] || { echo "build-mi-ugens.sh: $U built but left no $U.scx or $U.so in $U/build" >&2; exit 1; }
+  cp "$bin" "$STAGE/plugins/"
 done
 cp -R sc/* "$STAGE/"
 
