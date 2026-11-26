@@ -40,13 +40,16 @@ if [ ! -d "$SRC/.git" ]; then
   git clone https://github.com/v7b1/mi-UGens.git "$SRC"
 fi
 cd "$SRC"
-git fetch -q origin
+git cat-file -e "$MI_COMMIT^{commit}" 2>/dev/null || git fetch -q origin   # offline rebuilds work
 git checkout -q --detach "$MI_COMMIT"
 git submodule update -q --init --recursive
 
-# One CMake project per UGen at this commit: the list in its build.sh plus MiGrids, whose
-# project is there too. MiBraids needs its libsamplerate built first. The CMakeLists ask for
-# old CMake versions, which CMake 4 refuses unless told the 3.5 rules are fine.
+# One CMake project per UGen at this commit: the ten in the device's copy (its build.sh's list
+# minus MiRipples). MiRipples uses x86 SSE code that doesn't build for ARM, neither the device
+# nor Apple silicon, so the device's copy has its class but no plugin, and so does ours; the
+# same goes for MiGrids, which build.sh never built. MiBraids needs its libsamplerate built
+# first. The CMakeLists ask for old CMake versions, which CMake 4 refuses unless told the 3.5
+# rules are fine.
 CM="-DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 log="$SRC/build.log"; : > "$log"
 echo "build-mi-ugens.sh: building libsamplerate"
@@ -57,13 +60,17 @@ cmake -S MiBraids/libsamplerate -B MiBraids/libsamplerate/build $CM \
 
 STAGE="$SRC/stage"
 rm -rf "$STAGE"; mkdir -p "$STAGE/plugins"
-for U in MiBraids MiClouds MiElements MiGrids MiMu MiOmi MiPlaits MiRings MiRipples MiTides MiVerb MiWarps; do
+for U in MiBraids MiClouds MiElements MiMu MiOmi MiPlaits MiRings MiTides MiVerb MiWarps; do
   echo "build-mi-ugens.sh: building $U"
   rm -rf "$U/build"
-  cmake -S "$U" -B "$U/build" $CM -DSC_PATH="$SC_SRC" >> "$log" 2>&1 \
-    && cmake --build "$U/build" -j "$JOBS" >> "$log" 2>&1 \
-    || { echo "build-mi-ugens.sh: $U failed (all in $log):" >&2; grep -n -A3 "error" "$log" | head -40 >&2; exit 1; }
-  cp "$U/build/$U".scx "$U/build/$U".so "$STAGE/plugins/" 2>/dev/null || true
+  ulog="$SRC/build-$U.log"
+  cmake -S "$U" -B "$U/build" $CM -DSC_PATH="$SC_SRC" > "$ulog" 2>&1 \
+    && cmake --build "$U/build" -j "$JOBS" >> "$ulog" 2>&1 \
+    || { echo "build-mi-ugens.sh: $U failed (all in $ulog):" >&2; grep -n -A3 "error:" "$ulog" | head -40 >&2; exit 1; }
+  # .scx on macOS, .so on Linux
+  bin=$(ls "$U/build/$U".scx "$U/build/$U".so 2>/dev/null | head -1)
+  [ -n "$bin" ] || { echo "build-mi-ugens.sh: $U built but left no $U.scx or $U.so in $U/build" >&2; exit 1; }
+  cp "$bin" "$STAGE/plugins/"
 done
 cp -R sc/* "$STAGE/"
 

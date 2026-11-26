@@ -22,6 +22,18 @@ end
 
 TestModsScan = {}
 
+local saved = {}
+
+function TestModsScan.setUp()
+  saved = { norns = norns, hook = package.loaded['core/hook'], root = ROOT }
+end
+
+function TestModsScan.tearDown()
+  norns, ROOT = saved.norns, saved.root
+  package.loaded['core/hook'] = saved.hook
+  package.loaded['core/mods'] = nil
+end
+
 function TestModsScan.test_scan_names_mods_under_a_hyphenated_root()
   local mods = load_mods({ ROOT .. 'nb_plyprc/lib/mod.lua', ROOT .. 'nice-tapes/lib/mod.lua' })
   local found = mods.scan(ROOT)
@@ -30,14 +42,16 @@ function TestModsScan.test_scan_names_mods_under_a_hyphenated_root()
 end
 
 function TestModsScan.test_scan_on_the_device_path_is_unchanged()
-  local root = '/home/we/dust/code/'
-  ROOT, root = root, ROOT
+  ROOT = '/home/we/dust/code/'   -- tearDown puts the Mac path back
   local mods = load_mods({ ROOT .. 'fx/lib/mod.lua' })
   luaunit.assertEquals(mods.scan(ROOT), { fx = { 'fx/lib/mod', ROOT .. 'fx/lib/mod.lua' } })
-  ROOT = root
 end
 
 TestFileselectPushd = {}
+
+function TestFileselectPushd.tearDown()
+  package.loaded['fileselect'] = nil
+end
 
 function TestFileselectPushd.test_pushd_opens_subfolders_of_a_hyphenated_folder()
   package.loaded['fileselect'] = nil

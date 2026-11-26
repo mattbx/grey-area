@@ -508,8 +508,14 @@ mkdir -p "$U/code" "$U/data" "$U/audio/tape" || { echo "run-norns-mac.sh: can't 
 ln -sfn "$U" "$WE/dust"
 # the device runs matron from /, so some mods and scripts open "home/we/dust/..." as a relative
 # path (nice-tapes, for one: without this it stops at start and the mods after it never load).
-# matron runs from $WE here, so $WE/home/we leads back to $WE.
-mkdir -p "$WE/home" && ln -sfn .. "$WE/home/we"
+# matron runs from $WE here, so $WE/home/we leads back to $WE. That is a loop inside $WE: don't
+# point find -L or grep -R at all of $WE. A real folder already at $WE/home/we is left alone.
+mkdir -p "$WE/home"
+if [ -e "$WE/home/we" ] && [ ! -L "$WE/home/we" ]; then
+  echo "run-norns-mac.sh: $WE/home/we is a real folder, so scripts that open home/we/... won't find dust" >&2
+else
+  ln -sfn .. "$WE/home/we"
+fi
 
 # monome's common audio (808, 606 and 909 kits, a wave): every norns has it in dust/audio/common,
 # and scripts load samples from it by path. norns' own update.sh downloads it from the v2.7.1
