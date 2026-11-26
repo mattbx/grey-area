@@ -48,6 +48,7 @@
 # turns it off. It must be a JACK build (the device runs 3.13.0 on JACK), not SuperCollider.app.
 set -u
 N=$(cd "$(dirname "$0")/../.." && pwd)                   # this clone
+# shellcheck disable=SC2034  # GA_CLONE is read by paths.sh
 GA_CLONE=$N
 . "$N/grey-area/mac/paths.sh"
 . "$N/grey-area/mac/ui.sh"
