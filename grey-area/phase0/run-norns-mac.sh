@@ -512,7 +512,7 @@ ln -sfn "$U" "$WE/dust"
 # point find -L or grep -R at all of $WE. A real folder already at $WE/home/we is left alone.
 mkdir -p "$WE/home"
 if [ -e "$WE/home/we" ] && [ ! -L "$WE/home/we" ]; then
-  echo "run-norns-mac.sh: $WE/home/we is a real folder, so scripts that open home/we/... won't find dust" >&2
+  ui_warn "$REAL_WE/home/we is a real folder" "scripts that open home/we/... won't find dust"
 else
   ln -sfn .. "$WE/home/we"
 fi
