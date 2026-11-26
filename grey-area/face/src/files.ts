@@ -14,6 +14,8 @@ const HDR = { "X-Grey-Area": "1" };
 const SOUND = /\.(wav|wave|aif|aiff|flac|ogg)$/i;
 // softcut and TAPE read files at their own rate, without converting (as on the device)
 const RATE = 48000;
+// an upload that hasn't answered by then has stalled: say so rather than spin for ever
+const UPLOAD_TIMEOUT_MS = 60_000;
 
 /** what the page says about a drop: files dragged over the window, or how adding them went */
 export type FilesEvent =
@@ -53,9 +55,9 @@ async function api(path: string, init: RequestInit = {}) {
 /** the name a file was saved under ("audio/kick 2.wav" -> "kick 2.wav") */
 const base = (path: string) => path.split("/").pop() || path;
 
-/** a few names, then how many more */
-const some = (names: string[]) =>
-  (names.length <= 3 ? names : [...names.slice(0, 2), `${names.length - 2} more`]).join(", ");
+/** the first few of a list, then how many more */
+const some = (items: string[], sep: string) =>
+  (items.length <= 3 ? items : [...items.slice(0, 2), `${items.length - 2} more`]).join(sep);
 
 let drops = 0;
 
@@ -74,19 +76,24 @@ async function add(files: File[]) {
   for (const [i, f] of sounds.entries()) {
     say("wait", sounds.length === 1 ? "Adding" : `Adding ${i + 1} of ${sounds.length}`, f.name);
     try {
-      const res = await api(`/api/audio?name=${encodeURIComponent(f.name)}`, { method: "POST", body: f });
+      const res = await api(`/api/audio?name=${encodeURIComponent(f.name)}`, {
+        method: "POST",
+        body: f,
+        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+      });
       const name = base(res.saved);
       added.push(name);
-      if (res.rate && res.rate !== RATE) checks.push(`${name} - ${res.rate / 1000} kHz, may play off-speed`);
+      if (res.rate && res.rate !== RATE) checks.push(`${name}: ${res.rate / 1000} kHz, may play off-speed; use 48 kHz`);
     } catch (err) {
-      checks.push(`${f.name}: ${(err as Error).message}`);
+      const e = err as Error;
+      checks.push(`${f.name}: ${e.name === "TimeoutError" ? "no answer" : e.message}`);
     }
   }
   if (skipped.length === 1) checks.push(`${skipped[0].name} isn't a sound file`);
   else if (skipped.length > 1) checks.push(`${skipped.length} files aren't sound files`);
 
   if (added.length === 0) {
-    say("error", "Not added", checks.join(" · "));
+    say("error", "Not added", some(checks, " · "));
     return;
   }
   const title =
@@ -95,8 +102,8 @@ async function add(files: File[]) {
       : added.length === 1
         ? "Added to audio"
         : `Added ${added.length} files to audio`;
-  if (checks.length) say("warn", title, checks.join(" · "));
-  else say("ok", title, some(added));
+  if (checks.length) say("warn", title, some(checks, " · "));
+  else say("ok", title, some(added, ", "));
 }
 
 function setupDrop() {
@@ -124,7 +131,7 @@ function setupDrop() {
     e.preventDefault();
     depth = 0;
     emit({ kind: "drag", on: false });
-    void add([...(e.dataTransfer?.files || [])]);
+    add([...(e.dataTransfer?.files || [])]).catch((err) => console.error("grey-area face: drop:", err));
   });
 }
 

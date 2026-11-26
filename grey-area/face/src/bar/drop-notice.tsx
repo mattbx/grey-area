@@ -32,6 +32,7 @@ export function DropNotice() {
         }
         const id = `drop-${e.id}`;
         const opts = { id, description: e.detail };
+        // (the upload times out after a minute, files.ts, so the spinner always ends)
         if (e.state === "wait") toast.loading(e.title, { ...opts, duration: Infinity });
         else if (e.state === "ok") toast.success(e.title, { ...opts, duration: DONE_MS });
         else if (e.state === "warn") toast.warning(e.title, { ...opts, duration: Infinity, closeButton: true });

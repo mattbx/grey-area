@@ -18,6 +18,16 @@ document.body.appendChild(root);
 createRoot(root).render(
   <StrictMode>
     <ControlBar />
+  </StrictMode>,
+);
+
+// the file drop's frame and toasts, in a root of their own at page level, so the toasts'
+// live region isn't inside the bar's landmark
+const drops = document.createElement("div");
+drops.id = "drop-notice";
+document.body.appendChild(drops);
+createRoot(drops).render(
+  <StrictMode>
     <DropNotice />
   </StrictMode>,
 );
