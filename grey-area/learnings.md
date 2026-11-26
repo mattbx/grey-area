@@ -75,8 +75,11 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   `/home/we/.local/share/SuperCollider/Extensions` and download a Linux build (schollz/oomph,
   mi-UGens commit 762548f) if it isn't there. Here that folder doesn't exist and the binaries
   are Linux ones, so the script builds the same commit from source and the run script links it
-  in. Pin that commit: newer mi-UGens has a newer Plaits (24 engines). The mods' "installing
-  mi-UGens ... PLEASE RESTART" line at each start is harmless here. (mods thread, 2026-11-26)
+  in. Pin that commit: newer mi-UGens has a newer Plaits (24 engines). Build the same ten
+  plugins the device's copy has: MiRipples uses x86 SSE and fails on Apple silicon (`pmmintrin.h
+  ... only meant to be used on x86`), and the device's ARM copy has no MiRipples or MiGrids
+  plugin either. The mods' "installing mi-UGens ... PLEASE RESTART" line at each start is
+  harmless here. (mods thread, 2026-11-26)
 - **When you run sclang through a symlink, it can't find its class library.** `$P/bin/sclang`
   and `scsynth` are small wrapper scripts that exec the real path. (PR 3)
 - **When you send code to sclang's REPL (port 5556), end it with ESC (`\x1b`), as maiden does.**

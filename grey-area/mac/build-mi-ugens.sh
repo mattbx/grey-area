@@ -41,9 +41,12 @@ git cat-file -e "$MI_COMMIT^{commit}" 2>/dev/null || git fetch -q origin   # off
 git checkout -q --detach "$MI_COMMIT"
 git submodule update -q --init --recursive
 
-# One CMake project per UGen at this commit: the list in its build.sh plus MiGrids, whose
-# project is there too. MiBraids needs its libsamplerate built first. The CMakeLists ask for
-# old CMake versions, which CMake 4 refuses unless told the 3.5 rules are fine.
+# One CMake project per UGen at this commit: the ten in the device's copy (its build.sh's list
+# minus MiRipples). MiRipples uses x86 SSE code that doesn't build for ARM, neither the device
+# nor Apple silicon, so the device's copy has its class but no plugin, and so does ours; the
+# same goes for MiGrids, which build.sh never built. MiBraids needs its libsamplerate built
+# first. The CMakeLists ask for old CMake versions, which CMake 4 refuses unless told the 3.5
+# rules are fine.
 CM="-DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 log="$SRC/build.log"; : > "$log"
 echo "build-mi-ugens.sh: building libsamplerate"
@@ -54,7 +57,7 @@ cmake -S MiBraids/libsamplerate -B MiBraids/libsamplerate/build $CM \
 
 STAGE="$SRC/stage"
 rm -rf "$STAGE"; mkdir -p "$STAGE/plugins"
-for U in MiBraids MiClouds MiElements MiGrids MiMu MiOmi MiPlaits MiRings MiRipples MiTides MiVerb MiWarps; do
+for U in MiBraids MiClouds MiElements MiMu MiOmi MiPlaits MiRings MiTides MiVerb MiWarps; do
   echo "build-mi-ugens.sh: building $U"
   rm -rf "$U/build"
   ulog="$SRC/build-$U.log"
