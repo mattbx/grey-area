@@ -7,8 +7,9 @@
 // moves the three blocks (#device, #grid-wrap, #arc-wrap: absolutely placed in #devices) and
 // animates them when they move.
 //
-// The order is changed by dragging a block's handle, or with the arrow keys on a focused handle
-// (src/bar/device-handles.tsx draws the handles and calls startDrag, moveBy and resetOrder). It
+// The order is changed by dragging a block's grab spot (its top-right corner), or with the arrow
+// keys on a focused spot (src/bar/device-handles.tsx draws the spots and calls startDrag, moveBy
+// and resetOrder). It
 // is saved in this browser as { order: [...] }, an object so a later "drag anywhere" can keep
 // positions beside it. The controls help lists the devices in the same order (onDevices).
 //
@@ -81,7 +82,7 @@ function save() {
   }
 }
 
-// ---- for the handles and the controls help (src/bar/) ----
+// ---- for the grab spots and the controls help (src/bar/) ----
 
 export type DevicesState = { order: DeviceId[]; shown: DeviceId[]; dragging: DeviceId | null };
 type Listener = (s: DevicesState) => void;
@@ -105,7 +106,7 @@ export function onDevices(l: Listener): () => void {
   return () => listeners.delete(l);
 }
 
-/** the block a device is drawn in (the handles go inside it) */
+/** the block a device is drawn in (its grab spot goes inside it) */
 export function deviceBlock(id: DeviceId): HTMLElement | null {
   return blocks[id];
 }
@@ -204,6 +205,10 @@ function layout(move: boolean) {
       flip(id, el, before[id], r);
     }
   }
+  // the grab spots' size (device-handles.tsx): the grid's frame, 2.4% of its width (style.css),
+  // or the grid 128's at this scale when no grid is on, the same on every device
+  const grab = f.rects.grid ? f.rects.grid.w * 0.024 : 760 * 0.024 * f.scale;
+  container.style.setProperty("--grab", `${grab.toFixed(2)}px`);
   // as tall as the lowest device reaches; on a wide window at least to the bottom margin, unless
   // the shortcuts follow underneath (768-1279 px), which then come straight after the devices
   const bottom = Math.max(0, ...Object.values(f.rects).map((r) => r.y + r.h));
@@ -253,7 +258,7 @@ function schedule(move: boolean) {
   });
 }
 
-/** the blocks in the page in the order shown, so Tab goes through the handles in that order;
+/** the blocks in the page in the order shown, so Tab goes through the grab spots in that order;
  * focus stays where it was (moving an element in the page would drop it) */
 function reorderPage() {
   if (!container) return;
@@ -289,7 +294,7 @@ export function moveBy(id: DeviceId, by: number) {
   if (announcer) announcer.textContent = `Moved ${DEVICE_NAMES[id]}, ${now.indexOf(id) + 1} of ${now.length}`;
 }
 
-/** back to norns, grid, arc (a double click on any handle) */
+/** back to norns, grid, arc (a double click on any grab spot) */
 export function resetOrder() {
   if (drag) return;
   setOrder([...DEVICES]);
@@ -385,7 +390,7 @@ function endDrag() {
   layout(true);
 }
 
-/** starts dragging a device by its handle (a pointerdown on it) */
+/** starts dragging a device by its grab spot (a pointerdown on it) */
 export function startDrag(id: DeviceId, e: PointerEvent, handle: HTMLElement) {
   const el = blocks[id];
   const r = rects[id];

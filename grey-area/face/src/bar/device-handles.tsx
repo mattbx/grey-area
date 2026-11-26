@@ -1,15 +1,14 @@
-// device-handles.tsx - a handle on the top edge of each device (norns, grid, arc) for putting
-// them in another order: drag it onto another device's place, or focus it and use the arrow
-// keys (left or up for earlier, right or down for later; Home and End for first and last). A double click on any handle puts
-// them back to norns, grid, arc. Shown only while two or more devices are on, and only on
-// hover (or focus, or always on a touch screen), so the devices stay clean.
+// device-handles.tsx - a hidden grab spot in the top-right corner of each device (norns, grid,
+// arc) for putting them in another order: drag it onto another device's place, or focus it
+// (Tab) and use the arrow keys (left or up for earlier, right or down for later; Home and End
+// for first and last). A double click on any spot puts them back to norns, grid, arc. There
+// only while two or more devices are on, and never drawn, so nothing sits on the instruments
+// while they are played: hovering it shows the grab cursor and a tooltip.
 //
 // Drawn into each device's block by a portal, so it moves with the block; devices.ts does the
 // dragging, the keys and the layout, so the page still lays out without React.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { GripHorizontalIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DEVICE_NAMES, DEVICES, type DeviceId } from "@/layout";
 import { deviceBlock, devicesState, moveBy, onDevices, resetOrder, startDrag, type DevicesState } from "@/devices";
@@ -32,41 +31,32 @@ function Handle({ id, dragging }: { id: DeviceId; dragging: boolean }) {
     if (dragging) setTip(false);
   }, [dragging]);
   return (
-    // the wrapper places it, half over the device's top edge; the button's own transforms
-    // (its press nudge) stay free. Hidden until the device is hovered, the handle focused or
-    // the device dragged; always there on a touch screen
-    <div
-      className={
-        "pointer-events-none absolute top-0 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 opacity-0 " +
-        "transition-opacity group-hover/dev:pointer-events-auto group-hover/dev:opacity-100 " +
-        "group-data-dragging/dev:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100 " +
-        "pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 motion-reduce:transition-none"
-      }
-    >
-      <Tooltip open={tip && !dragging} onOpenChange={setTip}>
-        <TooltipTrigger asChild>
-          <Button
-            variant="outline"
-            size="xs"
-            aria-label={label}
-            aria-describedby={HINT}
-            className="w-10 cursor-grab touch-none bg-popover text-muted-foreground active:cursor-grabbing dark:bg-popover"
-            onPointerDown={(e) => startDrag(id, e.nativeEvent, e.currentTarget)}
-            onDoubleClick={() => resetOrder()}
-            onKeyDown={(e) => {
-              const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: -Infinity, End: Infinity }[e.key];
-              if (!by) return;
-              e.preventDefault();
-              e.stopPropagation();
-              moveBy(id, by);
-            }}
-          >
-            <GripHorizontalIcon />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top">{label}</TooltipContent>
-      </Tooltip>
-    </div>
+    // An invisible spot in the device's top-right corner, as big as the grid's frame there
+    // (--grab, set by devices.ts), so it never covers a key, ring or knob. Nothing shows while
+    // playing: only the grab cursor and the tooltip on hover, and a focus ring from the keyboard.
+    <Tooltip open={tip && !dragging} onOpenChange={setTip}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          aria-describedby={HINT}
+          className={
+            "absolute top-0 right-0 z-10 size-(--grab) cursor-grab touch-none rounded-sm " +
+            "outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
+          }
+          onPointerDown={(e) => startDrag(id, e.nativeEvent, e.currentTarget)}
+          onDoubleClick={() => resetOrder()}
+          onKeyDown={(e) => {
+            const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: -Infinity, End: Infinity }[e.key];
+            if (!by) return;
+            e.preventDefault();
+            e.stopPropagation();
+            moveBy(id, by);
+          }}
+        />
+      </TooltipTrigger>
+      <TooltipContent side="top">{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
