@@ -298,20 +298,20 @@ function setStatus(text: string, state: string, hover = `${text} - matron at ${U
   link.dataset.state = state;
 }
 
-/** true between a lost link and the next one: the line keeps saying "reconnecting" through
- * the retries, rather than flipping to "connecting" and back every second */
+/** true between a lost link and the next one: the line keeps saying "Reconnecting" through
+ * the retries, rather than flipping to "Connecting" and back every second */
 let retrying = false;
 
 function connect(face: Face) {
   const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
   const img = ctx.createImageData(W, H);
-  if (!retrying) setStatus("connecting", "wait");
+  if (!retrying) setStatus("Connecting", "wait");
   // matron's socket is a nanomsg bus, which only answers this subprotocol
   ws = new WebSocket(URL_, "bus.sp.nanomsg.org");
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     retrying = false;
-    setStatus("connected", "ok");
+    setStatus("Connected", "ok");
     // a key that was down when the link dropped never got its key up
     for (const n of stuck) send(`k ${n} 0`);
     stuck.clear();
@@ -334,7 +334,7 @@ function connect(face: Face) {
       keyEls[n]?.classList.remove("down");
     }
     retrying = true;
-    setStatus("reconnecting", "wait");
+    setStatus("Reconnecting", "wait");
     setTimeout(() => connect(face), 1000);
   };
 }
@@ -344,7 +344,7 @@ loadSkin()
   .catch((err) => {
     console.error(err);
     // the line stays short; the hover text (and the console) has the details, not matron's address
-    setStatus(`can't load skin "${SKIN}"`, "error", `can't load skin "${SKIN}": ${err}`);
+    setStatus(`Can't load skin "${SKIN}"`, "error", `Can't load skin "${SKIN}": ${err}`);
   });
 
 // for the screenshot loop and tests
