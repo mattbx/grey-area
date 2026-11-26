@@ -23,7 +23,11 @@ function Mods.scan(root, pattern)
   local name_pattern = "^" .. r .. "([%w_-]+)/"
   for i, path in ipairs(matches) do
     -- strip off path root and trailing .lua
-    local relative = string.gsub(string.gsub(path, r, ""), ".lua", "")
+    -- grey-area: strip the root as plain text; as a gsub pattern, the '-' in Mac paths is magic
+    -- (the root then stayed on, no name was found, and startup stopped before any mod loaded)
+    local relative = path
+    if string.sub(relative,1,#r) == r then relative = string.sub(relative,#r+1) end
+    relative = string.gsub(relative, ".lua", "")
     local _, _, mod_name = string.find(relative, "^([%w_-]+)/")
     mods[mod_name] = {relative, path}
   end

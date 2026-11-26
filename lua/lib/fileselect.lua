@@ -82,7 +82,9 @@ function fs.exit()
 end
 
 function fs.pushd(dir)
-  local subdir = dir:match(fs.folder .. '(.*)')
+  -- grey-area: strip the folder as plain text; as a match pattern, the '-' in Mac paths is magic
+  local _, folder_end = string.find(dir, fs.folder, 1, true)
+  local subdir = folder_end and string.sub(dir, folder_end + 1)
   for match in subdir:gmatch("([^/]*)/") do
     fs.depth = fs.depth + 1
     fs.folders[fs.depth] = match .. "/"

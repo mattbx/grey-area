@@ -7,6 +7,7 @@ B=${NORNS_BUILD:-build}   # waf out dir in the norns tree: build-portable for th
 WE=$W/we
 mkdir -p $WE/dust/code $WE/dust/audio $WE/dust/data $WE/.local/share/SuperCollider/Extensions $W/logs
 ln -sfn $W/norns $WE/norns
+mkdir -p $WE/home && ln -sfn .. $WE/home/we   # some mods open "home/we/dust/..." relative to /, as on the device
 cp $W/norns/sc/norns-config.sc $WE/.local/share/SuperCollider/Extensions/
 # a --desktop build gets the SDL screen; without it, screen_update feeds the ssd1322 driver,
 # which the face window (grey-area/face, ws://127.0.0.1:5558) shows
