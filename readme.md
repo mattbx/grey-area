@@ -120,11 +120,11 @@ The repository is a fork of monome/norns: `main` started as the unmodified v2.9.
 
 ## how it was made
 
-Grey Area was made by one person, [mattbx](https://github.com/mattbx), working with Claude, Anthropic's AI, in Claude Code. Claude wrote most of the code in Grey Area's own changes. mattbx decided what to build, ran and played it on a Mac and a real norns, and nothing went in without his say-so.
+I made Grey Area with Claude, Anthropic's AI, in Claude Code. Claude wrote most of the code in Grey Area's own changes. I decided what to build, ran and played it on my Mac and my norns, and nothing went in without my say-so.
 
-How we worked: mattbx said what was needed in plain words. Claude read norns' source, made the change, built and tested it on Linux, and opened a pull request saying what it had checked and what it couldn't. mattbx ran it on his Mac and his norns, said what he saw and heard, and merged it when it was right. For him it's also been a way to learn C and DSP.
+How we worked: I said what was needed in plain words. Claude read norns' source, made the change, built and tested it on Linux, and opened a pull request saying what it had checked and what it couldn't. I ran it, said what I saw and heard, and merged it when it was right. It's also been how I've learned C and DSP.
 
-We say all this plainly because a lot of AI-written code gets shipped without anyone checking it, and you should know how this was checked:
+I'm saying all this plainly because a lot of AI-written code gets shipped without anyone checking it, and you should know how this was checked:
 
 - **norns itself is monome's code.** matron, crone, softcut, the engines and the Lua library are theirs, and Grey Area's changes sit on top as small commits: about 3,000 lines outside `grey-area/`, most of them new files for the Mac (MIDI, grids, timing, the link to the face). Our tools and the face live in `grey-area/`.
 - **It's measured against a real norns.** The kit in `grey-area/phase0/` runs the same steps on a norns and on Grey Area and compares the screen pixel for pixel, the audio sample by sample, and note timing. A change only counts if the results still match.
@@ -132,7 +132,7 @@ We say all this plainly because a lot of AI-written code gets shipped without an
 - **The process is public.** Every change is a pull request in this repository that says what changed, what was checked and what wasn't.
 - **What we learn is written down.** Gotchas go in `grey-area/learnings.md`, and bugs we found in stock norns go in `grey-area/upstream-bugs.md`, so they can be offered back to monome.
 
-It's still an early release, so testing will have missed things. mattbx maintains it and reads the issues.
+It's still an early release, so testing will have missed things. I'm [mattbx](https://github.com/mattbx) on GitHub, and I maintain it and read the issues.
 
 ## credits
 
