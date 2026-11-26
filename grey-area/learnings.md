@@ -247,6 +247,12 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   styles are in CSS layers, and unlayered rules beat layered ones whatever their order, so the
   face kept every pixel (21 shots, 0 px, with the bar hidden); the bar's menus and tooltips are
   drawn in `body`, outside `main`, so they keep shadcn's font. (control bar PR)
+- **When something is scaled by setting its width, give its frame in `cqw` of a container
+  round it, never in `%`.** Percent padding and margins are a share of the *containing block's*
+  width, not the element's own, so the arc's 1.5% frame stayed the page's size while the arc
+  shrank, its shape changed with every width and the layout had to measure it again. The arc's
+  frame is now `2.4cqw` inside `#arc-wrap` (a size container), as the grid's always was.
+  Absolutely placed blocks also stop a child's margin collapsing out of them. (device layout PR)
 
 ## Checking against the device
 

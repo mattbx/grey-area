@@ -18,7 +18,7 @@ pnpm install            # once, and when pnpm-lock.yaml changes
 pnpm build              # writes dist/
 pnpm dev                # live-reloading page on http://localhost:5173, /api/ passed to the face server on 5557
 pnpm typecheck          # tsc, strict
-pnpm test               # Vitest: the light model against numbers worked out by hand
+pnpm test               # Vitest: the light model and the layout against numbers worked out by hand
 ```
 
 CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and build on every pull request. `dist/` and `node_modules/` are never committed.
@@ -32,6 +32,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `src/light.ts` | levels to light (see "Light") |
 | `src/files.ts`, `src/status.ts` | dropping sound files in, and the sound-stopped banner |
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
+| `src/devices.ts`, `src/layout.ts` | where the norns, grid and arc sit and how big, and their order (see "Layout") |
 | `src/style.css` | the page's own styles |
 | `src/bar/` | the React parts: the floating control bar and the keyboard and mouse controls (see "The control bar") |
 | `src/components/ui/`, `src/lib/utils.ts`, `src/ui.css`, `components.json` | shadcn/ui: its components, theme and settings |
@@ -72,7 +73,7 @@ Two other bits of the page use shadcn's look too. At the top left, the Grey Area
 
 The link line is two elements, through `src/live-text.ts`: a visually hidden live region (`role="status"`) that screen readers announce once per change, and the text you see, `aria-hidden`, which `src/bar/live-text.tsx` draws, shimmering while something is in progress. Until the bar's React code has loaded (or if it never does) the visible text is written as plain text, so the line never depends on React. The file drop's frame and toasts are React (`src/bar/drop-notice.tsx`), from what `src/files.ts` reports through `onFiles`; without the bar, dropping still adds the files, silently.
 
-Pinned to the bottom left, the keyboard and mouse controls (`src/bar/controls-help.tsx`), as text on the background drawn with shadcn's `Kbd`: the norns' always, and the grid's and arc's while they are on. Each device is a block, and the blocks stack up from the bottom: norns on top, then the grid and arc in the order they were turned on, so a new one comes in at the bottom and pushes the others up. The keys come from `face.ts`'s own key maps, so the list can't drift from what the keys do. Windows narrower than 1280 px have no room beside the face, so there the list sits under the face instead (both places are drawn; CSS shows one).
+Pinned to the bottom left, the keyboard and mouse controls (`src/bar/controls-help.tsx`), as text on the background drawn with shadcn's `Kbd`: the norns' always, and the grid's and arc's while they are on. Each device is a block, in the same order as the devices on the page (see "Layout"), top to bottom, and the blocks stack up from the bottom, so a block coming in pushes the ones above it up. The keys come from `face.ts`'s own key maps, so the list can't drift from what the keys do. Windows narrower than 1280 px have no room beside the face, so there the list sits under the face instead (both places are drawn; CSS shows one).
 
 ### Animation
 
@@ -83,6 +84,19 @@ Animations come from [Animate UI](https://animate-ui.com) (`@animate-ui/react`, 
 The logo is inline SVG in `index.html` (white on a black tile). The favicon is `public/favicon.svg`, the same logo on a black rounded square, with `public/favicon-32.png` and `public/apple-touch-icon.png` (180 px) for browsers without SVG icons. If the logo changes, update both SVGs and render the PNGs again from `favicon.svg` at those sizes (any SVG renderer; a browser screenshot of the SVG at 32 and 180 px with a transparent background does it).
 
 Its look is shadcn's own (the `radix-nova` style, as in Weft's editor, dark theme): the theme is `src/ui.css`, the components are in `src/components/ui/` and are ours to edit (`pnpm dlx shadcn@latest add <name>` adds another). Tailwind and shadcn's base styles sit in CSS layers, so the page's own `src/style.css` always wins over them, and the page's type is set on `main` so the bar's menus and tooltips keep shadcn's.
+
+## Layout
+
+The norns, the grid and the arc are placed and sized to fit the window (`src/devices.ts` measures and moves them; the sums are in `src/layout.ts`, tested with numbers worked out by hand in `layout.test.ts`). All three are scaled by one factor, so they keep their sizes relative to each other, never larger than they were drawn before (norns and the grid 128 at most 760 px wide). Two arrangements are tried and the one that draws them bigger wins:
+
+- **column**: one above the other, each centred, as the page always was;
+- **split**: the first device on the left, the others stacked on its right.
+
+On windows 768 px wide or more the devices always fit the window's height, so nothing needs scrolling: on a 1440 x 900 window with the grid 128 and arc 4 on, that is norns on the left and the grid and arc on its right. If they would cover the shortcuts at the bottom left, they fit beside them or above them, whichever is bigger (hiding the shortcuts gives them the room back). Narrower windows keep one column that scrolls, each device fitting the window on its own. The 128 x 64 screen is only moved and scaled with the face; its pixels are never touched.
+
+**Changing the order.** Hovering a device shows a small handle on its top edge (only while two or more devices are on; always shown on a touch screen). Drag it onto another device's place and the others make room; let go and it settles there. `Escape` while dragging puts everything back. A handle can also be focused with `Tab`: the arrow keys move its device earlier (left, up) or later (right, down), and a screen reader hears where it went ("Grid, 2 of 3"). A double click on any handle goes back to norns, grid, arc. The first device in the order is the one on the left. The order is remembered in this browser (`ga-device-layout`, kept as `{ "order": [...] }` so positions can be added beside it when devices can be dragged anywhere), the page's `Tab` order follows it, and so does the shortcuts list.
+
+Moves glide on Animate UI's `spring.reflow` (Motion's `animate`, run on the plain page, so the layout doesn't need React): each block is drawn where it was and springs to its new place (the FLIP technique), and a device turned on fades in. Under reduced motion they jump.
 
 ## Controls
 
@@ -108,7 +122,7 @@ If jackd quits while Grey Area runs (most often because its output device change
 
 ## Virtual grid
 
-The control bar's grid menu (**off · 64 · 128 · 256**) puts a monome grid under the norns (`src/grid.ts`), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.
+The control bar's grid menu (**off · 64 · 128 · 256**) puts a monome grid beside or under the norns (`src/grid.ts`, placed as in "Layout"), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.
 
 - Click and hold a key to press it; shift-click latches a key down (click again to let go), so one mouse can hold several. Touch screens press several keys at once. Leaving the window lets go of held keys.
 - 16 brightness levels and `led/intensity` (`g:intensity`) are drawn; level 1 still shows. The colours are guesses, not matched to a real grid.
@@ -118,7 +132,7 @@ How: face-server.py runs the grid as a serialosc device (`grey-area/mac/serialos
 
 ## Virtual arc
 
-The control bar's arc menu (**off · 2 · 4**) puts a monome arc under the norns (`src/arc.ts`), the same way: scripts see "monome arc 2/4 virtual" in `arc.devices`, on the first free arc port, and it can be on together with the virtual grid. Its rings draw 64 LEDs each as thin rounded bars pointing out from the middle, like a real arc's, LED 0 at the top counting clockwise, with the same levels and colours as the grid.
+The control bar's arc menu (**off · 2 · 4**) puts a monome arc beside or under the norns (`src/arc.ts`), the same way: scripts see "monome arc 2/4 virtual" in `arc.devices`, on the first free arc port, and it can be on together with the virtual grid. Its rings draw 64 LEDs each as thin rounded bars pointing out from the middle, like a real arc's, LED 0 at the top counting clockwise, with the same levels and colours as the grid.
 
 - **Turn a ring** with the scroll wheel or a trackpad over it, the same way round as the face's knobs (about a full turn per 1000 px of fast scroll), or by dragging around it, which follows the pointer's angle one to one. A turn is 1024 ticks, as on a real arc.
 - **Fine control.** Slow scrolling turns a ring less, so small movements can be placed finely, while the fast part of a scroll turns it exactly as before (`src/wheel-accel.ts`). Each wheel event is scaled by a gain that depends on the scroll's speed: `fine` at or below 150 px/s, exactly 1 at or above 1000 px/s, and an S-shaped ramp (smoothstep) between, so there is no step to feel. The speed is the lower of a running rate that forgets with a 50 ms time constant and the last event's pixels over the time since the one before, so a mouse wheel's big notches read at their real speed and each new gesture starts fine. A trackpad flick's momentum tail slows through the ramp too, so a flick coasts a little less far than before. **Fine control** in the arc menu picks `fine`: off (1, every event as it comes, as before this setting), light (0.5), medium (0.25) or strong (0.1, the default, picked by trying them on a trackpad); it is remembered in the browser. Holding Alt (Option on a Mac) scales a turn down 10 times more, whatever the setting. A real arc has no acceleration at all (norns hands its deltas to scripts as they come); this makes up for macOS's own scroll curve, which the page sees after it. The face's norns knobs don't get it, because norns already accelerates its own encoders from the timing of their clicks (`lua/core/encoders.lua`).

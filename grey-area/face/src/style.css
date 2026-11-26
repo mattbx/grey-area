@@ -10,12 +10,17 @@
 html, body { margin: 0; height: 100%; background: var(--bg); }
 /* the page's own type is set on main, not body, so the control bar's menus and tooltips
    (shadcn, drawn outside main) keep shadcn's own (ui.css) */
+/* 70px at the top keeps the devices clear of the logo and the control bar (devices.ts TOP) */
 main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
   min-height: 100%; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 16px; padding: 16px; box-sizing: border-box; }
-/* 760px: as wide as the virtual grid 128 (grid.ts WIDTH), so the two line up */
-#device { position: relative; width: min(100%, 760px, calc((100vh - 120px) * 1.53));
-  user-select: none; -webkit-user-select: none; touch-action: none; }
+  gap: 16px; padding: 70px 16px 16px; box-sizing: border-box; }
+/* the norns, grid and arc: devices.ts sets each one's place and width, and #devices' height.
+   760px until then: as wide as norns and the virtual grid 128 are drawn at most */
+#devices { position: relative; align-self: stretch; }
+.dev { position: absolute; top: 0; left: 0; width: 760px; transform-origin: 0 0; }
+/* while a device is dragged by its handle */
+.dragging-device, .dragging-device * { cursor: grabbing !important; }
+#device { user-select: none; -webkit-user-select: none; touch-action: none; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
 .screen { position: absolute; image-rendering: pixelated; background: #000; }
 .controls .hit { fill: transparent; cursor: pointer; }
@@ -26,7 +31,7 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 .show-hits .controls .hit { fill: rgba(255, 60, 60, 0.25); stroke: rgba(255, 60, 60, 0.9); stroke-width: 2; }
 .controls .marker { fill: url(#ga-dimple); pointer-events: none; }
 [hidden] { display: none !important; }
-#grid-wrap { width: min(100%, var(--grid-w, 760px)); container-type: inline-size; }
+#grid-wrap { container-type: inline-size; }
 #grid { display: grid; grid-template-columns: repeat(var(--cols, 16), 1fr); gap: 1.1cqw;
   padding: 2.4cqw; border-radius: 1.6cqw; background: #111113; box-sizing: border-box;
   aspect-ratio: var(--aspect, 2 / 1); user-select: none; -webkit-user-select: none; touch-action: none;
@@ -34,10 +39,10 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 #grid .cell { border-radius: 14%; cursor: pointer;
   background: color-mix(in srgb, var(--led) calc(var(--l, 0) * 100%), var(--key)); }
 #grid .cell.down { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4); }
-/* the padding is on the wrap, so the SVG's box is exactly its viewBox (arc.ts reads it) */
-#arc-wrap { width: min(100%, var(--arc-w, 760px)); padding: 1.5%; border-radius: 10px; background: #111113;
-  box-sizing: border-box; }
-#arc { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab;
+/* the frame is a margin round the SVG, so the SVG's box is exactly its viewBox (arc.ts reads
+   it); in cqw, as the grid's, so the arc keeps its shape at any width (devices.ts scales it) */
+#arc-wrap { container-type: inline-size; border-radius: 1.6cqw; background: #111113; }
+#arc { display: block; margin: 2.4cqw; width: calc(100% - 4.8cqw); height: auto; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab;
   --key: #2c2c30; --led: #f4ecd8; }
 #arc.turning { cursor: grabbing; }
 #arc .led { fill: color-mix(in srgb, var(--led) calc(var(--l, 0) * 100%), var(--key)); }

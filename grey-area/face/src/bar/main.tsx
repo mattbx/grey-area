@@ -1,12 +1,14 @@
 // main.tsx - mounts the control bar (React and shadcn/ui) in its own root after the page. It
 // also draws the controls help (#controls-help and #controls-help-below in index.html, by
 // portals), the frame and toasts for dropped sound files (drop-notice.tsx), and the text you
-// see of the link line (#link-text, see src/live-text.ts), in a root of its own.
+// see of the link line (#link-text, see src/live-text.ts), and the devices' move handles
+// (device-handles.tsx), each in a root of its own.
 // The screen, light model, link and grid and arc drawing stay plain TypeScript outside React;
 // the bar only calls them (src/face.ts, grid.ts, arc.ts) and the face server.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ControlBar } from "./control-bar";
+import { DeviceHandles } from "./device-handles";
 import { DropNotice } from "./drop-notice";
 import { LiveText } from "./live-text";
 
@@ -29,6 +31,17 @@ document.body.appendChild(drops);
 createRoot(drops).render(
   <StrictMode>
     <DropNotice />
+  </StrictMode>,
+);
+
+// the handles for putting the devices in another order: portals into each device's block,
+// from a root of their own
+const handles = document.createElement("div");
+handles.id = "device-handles";
+document.body.appendChild(handles);
+createRoot(handles).render(
+  <StrictMode>
+    <DeviceHandles />
   </StrictMode>,
 );
 

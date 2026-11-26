@@ -40,9 +40,16 @@
 <div id="controls-help" class="fixed bottom-4 left-4 z-40 hidden xl:block"></div>
 <main>
   <div id="audio-alert" role="alert" hidden></div>
-  <div id="device"></div>
-  <div id="grid-wrap" hidden><div id="grid"></div></div>
-  <div id="arc-wrap" hidden><svg id="arc" role="img" aria-label="Virtual arc"></svg></div>
+  <!-- the norns, the grid and the arc, placed and scaled to fit the window by src/devices.ts,
+       in the order chosen with their handles (src/bar/device-handles.tsx); data-w is each
+       one's widest, which grid.ts and arc.ts set for each size -->
+  <div id="devices">
+    <div id="device" class="dev group/dev" data-w="760"></div>
+    <div id="grid-wrap" class="dev group/dev" hidden><div id="grid"></div></div>
+    <div id="arc-wrap" class="dev group/dev" hidden><svg id="arc" role="img" aria-label="Virtual arc"></svg></div>
+  </div>
+  <!-- where a device went after moving it with the arrow keys, for screen readers -->
+  <div id="devices-status" role="status" class="sr-only"></div>
   <div id="controls-help-below" class="xl:hidden"></div>
 </main>
 <script type="module" src="/src/main.ts"></script>
