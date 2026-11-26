@@ -150,3 +150,5 @@ Grey Area is an unofficial port. It isn't affiliated with or endorsed by monome.
 ## licence
 
 GPL-3.0, like norns: see [LICENSE.txt](LICENSE.txt).
+
+The name comes from Iain M. Banks' Culture novels, where Grey Area is one of the ships (in *Excession*). It also suits a norns that both is and isn't one.
