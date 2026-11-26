@@ -1,4 +1,4 @@
-// arc.ts - a virtual monome arc under the norns face.
+// arc.ts - a virtual monome arc beside or under the norns face (devices.ts places it).
 //
 // face-server.py runs the arc as a serialosc device beside the virtual grid (grid.ts), so
 // scripts see "monome arc 4 virtual" in arc.devices and on an arc port like any other arc.
@@ -231,7 +231,7 @@ function build(n: number) {
   held.clear();
   rings = n;
   pending = [];
-  wrap.style.setProperty("--arc-w", `${WIDTH[n] ?? 760}px`);
+  wrap.dataset.w = String(WIDTH[n] ?? 760); // devices.ts places and scales it
   svg.setAttribute("viewBox", `0 0 ${n * CELL} ${CELL}`);
   leds = [];
   caps = [];

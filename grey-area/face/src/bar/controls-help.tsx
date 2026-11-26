@@ -4,13 +4,12 @@
 // from face.ts's own maps, so they can't drift from what the keys do; the grid and arc show
 // only while they are on.
 //
-// Each device is a block. Blocks stack up from the bottom: norns always first (on top), then
-// the grid and arc in the order they were turned on, so a new one comes in at the bottom and
-// pushes the others up. That follows Animate UI's list recipe (skills/animate-ui, interactions/
+// Each device is a block, in the order the devices are on the page (devices.ts: norns, grid,
+// arc unless moved with their handles), top to bottom. Blocks stack up from the bottom, so a
+// device turned on last in the order comes in at the bottom and pushes the others up. That follows Animate UI's list recipe (skills/animate-ui, interactions/
 // list.md), with its motion tokens: a new block fades in and rises 8px; a block that goes
 // fades and shrinks a little in place while the others glide down to close the gap. Under
 // reduced motion only the fades are left (ReducedMotionConfig drops the rise and the glide).
-import { useRef } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import {
   ReducedMotionConfig,
@@ -22,6 +21,7 @@ import {
 } from "@animate-ui/react/utils/motion";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { ENCMAP, KEYMAP } from "@/face";
+import { useDevices } from "./device-handles";
 
 /** "Digit1" -> "1", "KeyQ" -> "Q" */
 const label = (code: string) => code.replace(/^(Digit|Key)/, "");
@@ -57,15 +57,6 @@ function ShiftClick() {
 
 type Row = [React.ReactNode, string];
 type Section = { id: string; title: string; rows: Row[] };
-
-/** the ids that are on, in the order they came on: one that turns on goes last */
-function useArrivalOrder(on: Record<string, boolean>) {
-  const order = useRef<string[]>([]);
-  const next = order.current.filter((id) => on[id]);
-  for (const id of Object.keys(on)) if (on[id] && !next.includes(id)) next.push(id);
-  order.current = next;
-  return next;
-}
 
 /** one device's block: its title, then what to do (left) and what it does (right). The left
  * column is as wide in every block (wider than its widest entry, the arc's "Click the
@@ -137,7 +128,8 @@ export function ControlsHelp({
       [<ShiftClick />, "Latch a key"],
     ],
   };
-  const extras: Record<string, Section> = {
+  const byDevice: Record<string, Section> = {
+    norns,
     grid: {
       id: "grid",
       title: "Grid",
@@ -161,8 +153,9 @@ export function ControlsHelp({
       ],
     },
   };
-  const order = useArrivalOrder({ grid, arc });
-  const sections = show ? [norns, ...order.map((id) => extras[id])] : [];
+  const on: Record<string, boolean> = { norns: true, grid, arc };
+  const { order } = useDevices();
+  const sections = show ? order.filter((id) => on[id]).map((id) => byDevice[id]) : [];
 
   // gap, not margins, between blocks: a block leaving is taken out of the flow at once
   // (popLayout), and anchored to the bottom, so the ones above close the gap downwards

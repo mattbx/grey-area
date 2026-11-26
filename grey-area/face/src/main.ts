@@ -10,6 +10,8 @@ import "./ui.css";
 import "./style.css";
 
 const parts: [string, () => Promise<unknown>][] = [
+  // where the norns, grid and arc sit, first, so the page is laid out before anything draws
+  ["layout", () => import("./devices")],
   ["face", () => import("./face")],
   ["files", () => import("./files")],
   ["grid", () => import("./grid")],

@@ -2,8 +2,10 @@ import * as React from "react"
 import { cn } from "cn"
 import { Tooltip as TooltipPrimitive } from "@animate-ui/react/primitives/radix-ui"
 
+// 300 ms of hover before a tooltip opens (shadcn's 0 felt too immediate over the face); once
+// one has shown, the next opens at once while moving along the bar (Radix's skipDelayDuration)
 function TooltipProvider({
-  delayDuration = 0,
+  delayDuration = 300,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
   return (

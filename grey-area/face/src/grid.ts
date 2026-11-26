@@ -1,4 +1,4 @@
-// grid.ts - a virtual monome grid under the norns face.
+// grid.ts - a virtual monome grid beside or under the norns face (devices.ts places it).
 //
 // face-server.py runs the grid as a serialosc device that matron finds the way it finds a
 // real grid reached through serialosc (it answers serialosc's /serialosc/list on 12012), so
@@ -96,7 +96,7 @@ function build(c: number, r: number, size: number) {
   cols = c;
   rows = r;
   gridEl.style.setProperty("--cols", String(c));
-  wrap.style.setProperty("--grid-w", `${WIDTH[size] ?? 760}px`);
+  wrap.dataset.w = String(WIDTH[size] ?? 760); // devices.ts places and scales it
   wrap.style.setProperty("--aspect", `${c} / ${r}`);
   cells = [];
   shown = [];
