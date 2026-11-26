@@ -65,6 +65,21 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   device's (built with SC_QT=OFF), so the device very likely prints it too (unconfirmed).
 - **When you check that an engine makes sound, read its defaults first.** Benjolis starts with
   amp 0, so silence right after loading is correct; set its amp before polling `amp_out_l`.
+- **When a mod or script ships a `.sc` file, sclang compiles it at every start, turned on or
+  not.** dust is an include path, so emplaitress's class (which needs MiPlaits) broke
+  SuperCollider for every script while mi-UGens were missing: "Class 'MiPlaits' not found",
+  then "SUPERCOLLIDER FAIL". Removing the mod's folder is the only way out short of building the
+  UGens. (mods thread, 2026-11-26)
+- **When a mod needs mi-UGens, build them with `grey-area/mac/build-mi-ugens.sh`; never use
+  the copy the mod fetches.** emplaitress and fx_grains check
+  `/home/we/.local/share/SuperCollider/Extensions` and download a Linux build (schollz/oomph,
+  mi-UGens commit 762548f) if it isn't there. Here that folder doesn't exist and the binaries
+  are Linux ones, so the script builds the same commit from source and the run script links it
+  in. Pin that commit: newer mi-UGens has a newer Plaits (24 engines). Build the same ten
+  plugins the device's copy has: MiRipples uses x86 SSE and fails on Apple silicon (`pmmintrin.h
+  ... only meant to be used on x86`), and the device's ARM copy has no MiRipples or MiGrids
+  plugin either. The mods' "installing mi-UGens ... PLEASE RESTART" line at each start is
+  harmless here. (mods thread, 2026-11-26)
 - **When you run sclang through a symlink, it can't find its class library.** `$P/bin/sclang`
   and `scsynth` are small wrapper scripts that exec the real path. (PR 3)
 - **When you send code to sclang's REPL (port 5556), end it with ESC (`\x1b`), as maiden does.**
@@ -96,6 +111,26 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   faulting thread's frames name the function). The logs only show what the other processes saw.
 - **To get a stack sample of matron without Developer Mode, re-sign it with
   `com.apple.security.get-task-allow`.** Any rebuild drops the entitlement.
+- **When norns or a script uses a path as a Lua pattern, a `-` in the path breaks it.** On the
+  device `_path.code` is `/home/we/dust/code/`, with no pattern characters, so code like
+  `gsub(path, _path.code, "")` works there by luck. Under `grey-area-deps` (or `audio-apps`) the
+  `-` is a quantifier and nothing matches. Stock norns did this in the mods scan (startup
+  stopped before any mod loaded) and the file browser's pushd (now fixed, marked
+  `grey-area:`), and the nb library does it on its first line (`debug.getinfo(1).source:match("@?"
+  .. _path.code ..)`), so every script with nb in it fails to load. We can't fix nb or other
+  scripts, so the folder matron sees as HOME must have no `-`, `%`, `(`, `)`, `[`, `*`, `+` or
+  `?` in it (`.` and spaces are fine). Proven in the cloud: nb failed to load from a
+  hyphenated work dir and loaded from a clean one. (mods thread, 2026-11-26)
+- **When the folder matron uses as HOME moves, clear the old paths from `sclang_conf.yaml`.**
+  norns-config.sc adds `~/norns/sc/core`, `~/norns/sc/engines` and `~/dust` with the new HOME
+  and keeps the old ones, which point at the same files: "duplicate Class found" for every norns
+  class, and SuperCollider fails. (mods thread, 2026-11-26)
+- **When a mod or script opens `home/we/...` with no leading `/`, it relies on matron running
+  from `/`.** The device's systemd unit sets no working directory; ours runs matron from `$WE`,
+  so the run scripts make `$WE/home/we` a link back to `$WE`. nice-tapes does this
+  (`dofile('home/we/dust/code/nice-tapes/lib/tape_inject.lua')`), and its error at start stopped
+  every mod after it from loading. Absolute `/home/we/...` paths still fail on the Mac.
+  (mods thread, 2026-11-26)
 
 ## Audio files and tape
 

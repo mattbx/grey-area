@@ -43,6 +43,10 @@ esac
 WE=${1:-$HOME/Github/audio-apps/grey-area-deps/we}
 case "$WE" in /*) ;; *) WE="$PWD/$WE" ;; esac   # matron runs from inside it, so make it absolute
 CMD=${2:-start}
+# $WE is matron's HOME: nb and other scripts use it in Lua patterns, where these are magic
+case "$CMD:$WE" in start:*[-%\(\)\[*+?]*|restart*:*[-%\(\)\[*+?]*)
+  echo "run-norns-mac.sh: $WE has one of - % ( ) [ * + ? in it, so scripts that use the nb library won't load (grey-area/learnings.md, macOS)" >&2 ;;
+esac
 B=${NORNS_BUILD:-build-mac}
 P=${GA_PREFIX:-$HOME/Github/audio-apps/grey-area-deps/prefix}
 U=${GA_USER_DIR:-$HOME/Documents/Grey Area}
@@ -267,6 +271,16 @@ if [ -d "$WE/dust" ] && [ ! -L "$WE/dust" ]; then
 fi
 mkdir -p "$U/code" "$U/data" "$U/audio/tape" || { echo "run-norns-mac.sh: can't make $U" >&2; exit 1; }
 ln -sfn "$U" "$WE/dust"
+# the device runs matron from /, so some mods and scripts open "home/we/dust/..." as a relative
+# path (nice-tapes, for one: without this it stops at start and the mods after it never load).
+# matron runs from $WE here, so $WE/home/we leads back to $WE. That is a loop inside $WE: don't
+# point find -L or grep -R at all of $WE. A real folder already at $WE/home/we is left alone.
+mkdir -p "$WE/home"
+if [ -e "$WE/home/we" ] && [ ! -L "$WE/home/we" ]; then
+  echo "run-norns-mac.sh: $WE/home/we is a real folder, so scripts that open home/we/... won't find dust" >&2
+else
+  ln -sfn .. "$WE/home/we"
+fi
 
 # monome's common audio (808, 606 and 909 kits, a wave): every norns has it in dust/audio/common,
 # and scripts load samples from it by path. norns' own update.sh downloads it from the v2.7.1
@@ -431,6 +445,14 @@ if [ "$SCLANG" != none ] && [ -x "$SCLANG" ]; then
   # build-sc3-plugins.sh). Without it those engines fail and their scripts hang on "loading...".
   if [ -d "$P/sc3-plugins" ]; then ln -sfn "$P/sc3-plugins" "$SCEXT/SC3plugins"; else rm -f "$SCEXT/SC3plugins"; fi
   [ -d "$P/sc3-plugins" ] || echo "run-norns-mac.sh: no sc3-plugins in $P (grey-area/mac/build-sc3-plugins.sh); engines that need it won't load" >&2
+  # mi-UGens, the Mutable Instruments UGens (MiPlaits, MiClouds...) that mods like emplaitress and
+  # fx_grains need (grey-area/mac/build-mi-ugens.sh). On the device those mods fetch a Linux copy
+  # themselves, which can't work here. Without it, a mod that uses them stops SuperCollider's
+  # start even when the mod is turned off, since sclang compiles everything in dust.
+  if [ -d "$P/mi-UGens" ]; then ln -sfn "$P/mi-UGens" "$SCEXT/mi-UGens"; else rm -f "$SCEXT/mi-UGens"; fi
+  if [ ! -d "$P/mi-UGens" ] && grep -rqlE --include='*.sc' 'Mi(Plaits|Clouds|Rings|Braids|Elements|Grids|Mu|Omi|Ripples|Tides|Verb|Warps)\.(ar|kr)' "$U/code" 2>/dev/null; then
+    echo "run-norns-mac.sh: a mod or script in $U/code uses mi-UGens, which aren't built (grey-area/mac/build-mi-ugens.sh); SuperCollider won't start until they are" >&2
+  fi
   : > "$WE/logs/sclang.log"
   if [ ! -f "$SCCONF/sclang_conf.yaml" ]; then
     # first boot: norns-config.sc adds ~/norns/sc/core, ~/norns/sc/engines and ~/dust as include

@@ -26,6 +26,7 @@ Built into `$P`, at the device's versions where it matters for pixels or sound:
 | SuperCollider | 3.13.0 (tag `Version-3.13.0`, 3188503) | JACK build, see below |
 | jack-example-tools | 4 | For `jack_connect`, `jack_lsp`, `jack_disconnect` (Homebrew's jack ships only jackd); Crone.sc calls jack_connect |
 | sc3-plugins | 3.13.0 (tag `Version-3.13.0`) | Community UGens the norns image installs too; many engines need them. `grey-area/mac/build-sc3-plugins.sh`, see below |
+| mi-UGens | commit 762548f | Mutable Instruments UGens (MiPlaits, MiClouds...) that mods like emplaitress and fx_grains need; on the device the mods fetch a Linux copy themselves. `grey-area/mac/build-mi-ugens.sh`, see below |
 
 ## SuperCollider 3.13.0 on JACK
 
@@ -82,6 +83,18 @@ grey-area/mac/build-sc3-plugins.sh     # about a minute; needs cmake (brew insta
 ```
 
 It clones sc3-plugins at tag `Version-3.13.0` into `grey-area-deps/src/sc3-plugins`, compiles it against the SuperCollider 3.13.0 source already in `grey-area-deps/src/sc-3.13.0`, and installs it in `$P/sc3-plugins`. The run script links that folder into SuperCollider's Extensions folder at each start, so restart Grey Area after building. Without it the run script says so at start.
+
+## mi-UGens (for mods)
+
+Popular mods use Volker Boehm's SuperCollider ports of Mutable Instruments modules: emplaitress (Plaits, as an nb voice) and fx_grains (Clouds), for two. They aren't in the norns image: on the device each of those mods downloads a ready-built Linux copy into `/home/we/.local/share/SuperCollider/Extensions` the first time it starts. That can't work on a Mac, so build them here:
+
+```
+grey-area/mac/build-mi-ugens.sh     # a minute or two; needs cmake (brew install cmake)
+```
+
+It clones mi-UGens at commit 762548f (the build those mods install on the device) into `grey-area-deps/src/mi-UGens`, compiles it against the SuperCollider 3.13.0 source, and installs it in `$P/mi-UGens`, which the run script links into SuperCollider's Extensions folder at each start. Restart Grey Area after building.
+
+Without it, any mod in your folder that uses them stops SuperCollider from starting ("SUPERCOLLIDER FAIL" for every script), even when the mod is turned off, because sclang compiles every `.sc` file in dust. The run script warns at start when it sees one. The mods still print "installing mi-UGens ... PLEASE RESTART" at each start, because they look in `/home/we`; ignore it.
 
 ## maiden
 

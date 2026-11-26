@@ -44,3 +44,17 @@ Add an entry in the same commit as the fix.
   "stack-use-after-scope" in `jack_port_register` (`Client.h:119`). With the fix it registers all
   16 ports with the right names.
 - **Fix:** keep the string in a local until the port is registered.
+
+### matron Lua: install paths used as patterns (mods scan, file browser)
+
+- **Where:** `lua/core/mods.lua` (`Mods.scan`) and `lua/lib/fileselect.lua` (`fs.pushd`).
+- **Bug:** both strip a folder from a path by using the folder as a Lua pattern
+  (`gsub(path, root, "")`, `dir:match(fs.folder .. '(.*)')`). A `-`, `%`, `(`, `[`, `*`, `+` or
+  `?` in the folder changes what the pattern means.
+- **On the device:** works by luck: `/home/we/dust/...` has none of those characters.
+- **On the Mac:** the default work dir sits under `audio-apps/grey-area-deps`, so the scan found
+  no mod name (`table index is nil`) and stopped norns' startup before any mod loaded, and
+  pushd crashed when the file browser reopened in the folder it was last in.
+- **Fix:** both strip the folder as plain text, as `menu/select.lua` already did (PR 3).
+  `lua/test/core/mods_test.lua` covers both. The nb library has the same bug and can't be fixed
+  here (see learnings.md, macOS).
