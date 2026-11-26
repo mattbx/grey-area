@@ -1,33 +1,46 @@
 // files.ts - get sound files in from the face window.
 //
 // Drop sound files anywhere on the window and they are saved into your folder's audio/,
-// where norns' file browsers (TAPE, scripts) find them; a line under the face says how it
-// went, and shows only then. (Opening folders in Finder is in the control bar, src/bar/.)
+// where norns' file browsers (TAPE, scripts) find them. While files are dragged over the
+// window a frame shows where they go, and a toast at the bottom right says how it went; the
+// control bar's React code draws both (src/bar/drop-notice.tsx) from what this file reports
+// through onFiles. (Opening folders in Finder is in the control bar too.)
 // It goes through the run script's face server (grey-area/mac/face-server.py, /api/...).
 // Served by any other static server (or, later, in the web version), /api/info doesn't answer
 // and none of this happens: the face itself never depends on it. Dropping never sends norns
 // events, so the norns stays exact.
 
-import { statusLine } from "./live-text";
-
-const bar = document.getElementById("files") as HTMLElement;
-const note = document.getElementById("files-note") as HTMLElement;
-// announced once per change, and shimmering while files are being added (live-text.ts)
-const noteText = statusLine("files", note, document.getElementById("files-text") as HTMLElement);
 const HDR = { "X-Grey-Area": "1" };
 const SOUND = /\.(wav|wave|aif|aiff|flac|ogg)$/i;
 // softcut and TAPE read files at their own rate, without converting (as on the device)
 const RATE = 48000;
 
-/** the line shows while there is something to say (the drop hint is the window frame's, in
- * style.css, so it stays in view however tall the page is) */
-function show() {
-  bar.hidden = !note.textContent;
+/** what the page says about a drop: files dragged over the window, or how adding them went */
+export type FilesEvent =
+  | { kind: "drag"; on: boolean }
+  | {
+      kind: "notice";
+      /** one per drop: a later notice with the same id replaces the earlier one */
+      id: number;
+      /** "wait" while adding, "ok" all added, "warn" added with something to check,
+       * "error" nothing added */
+      state: "wait" | "ok" | "warn" | "error";
+      title: string;
+      /** the file names, or what to check */
+      detail: string;
+    };
+
+type Listener = (e: FilesEvent) => void;
+const listeners = new Set<Listener>();
+
+/** calls back with each drag and notice; returns an unsubscribe */
+export function onFiles(l: Listener): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
 }
 
-function say(text: string, state = "") {
-  noteText(text, state);
-  show();
+function emit(e: FilesEvent) {
+  for (const l of listeners) l(e);
 }
 
 async function api(path: string, init: RequestInit = {}) {
@@ -37,13 +50,53 @@ async function api(path: string, init: RequestInit = {}) {
   return body;
 }
 
-async function upload(file: File) {
-  const res = await api(`/api/audio?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
-  let text = `Added ${res.saved}`;
-  if (res.rate && res.rate !== RATE) {
-    text += ` (${res.rate / 1000} kHz, may play off-speed; use 48 kHz)`;
+/** the name a file was saved under ("audio/kick 2.wav" -> "kick 2.wav") */
+const base = (path: string) => path.split("/").pop() || path;
+
+/** a few names, then how many more */
+const some = (names: string[]) =>
+  (names.length <= 3 ? names : [...names.slice(0, 2), `${names.length - 2} more`]).join(", ");
+
+let drops = 0;
+
+async function add(files: File[]) {
+  const id = ++drops;
+  const say = (state: "wait" | "ok" | "warn" | "error", title: string, detail: string) =>
+    emit({ kind: "notice", id, state, title, detail });
+  const sounds = files.filter((f) => SOUND.test(f.name));
+  const skipped = files.filter((f) => !SOUND.test(f.name));
+  if (sounds.length === 0) {
+    say("error", "Not added", "Sound files only (wav, aiff, flac, ogg)");
+    return;
   }
-  return { text, warn: !!(res.rate && res.rate !== RATE) };
+  const added: string[] = [];
+  const checks: string[] = [];
+  for (const [i, f] of sounds.entries()) {
+    say("wait", sounds.length === 1 ? "Adding" : `Adding ${i + 1} of ${sounds.length}`, f.name);
+    try {
+      const res = await api(`/api/audio?name=${encodeURIComponent(f.name)}`, { method: "POST", body: f });
+      const name = base(res.saved);
+      added.push(name);
+      if (res.rate && res.rate !== RATE) checks.push(`${name} - ${res.rate / 1000} kHz, may play off-speed`);
+    } catch (err) {
+      checks.push(`${f.name}: ${(err as Error).message}`);
+    }
+  }
+  if (skipped.length === 1) checks.push(`${skipped[0].name} isn't a sound file`);
+  else if (skipped.length > 1) checks.push(`${skipped.length} files aren't sound files`);
+
+  if (added.length === 0) {
+    say("error", "Not added", checks.join(" · "));
+    return;
+  }
+  const title =
+    added.length < files.length
+      ? `Added ${added.length} of ${files.length} to audio`
+      : added.length === 1
+        ? "Added to audio"
+        : `Added ${added.length} files to audio`;
+  if (checks.length) say("warn", title, checks.join(" · "));
+  else say("ok", title, some(added));
 }
 
 function setupDrop() {
@@ -52,7 +105,7 @@ function setupDrop() {
   window.addEventListener("dragenter", (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    if (depth++ === 0) document.body.classList.add("dropping");
+    if (depth++ === 0) emit({ kind: "drag", on: true });
   });
   window.addEventListener("dragover", (e) => {
     if (!hasFiles(e)) return;
@@ -63,36 +116,15 @@ function setupDrop() {
     if (!hasFiles(e)) return;
     if (--depth <= 0) {
       depth = 0;
-      document.body.classList.remove("dropping");
+      emit({ kind: "drag", on: false });
     }
   });
-  window.addEventListener("drop", async (e) => {
+  window.addEventListener("drop", (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
     depth = 0;
-    document.body.classList.remove("dropping");
-    const files = [...(e.dataTransfer?.files || [])];
-    const sounds = files.filter((f) => SOUND.test(f.name));
-    const skipped = files.length - sounds.length;
-    if (sounds.length === 0) {
-      say("Sound files only (wav, aiff, flac, ogg)", "error");
-      return;
-    }
-    const lines = [];
-    let warn = false;
-    for (const [i, f] of sounds.entries()) {
-      say(`Adding ${f.name} (${i + 1} of ${sounds.length})`, "wait");
-      try {
-        const r = await upload(f);
-        lines.push(r.text);
-        warn = warn || r.warn;
-      } catch (err) {
-        lines.push(`Couldn't add ${f.name}: ${(err as Error).message}`);
-        warn = true;
-      }
-    }
-    if (skipped) lines.push(`Skipped ${skipped} (${skipped === 1 ? "not a sound file" : "not sound files"})`);
-    say(lines.join(" · "), warn ? "warn" : "ok");
+    emit({ kind: "drag", on: false });
+    void add([...(e.dataTransfer?.files || [])]);
   });
 }
 

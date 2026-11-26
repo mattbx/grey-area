@@ -1,11 +1,12 @@
-// live-text.ts - the page's status lines: the link to matron at the top left (face.ts) and the
-// files note under the face (files.ts).
+// live-text.ts - the page's status line: the link to matron at the top left (face.ts). (How a
+// file drop went is a toast instead, src/bar/drop-notice.tsx.) Kept general, by name, so
+// another line can use it.
 //
 // Each line is two elements:
 // - a visually hidden live region (role="status") that screen readers announce. It is written
 //   only when the text changes, so nothing is announced twice.
 // - the text you see, aria-hidden. The control bar's React code draws it (src/bar/live-text.tsx),
-//   shimmering while something is in progress ("wait": connecting, retrying, adding files).
+//   shimmering while something is in progress ("wait": loading, connecting, reconnecting).
 //   Until React has taken it over (data-live="react"), or if the bar never loads, it is written
 //   here as plain text, so the line never depends on React.
 // Like the rest of the page outside the face, it never sends norns events.

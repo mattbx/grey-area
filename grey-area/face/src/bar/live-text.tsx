@@ -1,6 +1,6 @@
 // live-text.tsx - the text you see of a status line (src/live-text.ts): plain when it has
 // settled, with Animate UI's shimmering text while something is in progress ("wait":
-// connecting to matron, retrying, adding files).
+// loading, connecting or reconnecting to matron).
 //
 // The element is aria-hidden: screen readers hear the line's own live region instead, once per
 // change, never the letters of the shimmer. Under reduced motion the shimmer holds still in

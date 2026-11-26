@@ -3,7 +3,7 @@
 // the control bar.
 // Each part finds its own elements in index.html and starts itself. They load one at a time,
 // in that order, each on its own, so an error while one starts doesn't stop the rest (as with
-// the old separate tags): the face, the files bar, the grid, the arc and the sound banner don't
+// the old separate tags): the face, the file dropping, the grid, the arc and the sound banner don't
 // depend on each other.
 // shadcn and Tailwind first (in CSS layers), then the page's own styles, which win over them
 import "./ui.css";
