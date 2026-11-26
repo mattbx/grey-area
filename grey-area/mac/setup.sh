@@ -239,11 +239,13 @@ build_miugens() { bash "$N/grey-area/mac/build-mi-ugens.sh"; }
 done_maiden() { [ -x "$P/maiden/maiden" ] && [ -d "$P/maiden/app/build" ]; }
 build_maiden() { bash "$N/grey-area/mac/build-maiden.sh"; }
 
-# Grey Area itself: configured once (again when the prefix moved), then built, which only
-# compiles what changed
+# Grey Area itself: its submodules fetched (softcut-lib and others, for a clone made without
+# --recurse-submodules; quick when they are already there), configured once (again when the
+# prefix moved), then built, which only compiles what changed
 done_norns() { return 1; }
 build_norns() ( set -ex
   cd "$N"
+  if [ -e .git ]; then git submodule update --init --recursive; fi
   . grey-area/mac/env-mac.sh
   if [ ! -f build-mac/c4che/_cache.py ] || ! grep -qF -- "-L$P/lib" build-mac/c4che/_cache.py; then
     python3 "$WAF" configure --portable -o build-mac
