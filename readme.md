@@ -100,10 +100,11 @@ Grey Area is an early release. Next, roughly in this order:
 - **closer to the device**: the screen's glow matched to photos of a real norns, a whole-pixel screen size, and tighter Lua timing
 - **easier script installs**: drop a script folder or zip onto the face, or paste a GitHub link
 - **better access**: the face, grid and arc usable from the keyboard and with a screen reader
-- **arrange the page your way**: drag norns, grid and arc anywhere
+- **arrange the page your way**: drag norns, grid and arc to anywhere on the screen
 - **a Mac app**: one app to open, no Terminal
 - **for script authors**: reload on save, editor hookup and quick checks, so you can write norns scripts without a norns to hand
 - **later**: iPad, and a version that runs in the browser
+- **always**: a cleaner, tighter design and feel, polished as we go
 
 Ideas and bug reports are welcome in the issues.
 
