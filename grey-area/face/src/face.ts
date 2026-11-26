@@ -292,9 +292,9 @@ window.addEventListener("blur", releaseAll);
  * is announced once per change and shimmers while it waits (live-text.ts). It is one word, next
  * to the logo; the hover text adds matron's address (and is all there is on narrow windows,
  * where only the dot shows) */
-function setStatus(text: string, state: string) {
+function setStatus(text: string, state: string, hover = `${text} - matron at ${URL_}`) {
   linkText(text, state);
-  link.title = `${text} - matron at ${URL_}`;
+  link.title = hover;
   link.dataset.state = state;
 }
 
@@ -342,8 +342,9 @@ function connect(face: Face) {
 loadSkin()
   .then((face) => connect(face))
   .catch((err) => {
-    console.error(err); // the details, for whoever opens the console
-    setStatus(`can't load skin "${SKIN}"`, "error");
+    console.error(err);
+    // the line stays short; the hover text (and the console) has the details, not matron's address
+    setStatus(`can't load skin "${SKIN}"`, "error", `can't load skin "${SKIN}": ${err}`);
   });
 
 // for the screenshot loop and tests

@@ -45,7 +45,7 @@ Every word on the page is short, since it sits beside a screen people are lookin
 
 - A tooltip names the control in a word or two ("Screenshot", "Restart"); the menu or dialog it opens says the rest. A button's tooltip and its `aria-label` are the same string (`BarButton`, `BarMenu`), so screen readers and voice control use the same name you see.
 - Status lines (the link line, the files line) are lowercase, a word or a short phrase. Their dot colour and shimmer already say "in progress", so no "..." or "retrying".
-- Detail for debugging goes in the hover text or the console, not the line: matron's address, a skin's load error.
+- Detail for debugging goes in the hover text or the console, not the line: matron's address, a skin's load error (hover and console).
 - Point at what the page has now: the bar's Restart, not only SYSTEM > RESTART.
 - One name for one thing: Mic, Shortcuts, More.
 
