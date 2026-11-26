@@ -29,8 +29,7 @@ for (const [name, id, color, glint] of LINES) {
   const el = document.getElementById(id);
   if (!el) continue;
   const initial = { text: el.textContent ?? "", state: el.dataset.state ?? "" };
-  // from here on live-text.ts leaves this element to React (rendering replaces what's in it)
-  el.dataset.live = "react";
+  // rendering replaces what's in it; LiveText then tells live-text.ts to leave it to React
   createRoot(el).render(
     <StrictMode>
       <LiveText name={name} initial={initial} color={color} shimmeringColor={glint} />

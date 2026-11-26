@@ -78,7 +78,8 @@ function Block({ section }: { section: Section }) {
   // spring.reflow's way) before it fades in and rises, so it never shows over them. Our one
   // change to the recipe; under reduced motion nothing glides, so nothing waits.
   const { tempo } = useMotionTokens();
-  const wait = useShouldReduceMotion() ? 0 : 0.1 * tempo;
+  const reduce = useShouldReduceMotion();
+  const wait = reduce ? 0 : 0.1 * tempo;
   // a block on its way out can't be reached or read any more
   const present = useIsPresent();
   return (
@@ -89,7 +90,8 @@ function Block({ section }: { section: Section }) {
       layout="position"
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0, transition: { ...move, delay: wait, opacity: { ...fade, delay: wait } } }}
-      exit={{ opacity: 0, scale: 0.96, transition: fade }}
+      // (under reduced motion Motion would set the scale at once, a visible jump: keep it at 1)
+      exit={{ opacity: 0, scale: reduce ? 1 : 0.96, transition: fade }}
       transition={move}
       className="grid origin-bottom-left grid-cols-[--spacing(28)_1fr] items-center gap-x-4 gap-y-2"
     >
