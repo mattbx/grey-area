@@ -20,12 +20,13 @@ Everything except Homebrew packages goes into Grey Area's own folder, so nothing
 ```
 ~/Library/GreyArea/            GA_HOME (set it to move all three)
 ~/Library/GreyArea/prefix      GA_PREFIX, $P below: everything setup.sh builds
-~/Library/GreyArea/src         sources, waf 2.0.27 and setup's logs (logs/)
+~/Library/GreyArea/src         sources setup.sh downloads and builds
+~/Library/GreyArea/logs        setup's logs, one folder per run (waf-2.0.27 sits next to it)
 ~/Library/GreyArea/we          norns' home, HOME for matron, crone and sclang (logs/, settings/)
 ~/Documents/Grey Area          GA_USER_DIR: your norns files, norns' dust (see "Your files and setup")
 ```
 
-**norns' home must have none of `- % ( ) [ * + ?` or a space in its path**, so `run` refuses to start from one that does, and `setup.sh` checks it first. The nb library, which many scripts carry, builds a Lua pattern from that path, where those characters are magic, and norns' own Lua hands paths to the shell unquoted (`os.execute("mkdir -p " .. path)`), so a space splits them. A macOS username with a hyphen in it trips this: set `GA_HOME` to somewhere else, such as `/Users/Shared/GreyArea`, in `~/.zshrc`.
+**norns' home can't be used as is if its path has any of `- % ( ) [ * + ?` or a space.** The nb library, which many scripts carry, builds a Lua pattern from that path, where those characters are magic, and norns' own Lua hands paths to the shell unquoted (`os.execute("mkdir -p " .. path)`), so a space splits them. A macOS username with a hyphen in it puts one in `~/Library/GreyArea`. So `run` makes a link to such a home from a clean folder outside your home folder, `/Users/Shared/GreyArea/<user id>_<number>` (`GA_LINK_DIR` moves it), and runs norns from the link: matron, crone and SuperCollider only ever see the link's path. It refuses to start only if it can't make the link, and says why. Your files stay where they are.
 
 Installs from before this layout kept everything in a `grey-area-deps` folder next to the clone. That prefix keeps working where it is (its libraries have its path built in, so it can't move), as long as `~/Library/GreyArea` has no prefix of its own. Its norns home is moved into `~/Library/GreyArea/we` at the next start (a copy still running from it is stopped first), and SuperCollider's `sclang_conf.yaml` is written again for the new path: the old one, set aside as `sclang_conf.yaml.before-move`, still lists the old folders, and sclang would find every norns class twice.
 

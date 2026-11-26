@@ -8,7 +8,8 @@
 #
 # Safe to run again: a step that is already done is skipped, so after a failure, fix what it
 # says and run it again. The first run takes a while (SuperCollider is most of it). Each
-# step's output goes to a log in ~/Library/GreyArea/logs; a failed step shows its last 20 lines.
+# step's output goes to a log in ~/Library/GreyArea/logs (grey-area-deps/logs next to the
+# clone, for an install from before ~/Library/GreyArea); a failed step shows its last 20 lines.
 #
 # Usage: grey-area/mac/setup.sh            set up, or finish setting up
 #        grey-area/mac/setup.sh --check    list each step as done or to do, change nothing
@@ -234,7 +235,8 @@ done_sc3plugins() { [ -d "$P/sc3-plugins" ]; }
 build_sc3plugins() { bash "$N/grey-area/mac/build-sc3-plugins.sh"; }
 done_miugens() { [ -d "$P/mi-UGens" ]; }
 build_miugens() { bash "$N/grey-area/mac/build-mi-ugens.sh"; }
-done_maiden() { [ -x "$P/maiden/maiden" ]; }
+# (the app is copied in after the binary, so a half-finished install has no app)
+done_maiden() { [ -x "$P/maiden/maiden" ] && [ -d "$P/maiden/app/build" ]; }
 build_maiden() { bash "$N/grey-area/mac/build-maiden.sh"; }
 
 # Grey Area itself: configured once (again when the prefix moved), then built, which only
@@ -271,11 +273,13 @@ if command -v brew > /dev/null 2>&1; then ui_ok "Homebrew" "$B"
 else precheck_fail "Homebrew" "not installed" "Install it from https://brew.sh, then run setup again"; fi
 bad=$(ga_home_bad_chars "$GA_WE")
 if [ -z "$bad" ]; then ui_ok "norns home" "$GA_WE"
+elif link=$(ga_link_for "$GA_WE"); then
+  # run-norns-mac.sh runs it through a clean link (paths.sh)
+  ui_ok "norns home" "$GA_WE, run through $link (its path has: $bad)"
 else
-  precheck_fail "norns home" "$GA_WE has: $bad" \
+  precheck_fail "norns home" "$GA_WE has: $bad, and GA_LINK_DIR too" \
     "Scripts that use the nb library can't load from a path with - % ( ) [ * + ? in it," \
-    "and norns' shell commands split paths at spaces. Pick another folder, for example:" \
-    "  export GA_HOME=/Users/Shared/GreyArea   (add it to ~/.zshrc too)"
+    "and norns' shell commands split paths at spaces. Set GA_LINK_DIR to a folder without them."
 fi
 if [ "$GA_PREFIX" = "$GA_OLD_DEPS/prefix" ]; then ui_ok "deps" "using the earlier build in $GA_PREFIX"
 else ui_ok "deps" "$GA_PREFIX"; fi

@@ -44,8 +44,10 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   9999 held by the first). Worse, the stop before a start matches jackd and sclang by their
   arguments alone and would kill the other copy's. Start now looks up who holds 5555-5559,
   8888, 9999 and 10111 with lsof first, skips holders with its own work dir on their command
-  line, and names any other. Found on the test Mac with ~/GreyAreaTest/we beside the default.
-  (setup PR)
+  line, and names any other. Read the command line with `ps -ww -o args=`: macOS's ps cuts it
+  to the terminal width (79 columns when piped) and the face server's work dir comes later than
+  that, so plain `ps -o args=` would name this copy's own face page as another copy. Found on
+  the test Mac with ~/GreyAreaTest/we beside the default. (setup PR)
 - **When you write shell for the Mac, run it under bash 3.2 as well.** macOS ships bash 3.2:
   no associative arrays, no `${var,,}`, no `mapfile`, and `set -u` rejects an empty array. In
   the cloud, bash-3.2.57 from ftp.gnu.org builds in a minute with
@@ -139,8 +141,10 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   scripts, so the folder matron sees as HOME must have no `-`, `%`, `(`, `)`, `[`, `*`, `+` or
   `?` in it (`.` is fine), and no space either: norns' own Lua hands paths to the shell
   unquoted (`os.execute("mkdir -p " .. path)` in util.make_dir, `ls` in TAPE, `rm` in RESET), so
-  a space splits them. The default is `~/Library/GreyArea/we`, and start refuses a home that
-  breaks either rule. Proven in the cloud: nb failed to load from a
+  a space splits them. The default is `~/Library/GreyArea/we`; a home that breaks either rule
+  (a macOS username with a hyphen) is run through a link from a clean folder,
+  `/Users/Shared/GreyArea/<uid>_<cksum>`, so HOME is the link's path, and start refuses only if
+  it can't make the link. Proven in the cloud: nb failed to load from a
   hyphenated work dir and loaded from a clean one. (mods thread, 2026-11-26)
 - **When the folder matron uses as HOME moves, clear the old paths from `sclang_conf.yaml`.**
   norns-config.sc adds `~/norns/sc/core`, `~/norns/sc/engines` and `~/dust` with the new HOME

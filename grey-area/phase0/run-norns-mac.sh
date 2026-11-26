@@ -31,8 +31,9 @@
 #                                               other apps use (Grey Area running)
 #        (build-face builds the face page and nothing else; setup.sh uses it)
 # The work dir (default GA_WE, ~/Library/GreyArea/we: grey-area/mac/paths.sh) becomes HOME,
-# with a link norns -> this clone. It must not have - % ( ) [ * + ? or a space in it, so start
-# refuses one that does. A work dir left in grey-area-deps/we next to the clone by an earlier
+# with a link norns -> this clone. One with - % ( ) [ * + ? or a space in its path is run
+# through a clean link to it (/Users/Shared/GreyArea/<uid>_<n>, GA_LINK_DIR), which becomes HOME
+# instead; start refuses only if it can't make the link. A work dir left in grey-area-deps/we next to the clone by an earlier
 # version is moved there at the next start. Logs go to <work dir>/logs; each start moves the
 # last run's into <work dir>/logs/previous, so a restart doesn't wipe what led up to it.
 # start waits up to GA_BOOT_WAIT seconds (40) for matron to report how its startup went, then
@@ -73,25 +74,15 @@ SCLANG=${GA_SCLANG:-$P/bin/sclang}
 INPUT_FILE=${GA_INPUT_FILE:-$(dirname "$N")/sc-kit/audio/piano-loop.wav}
 [ -n "${GA_INPUT_FILE:-}" ] || [ -f "$INPUT_FILE" ] || INPUT_FILE="$U/audio/common/waves/01.wav"
 
+# an install from before GA_HOME kept norns' home next to the clone, in grey-area-deps/we,
+# where the hyphen breaks nb. A start moves it into GA_HOME (settings, logs, the mic setting and
+# SuperCollider's config come along), stopping a copy still running from it first; every other
+# command works on it where it is, until then.
 case "$CMD" in start|restart|restart-nosave)
-  # $WE is matron's HOME. The nb library, vendored into many scripts, builds a Lua pattern from
-  # it, where - % ( ) [ * + ? are magic, and norns' Lua hands paths to the shell unquoted, so a
-  # space splits them (paths.sh). Rather than start a norns where those scripts fail one by
-  # one, say so and stop.
-  bad=$(ga_home_bad_chars "$WE")
-  if [ -n "$bad" ]; then
-    ui_fail "Grey Area can't start" "its home folder has: $bad"
-    ui_note "$WE"
-    ui_note "Scripts that use the nb library can't load from a path with - % ( ) [ * + ? in it,"
-    ui_note "and norns' shell commands split paths at spaces. Pick another folder, for example:"
-    ui_note "  export GA_HOME=/Users/Shared/GreyArea   (add it to ~/.zshrc too)"
-    exit 1
-  fi
-  # an install from before GA_HOME kept norns' home next to the clone, in grey-area-deps/we,
-  # where the hyphen breaks nb. Move it into GA_HOME (settings, logs, the mic setting and
-  # SuperCollider's config come along), stopping a copy still running from it first.
   if [ "$WE_DEFAULT" = 1 ] && OLD_WE=$(ga_old_we); then
-    if pgrep -f "$OLD_WE/norns/" > /dev/null 2>&1; then
+    # its pids file covers a copy whose norns processes ended but whose face page or maiden
+    # didn't (they still hold the ports)
+    if [ -f "$OLD_WE/pids" ] || pgrep -f "$OLD_WE/" > /dev/null 2>&1; then
       ui_note "Stopping the copy running from $OLD_WE"
       "$0" "$OLD_WE" stop > /dev/null
     fi
@@ -104,9 +95,62 @@ case "$CMD" in start|restart|restart-nosave)
     fi
   fi ;;
 *)
-  # every other command works on the old home where it is, until a start moves it
   if [ "$WE_DEFAULT" = 1 ] && OLD_WE=$(ga_old_we); then WE=$OLD_WE; fi ;;
 esac
+
+# $WE is matron's HOME. The nb library, vendored into many scripts, builds a Lua pattern from
+# it, where - % ( ) [ * + ? are magic, and norns' Lua hands paths to the shell unquoted, so a
+# space splits them (paths.sh). A home with any of them (a macOS username with a hyphen puts one
+# in ~/Library/GreyArea) is run through a link from a clean folder: everything below, matron's
+# HOME included, then sees only the link's path. REAL_WE is the folder itself, for messages.
+# Only if the link can't be made does start refuse, rather than start a norns where those
+# scripts fail one by one.
+REAL_WE=$WE
+bad=$(ga_home_bad_chars "$WE")
+if [ -n "$bad" ]; then
+  LINK=$(ga_link_for "$WE")
+  case "$CMD" in start|restart|restart-nosave)
+    why="" made=0
+    base=$(dirname "${LINK:-/x}")
+    if [ -z "$LINK" ]; then
+      why="GA_LINK_DIR has: $(ga_home_bad_chars "$GA_LINK_DIR")"
+    elif ! { [ -d "$base" ] || { mkdir -p "$base" && chmod 1777 "$base"; }; } 2>/dev/null; then
+      why="can't make $base"
+    elif ! { [ -O "$base" ] || [ -k "$base" ]; }; then
+      # someone else's folder, where they could swap the link
+      why="$base belongs to another user"
+    elif [ -L "$LINK" ]; then
+      # ours, pointing somewhere else (the home moved back and forth): point it here again.
+      # Another user's link is never followed.
+      if [ -z "$(find "$LINK" -maxdepth 0 -user "$(id -u)" 2>/dev/null)" ]; then
+        why="$LINK belongs to another user"
+      elif [ "$(readlink "$LINK")" != "$WE" ]; then
+        ln -sfn "$WE" "$LINK" 2>/dev/null && made=1 || why="can't point $LINK at it"
+      fi
+    elif [ -e "$LINK" ]; then
+      why="$LINK is in the way"
+    else
+      ln -s "$WE" "$LINK" 2>/dev/null && made=1 || why="can't make $LINK"
+    fi
+    if [ -n "$why" ]; then
+      ui_fail "Grey Area can't start" "its home folder has: $bad"
+      ui_note "$WE"
+      ui_note "Scripts that use the nb library can't load from a path with - % ( ) [ * + ? in it,"
+      ui_note "and norns' shell commands split paths at spaces. Grey Area runs such a folder"
+      ui_note "through a link from a clean one, but couldn't make it: $why."
+      ui_note "Pick another folder, for example:"
+      ui_note "  export GA_HOME=/Users/Shared/GreyArea   (add it to ~/.zshrc too)"
+      exit 1
+    fi
+    mkdir -p "$WE"   # (the link would dangle without it)
+    # said once, when the link is made
+    [ "$made" = 1 ] && ui_ok "Linked norns' home" "$LINK -> $WE (its path has: $bad)"
+    WE=$LINK ;;
+  *)
+    # the other commands find a running copy by the link's path
+    [ -n "$LINK" ] && [ -L "$LINK" ] && [ "$(readlink "$LINK")" = "$WE" ] && WE=$LINK ;;
+  esac
+fi
 
 # norns saves its state (the last script, the mix and reverb, the clock) only on SLEEP or
 # RESTART, and next time resumes the last script only if it was saved that way. matron has no
@@ -203,6 +247,13 @@ our_pids() {
   return 0
 }
 running() { for pid in $(our_pids); do alive "$pid" && return 0; done; return 1; }
+# the same, from this work dir's own processes only: jackd and SuperCollider can't be told apart
+# from another copy's, so status mustn't count them (it would report a copy with another work
+# dir as this one, half running)
+running_here() {
+  [ -f "$WE/pids" ] && for pid in $(cat "$WE/pids"); do alive "$pid" && return 0; done
+  pgrep -f "$WE/norns/$B/" > /dev/null 2>&1
+}
 
 # report: one line per part of a running Grey Area (JACK, crone, SuperCollider, matron, the face
 # page, maiden), ✓ running or ✗ not, then where to open it. start prints it once the boot is
@@ -210,7 +261,7 @@ running() { for pid in $(our_pids); do alive "$pid" && return 0; done; return 1;
 our_pid() { pgrep -f "$1" 2>/dev/null | head -1; }
 report() {
   st=0
-  L="$WE/logs"
+  L="$REAL_WE/logs"
   if [ -n "$(our_pid '^jackd -d dummy -r 48000 -p 128')" ]; then
     ui_ok "JACK" "silent (dummy driver)"
   elif [ -n "$(our_pid '^jackd -d coreaudio -r 48000 -p 128')" ]; then
@@ -244,7 +295,7 @@ report() {
   FACE_URL=""
   fpid=$(our_pid "face-server.py [0-9]* $N/grey-area/face")
   if [ -n "$fpid" ]; then
-    FACE_URL="http://127.0.0.1:$(ps -o args= -p "$fpid" | sed -n 's/.*face-server\.py \([0-9]*\) .*/\1/p')"
+    FACE_URL="http://127.0.0.1:$(ps -ww -o args= -p "$fpid" | sed -n 's/.*face-server\.py \([0-9]*\) .*/\1/p')"
     ui_ok "face" "$FACE_URL"
   elif [ "${GA_FACE_PORT:-5557}" = none ]; then
     ui_skip "face" "off (GA_FACE_PORT=none)"
@@ -288,7 +339,7 @@ port_holders() {
     awk '$1 != "COMMAND" { split($9, a, ":"); print a[length(a)], $2 }' | sort -un -k1,1 |
     while read -r port pid; do
       # this work dir's own processes all have it on their command line
-      case "$(ps -o args= -p "$pid" 2>/dev/null)" in *"$WE/"*) ;; *) echo "$port $pid" ;; esac
+      case "$(ps -ww -o args= -p "$pid" 2>/dev/null)" in *"$WE/"*|*"$REAL_WE/"*) ;; *) echo "$port $pid" ;; esac
     done
 }
 # prints the holders as lines under a ✗, and returns 1 when there are any
@@ -297,7 +348,7 @@ ports_in_use() {
   [ -z "$held" ] && return 0
   ui_fail "$1" "another copy of Grey Area, or another app, has its ports"
   printf '%s\n' "$held" | while read -r port pid; do
-    ui_note "port $port: pid $pid, $(ps -o args= -p "$pid" 2>/dev/null | cut -c1-110)"
+    ui_note "port $port: pid $pid, $(ps -ww -o args= -p "$pid" 2>/dev/null | cut -c1-110)"
   done
   ui_note "Stop that first (a Grey Area with another work dir: run-norns-mac.sh <its work dir> stop)."
   return 1
@@ -362,7 +413,7 @@ take_lock() {
   trap 'rm -rf "$LOCK"' EXIT
 }
 if [ "$CMD" = status ]; then
-  if ! running; then
+  if ! running_here; then
     ports_in_use "Not running here" || exit 3
     echo "Grey Area isn't running. Start it with: grey-area/run"
     exit 3
@@ -710,5 +761,6 @@ fi
 
 ui_run "Starting Grey Area" /dev/null boot_wait
 echo
+# 1 when a part didn't come up, for scripts that start it
 report
-exit 0
+exit $?
