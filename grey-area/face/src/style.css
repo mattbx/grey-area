@@ -44,7 +44,7 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 .controls .key.down .ring { opacity: 0.9; transition: none;
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--led) 55%, transparent)); }
 /* a knob: --act (0-1) rises with each detent and fades out after the last */
-.controls .enc .ring { opacity: calc(var(--act, 0) * 0.55);
+.controls .enc .ring { opacity: calc(var(--act, 0) * 0.30);
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--led) calc(var(--act, 0) * 45%), transparent)); }
 .controls .enc .trail { opacity: var(--act, 0);
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--led) calc(var(--act, 0) * 80%), transparent)); }

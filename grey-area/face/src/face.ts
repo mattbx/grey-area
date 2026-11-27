@@ -28,8 +28,8 @@ const PX_PER_DETENT_DRAG = 12; // pointer drag per encoder step
 const DEG_PER_DETENT = 15; // only for the marker on the knob
 // the turn mark, in the skin's own units (the black art is 1 unit per Figma px):
 // a rounded line, 3 wide by 12 tall, white at 10%
-const MARKER_W = 4;
-const MARKER_H = 12;
+const MARKER_W = 5;
+const MARKER_H = 15;
 
 /** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right. Exported for
  * the controls help (src/bar/controls-help.tsx), so they always match. */
