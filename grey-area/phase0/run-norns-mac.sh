@@ -58,6 +58,18 @@ ui_init
 case "${1:-}" in
   start|stop|restart|stop-nosave|restart-nosave|status|logs|sweep|devices|midi|build-face) set -- "" "$@" ;;
 esac
+# any other bare word that isn't a folder here is a mistyped command, not a new work dir:
+# "run-norns-mac.sh quit" once started a whole second home in ./quit, inside the clone. A new
+# work dir is still fine when it's given as a path (./name, ~/name, /tmp/name).
+case "${1:-}" in
+  ""|*/*) ;;
+  *) if [ ! -d "$1" ]; then
+       ui_fail "No command or folder \"$1\""
+       ui_note "commands: start stop restart status logs sweep devices midi"
+       ui_note "a new work folder needs a path, like ./$1"
+       exit 2
+     fi ;;
+esac
 # the default work dir (norns' home) is GA_WE, which paths.sh puts in GA_HOME
 WE_DEFAULT=0
 [ -z "${1:-}" ] && [ -z "${GA_WE:-}" ] && WE_DEFAULT=1

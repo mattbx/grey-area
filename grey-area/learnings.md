@@ -60,6 +60,9 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   first.** `run-norns-mac.sh restart` used to take "restart" as the work dir and start a second
   copy in ./restart, whose matron couldn't find its relative paths (so maiden had no REPL). A
   command on its own now means the default work dir, and a relative work dir is made absolute.
+  Any other bare word that isn't a folder is refused too: `run-norns-mac.sh quit` started a
+  whole norns home in ./quit inside the clone, and its logs and config (with home paths) were
+  nearly committed. A new work dir has to be given as a path (`./name`).
 
 ## SuperCollider and engines
 
