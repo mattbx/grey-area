@@ -5,7 +5,7 @@
 const HEADERS = { "X-Grey-Area": "1" };
 
 export interface Info {
-  /** the face server is there at all (dropping sound files) */
+  /** the face server is there at all (dropping sound files; a restart waits for it to go and come back) */
   audio: boolean;
   /** folders can be opened in Finder (macOS) */
   open: boolean;

@@ -95,7 +95,7 @@ void i2c_init(void) {
 }
 void i2c_deinit(void) {
 }
-// no headphone amp to set: the headphone gain param does nothing here
+// no headphone amp to set: the headphone gain param does nothing here yet (gain in software is planned)
 void i2c_hp(int level) {
     (void)level;
 }
