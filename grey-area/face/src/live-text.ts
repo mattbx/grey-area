@@ -13,7 +13,7 @@
 
 export interface Line {
   text: string;
-  /** "ok", "wait", "warn", "error" or "" (the CSS colours each) */
+  /** "ok", "wait", "off" (stopped), "warn", "error" or "" (the CSS colours each) */
   state: string;
 }
 

@@ -16,6 +16,14 @@ small API under /api/ for the page (grey-area/face/src/):
   GET  /api/status            {"audio": "stopped", "at": "HH:MM:SS"} once JACK has stopped on
                               its own (grey-area/mac/jack-watch.sh writes the status file),
                               else {"audio": "on"}; the page shows a banner from it (status.ts)
+  GET  /api/run/events        a live stream (server-sent events) that stays quiet until this
+                              server is stopped, then says why, once, as a "run" event:
+                              {"run": "stop"} or {"run": "restart"}, from what
+                              run-norns-mac.sh wrote to <work dir>/stopping (anything else is
+                              a stop). The grid and arc streams below send the same event, so
+                              the page opens this one only when it has neither (each open
+                              stream holds one of the browser's 6 connections to this server).
+                              The link line shows Stopped or Restarting from it (face.ts)
   POST /api/audio?name=FILE   the request body is a sound file; it is saved as
                               <user folder>/audio/FILE (never over an existing file: a
                               number is added) and the answer says where, and its sample
@@ -28,6 +36,8 @@ and for the control bar (grey-area/face/src/bar/):
   POST /api/restart           restarts Grey Area as run-norns-mac.sh restart does (saving
                               norns' state first), detached, since the restart stops this
                               server too; only when the run script started it (GA_RUN, GA_WE)
+  POST /api/quit              stops Grey Area as run-norns-mac.sh stop does (saving norns'
+                              state first), detached in the same way
   POST /api/mic?on=1|0        saves the microphone setting in <work dir>/settings/mic, which
                               the run script reads at start, then restarts Grey Area with it
                               (a plain restart keeps the run's GA_MIC)
@@ -59,14 +69,15 @@ and a custom header (X-Grey-Area) must be present, which a page on another origi
 add without a CORS preflight that this server never approves (it has no OPTIONS handler).
 File names are reduced to a plain name with a sound file extension, so nothing can be written
 outside the audio folder. The event streams are GETs, which a browser's EventSource can't add
-a header to; they only read the LEDs, and a page on another origin can't read them (no CORS
-headers), so they check the Host and Origin only.
+a header to; they only read the LEDs and why the server is going, and a page on another origin
+can't read them (no CORS headers), so they check the Host and Origin only.
 """
 import json
 import os
 import queue
 import re
 import select
+import signal
 import socket
 import struct
 import subprocess
@@ -302,11 +313,55 @@ class Virtuals:
                         v.dirty.set()
 
 
+class Lifecycle:
+    """The pages' streams (/api/run/events, and the grid's and arc's), told once why this
+    server is going. A stream's queue gets ("run", message) for it."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.watchers = []  # (queue, sent): sent is set once the page has been told
+
+    def watch(self, q=None):
+        w = (q or queue.Queue(), threading.Event())
+        with self.lock:
+            self.watchers.append(w)
+        return w
+
+    def unwatch(self, w):
+        with self.lock:
+            if w in self.watchers:
+                self.watchers.remove(w)
+        w[1].set()
+
+    def bye(self, why, wait=0.5):
+        """tell every page why, and wait (at most `wait` s) until each has been sent it"""
+        msg = json.dumps({"run": why})
+        with self.lock:
+            watchers = list(self.watchers)
+        for q, _ in watchers:
+            q.put(("run", msg))
+        end = time.monotonic() + wait
+        for _, sent in watchers:
+            sent.wait(max(0.0, end - time.monotonic()))
+
+
+def stop_reason():
+    """what run-norns-mac.sh's stop() wrote to <work dir>/stopping: "restart" when Grey Area
+    is coming back, else "stop" (and a stop it is when nothing was written: the server was
+    killed some other way, and nothing will start it again)"""
+    try:
+        with open(os.path.join(os.environ["GA_WE"], "stopping")) as f:
+            return "restart" if f.read().strip() == "restart" else "stop"
+    except (KeyError, OSError):
+        return "stop"
+
+
 class Handler(SimpleHTTPRequestHandler):
     user_dir = ""
     status_file = ""
     port = 0
     virtual = None  # Virtuals
+    lifecycle = None  # Lifecycle
 
     def end_headers(self):
         if not self.path.startswith("/api/"):
@@ -343,6 +398,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not self.api_allowed(need_header=False):
                 return self.reply(403, {"error": "not from the face page"})
             return self.virtual_events(url.path.split("/")[2])
+        if url.path == "/api/run/events":
+            if not self.api_allowed(need_header=False):
+                return self.reply(403, {"error": "not from the face page"})
+            return self.run_events()
         if url.path.startswith("/api/"):
             if not self.api_allowed():
                 return self.reply(403, {"error": "not from the face page"})
@@ -367,6 +426,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.save_audio(q.get("name", [""])[0])
         if url.path == "/api/open":
             return self.open_folder(q.get("what", [""])[0])
+        if url.path == "/api/quit":
+            if not can_restart():
+                return self.reply(503, {"error": "not started by run-norns-mac.sh"})
+            return self.run_detached("stop", "quit")
         if url.path in ("/api/restart", "/api/mic"):
             if not can_restart():
                 return self.reply(503, {"error": "not started by run-norns-mac.sh"})
@@ -407,18 +470,21 @@ class Handler(SimpleHTTPRequestHandler):
         return self.reply(404, {"error": "no such call"})
 
     def restart_grey_area(self, drop_mic=False):
-        # detached (a new session, none of our files), as grey-area/mac/bin/sudo does for the
-        # menu's RESTART: the restart stops this server, and must outlive it. A plain restart
-        # keeps this run's GA_MIC; after a mic change it goes without, so the setting just saved
-        # (<work dir>/settings/mic) applies
-        run, we = os.environ["GA_RUN"], os.environ["GA_WE"]
+        # A plain restart keeps this run's GA_MIC; after a mic change it goes without, so the
+        # setting just saved (<work dir>/settings/mic) applies
         env = {k: v for k, v in os.environ.items() if not (drop_mic and k == "GA_MIC")}
+        return self.run_detached("restart", "restarting", env)
+
+    def run_detached(self, cmd, answer, env=None):
+        # detached (a new session, none of our files), as grey-area/mac/bin/sudo does for the
+        # menu's RESTART and SLEEP: the restart or stop stops this server, and must outlive it
+        run, we = os.environ["GA_RUN"], os.environ["GA_WE"]
         with open(os.path.join(we, "logs", "lifecycle.log"), "a") as log:
-            log.write(f"grey-area: restart from the face's control bar ({self.path})\n")
+            log.write(f"grey-area: {cmd} from the face's control bar ({self.path})\n")
             log.flush()
-            subprocess.Popen([run, we, "restart"], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                             close_fds=True, start_new_session=True, env=env)
-        return self.reply(202, {"restarting": True})
+            subprocess.Popen([run, we, cmd], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             close_fds=True, start_new_session=True, env=env or dict(os.environ))
+        return self.reply(202, {answer: True})
 
     def has_virtual(self):
         return bool(self.virtual and self.virtual.available)
@@ -432,21 +498,59 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         q = v.watch()
+        # the same queue hears why this server is going (Lifecycle), so the page needs no
+        # stream of its own for that
+        w = self.lifecycle.watch(q)
         try:
             while True:
                 try:
                     msg = q.get(timeout=15)
-                    # several updates queued while a slow page caught up: only the newest matters
-                    while not q.empty():
+                    # several updates queued while a slow page caught up: only the newest
+                    # matters, but the goodbye is never skipped
+                    while not isinstance(msg, tuple) and not q.empty():
                         msg = q.get_nowait()
-                    self.wfile.write(f"data: {msg}\n\n".encode())
                 except queue.Empty:
                     self.wfile.write(b": still here\n\n")
+                    self.wfile.flush()
+                    continue
+                if isinstance(msg, tuple):
+                    self.wfile.write(f"event: run\ndata: {msg[1]}\n\n".encode())
+                    self.wfile.flush()
+                    return
+                self.wfile.write(f"data: {msg}\n\n".encode())
                 self.wfile.flush()
         except OSError:
             pass  # the page went away
         finally:
             v.unwatch(q)
+            self.lifecycle.unwatch(w)
+
+    def run_events(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        w = self.lifecycle.watch()
+        q, sent = w
+        try:
+            # the page's EventSource tries again a second after the server goes (its default
+            # is about 3 s), so a page left open finds the next start soon
+            self.wfile.write(b"retry: 1000\n\n")
+            self.wfile.flush()
+            while True:
+                try:
+                    msg = q.get(timeout=15)
+                except queue.Empty:
+                    self.wfile.write(b": still here\n\n")
+                    self.wfile.flush()
+                    continue
+                self.wfile.write(f"event: run\ndata: {msg[1]}\n\n".encode())
+                self.wfile.flush()
+                return
+        except OSError:
+            pass  # the page went away
+        finally:
+            self.lifecycle.unwatch(w)
 
     def audio_status(self):
         """What jack-watch.sh last wrote, or "on" when it has written nothing."""
@@ -519,6 +623,16 @@ def main():
     Handler.status_file = sys.argv[4] if len(sys.argv) == 5 else ""
     Handler.port = port
     Handler.virtual = Virtuals()
+    Handler.lifecycle = Lifecycle()
+
+    # run-norns-mac.sh's stop() ends this server with a SIGTERM, at the same moment as matron.
+    # The page then can't tell a stop from a restart on its own (both just drop the link), so
+    # first tell it which, then go
+    def on_term(signum, frame):
+        Handler.lifecycle.bye(stop_reason())
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, on_term)
 
     def handler(*a, **kw):
         return Handler(*a, directory=face_dir, **kw)

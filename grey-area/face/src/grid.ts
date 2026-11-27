@@ -11,6 +11,8 @@
 // size and shows the state (src/bar/). The size picked last is remembered in this browser and
 // turned on again when the page opens or Grey Area restarts.
 
+import { listenForEnding } from "./run-ending";
+
 const HEADERS = { "X-Grey-Area": "1" };
 const STORE = "ga-grid-size";
 const WIDTH: Record<number, number> = { 64: 380, 128: 760, 256: 600 }; // px at most; the window may be narrower
@@ -174,6 +176,7 @@ async function start() {
   }
   if (!info.grid) return;
   const es = new EventSource("/api/grid/events");
+  listenForEnding(es); // why Grey Area is going, when it goes (run-ending.ts)
   es.onmessage = (e) => {
     const s = JSON.parse(e.data);
     if (!restored) {

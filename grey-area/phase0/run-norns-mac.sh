@@ -398,8 +398,11 @@ wait_gone() {
 # ending has no command line left to match (on Linux jackd sits like that for a moment, a
 # zombie with its threads still closing the server), so a fresh search misses it.
 stop() {
-  # tells jack-watch.sh that this jackd is ending on purpose, so it doesn't report it
-  touch "$WE/stopping"
+  # tells jack-watch.sh that this jackd is ending on purpose, so it doesn't report it, and
+  # the face server why it is going, which it tells the page (face-server.py, /api/run/events):
+  # after a stop the link line says Stopped; after anything else (a restart, or a start over a
+  # running copy) it says Restarting
+  case "$CMD" in stop|stop-nosave) echo stop ;; *) echo restart ;; esac > "$WE/stopping"
   pids=$(our_pids | sort -un | tr '\n' ' ')
   for pid in $pids; do kill "$pid" 2>/dev/null; done
   if ! wait_gone 50 $pids; then

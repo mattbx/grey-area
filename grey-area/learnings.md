@@ -56,6 +56,18 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
 - **When you use `gum spin`, pass `--spinner.foreground ""`.** It colours the spinner pink by
   default, and our terminal output keeps colour for pass, warn and fail only. (setup PR)
 
+- **When the face page must tell a stop from a restart, have the run script say why before
+  it kills anything.** Both end matron and the face server at the same moment, so from the
+  page they look the same (the link drops and the server is gone), and the link line said
+  "Reconnecting" forever after a stop. Now stop() writes stop or restart to
+  `<work dir>/stopping`, and the face server reads it on SIGTERM and tells each page before it
+  exits (it waits at most 0.5 s for the pages to be sent it).
+- **When the face page needs something new from the face server, send it on a stream the page
+  already holds rather than open another.** Browsers allow 6 connections per host to an
+  HTTP/1 server and each open EventSource holds one: with the grid's, the arc's and a third
+  stream, two tabs would use all 6 and every other request (the bar, file drops, a reload)
+  would wait forever. The stop reason rides on the grid and arc streams for this reason.
+
 - **When you give a run-norns-mac.sh command, check the argument order: the work dir comes
   first.** `run-norns-mac.sh restart` used to take "restart" as the work dir and start a second
   copy in ./restart, whose matron couldn't find its relative paths (so maiden had no REPL). A
