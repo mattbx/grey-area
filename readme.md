@@ -74,6 +74,8 @@ Checked against a real norns running 2.9.4 with the kit in `grey-area/phase0/`:
 - **Lua timing:** looser than the device for now (see known issues).
 - **The face:** the art is a drawing of the 2022 black norns. The screen's glow is a guess until it's matched to photos of a real one.
 
+**What you see is the script.** The screen draws each script exactly as its author wrote it for norns, so blocky pixels or soft, blurry edges are how it looks on a real norns too, not something Grey Area adds. A 128 x 64 screen with 16 shades of grey is a tiny, tricky canvas, and most norns scripts are made by hand by people who love the instrument. That's a big part of their charm.
+
 A few stock norns bugs that only show on the Mac are fixed here. They're listed in `grey-area/upstream-bugs.md`.
 
 ## known issues
