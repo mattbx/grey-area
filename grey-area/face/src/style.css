@@ -6,6 +6,8 @@
   --ok: #7fbf7f;
   --wait: #d8b45a;
   --err: #e07070;
+  /* the LED colour: the virtual grid and arc, and the lights on the norns face's keys and knobs */
+  --led: #f4ecd8;
 }
 html, body { margin: 0; height: 100%; background: var(--bg); }
 /* the page's own type is set on main, not body, so the control bar's menus and tooltips
@@ -29,16 +31,40 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 .controls .hit { fill: transparent; cursor: pointer; }
 .controls .enc .hit { cursor: grab; }
 .controls .enc.active .hit { cursor: grabbing; }
-.controls .key.down .hit { fill: rgba(255, 255, 255, 0.1); stroke: rgba(255, 255, 255, 0.4); stroke-width: 2; }
 /* ?hits=1: show the hit areas, for checking a skin's skin.json against its art */
 .show-hits .controls .hit { fill: rgba(255, 60, 60, 0.25); stroke: rgba(255, 60, 60, 0.9); stroke-width: 2; }
 .controls .marker { fill: #fff; fill-opacity: 0.1; pointer-events: none; }
+/* LED-style light on the keys and knobs (face-lights.ts): a darker top, and a ring in the
+   dark gap round each control, off at rest */
+.controls .top { fill: #000; opacity: 0.3; pointer-events: none; }
+.controls .ring { fill: none; stroke: var(--led); opacity: 0; pointer-events: none; }
+.controls .trail { fill: none; stroke: var(--led); pointer-events: none; }
+/* a key: lit while held down (pressed or latched); off with a short fade */
+.controls .key .ring { transition: opacity 0.22s ease-out; }
+.controls .key.down .ring { opacity: 0.9; transition: none;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--led) 55%, transparent)); }
+/* a knob: --act (0-1) rises with each detent and fades out after the last */
+.controls .enc .ring { opacity: calc(var(--act, 0) * 0.55);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--led) calc(var(--act, 0) * 45%), transparent)); }
+.controls .enc .trail { opacity: var(--act, 0);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--led) calc(var(--act, 0) * 80%), transparent)); }
+/* waiting for matron: every ring breathes faintly; a ring that is lit wins */
+@keyframes ga-breathe { 0%, 100% { opacity: 0; } 50% { opacity: 0.16; } }
+.waiting .controls .key:not(.down) .ring { animation: ga-breathe 2.8s ease-in-out infinite; }
+.waiting .controls .enc .ring { animation: ga-breathe 2.8s ease-in-out infinite; }
+/* the screen's light on the panel round the glass, by how lit the screen is (--spill, 0-1) */
+.lights { pointer-events: none; }
+.lights .spill { opacity: calc(var(--spill, 0) * 0.22); transition: opacity 0.15s linear; }
+@media (prefers-reduced-motion: reduce) {
+  .controls .key .ring, .lights .spill { transition: none; }
+  .waiting .controls .ring { animation: none !important; }
+}
 [hidden] { display: none !important; }
 #grid-wrap { container-type: inline-size; }
 #grid { display: grid; grid-template-columns: repeat(var(--cols, 16), 1fr); gap: 1.1cqw;
   padding: 2.4cqw; border-radius: 1.6cqw; background: #0C0C0D; border: 1.5px solid #161618; box-sizing: border-box;
   aspect-ratio: var(--aspect, 2 / 1); user-select: none; -webkit-user-select: none; touch-action: none;
-  --key: #222225; --led: #f4ecd8; }
+  --key: #222225; }
 /* a soft glow round each lit LED, strength by the square of its light (--l, 0.12-1), so dim
    levels barely glow and full ones do, subtly; kept inside the gaps between keys, since a
    key's glow paints over the keys before it but under the ones after */
@@ -51,7 +77,7 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
    it); in cqw, as the grid's, so the arc keeps its shape at any width (devices.ts scales it) */
 #arc-wrap { container-type: inline-size; border: 1.5px solid #161618; border-radius: 10px; background: #0C0C0D; }
 #arc { display: block; margin: 2.4cqw; width: calc(100% - 4.8cqw); height: auto; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab;
-  --key: #222225; --led: #f4ecd8; }
+  --key: #222225; }
 #arc.turning { cursor: grabbing; }
 #arc .led { fill: color-mix(in srgb, var(--led) calc(var(--l, 0) * 100%), var(--key));
   filter: drop-shadow(0 0 1.6px color-mix(in srgb, var(--led) calc(var(--l, 0) * var(--l, 0) * 70%), transparent)); }
