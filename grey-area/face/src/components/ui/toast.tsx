@@ -191,13 +191,7 @@ function ToastList() {
         {/* Grey Area: the title is a heading inline before the description, on one line cut
             with an ellipsis; an optional note (data.note) is a muted second line. Hovering a
             line shows it whole. */}
-<<<<<<< HEAD
-        <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-          {/* each line is exactly 20 px (h-5), so every toast's height is a whole number of
-              pixels and the gaps in the spread-out stack come out even */}
-=======
         <div className="flex min-w-0 w-full flex-1 flex-col gap-1 text-xs">
->>>>>>> d3cbe70 (face: update toast text size from sm to xs for improved readability)
           <div
             className="h-5 truncate"
             title={
