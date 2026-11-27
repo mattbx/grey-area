@@ -16,7 +16,7 @@
 // The frame fades in and out with Animate UI's fade (only the fade, so reduced motion changes
 // nothing). The toasts move with shadcn's own CSS transitions (the ones the stack was designed
 // with), not Animate UI's: re-running the Animate UI CLI must leave toast.tsx out
-// (`animate all --exclude toast`). Under reduced motion they only fade.
+// (`animate all --exclude toast`). Under reduced motion they fade in and out without moving.
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { transition, useTempoTransition } from "@animate-ui/react/utils/motion";

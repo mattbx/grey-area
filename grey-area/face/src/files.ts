@@ -18,8 +18,10 @@ const RATE = 48000;
 const UPLOAD_TIMEOUT_MS = 60_000;
 
 /** the most toasts a drop shows one per file: Base UI's toast stack shows this many at once
- * (drop-notice.tsx passes it as the limit), so no file's toast slides out of sight unseen.
- * A bigger drop gets one toast that counts through the files instead. */
+ * (drop-notice.tsx passes it as the limit), so a drop never hides its own toasts. A second
+ * drop while the first is still up can push the first's out of the stack (Base UI hides the
+ * oldest past the limit while their timers run on). A bigger drop gets one toast that counts
+ * through the files instead. */
 export const PER_FILE_MAX = 3;
 
 /** what the page says about a drop: files dragged over the window, or how adding them went */

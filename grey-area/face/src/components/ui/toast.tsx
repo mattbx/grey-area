@@ -48,8 +48,8 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
         "data-expanded:data-ending-style:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))]",
         "data-expanded:data-ending-style:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))]",
         "data-expanded:data-ending-style:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-movement-y)-150%))]",
-        // Grey Area: under reduced motion the stack moves at once and toasts only fade
-        "motion-reduce:[transition:opacity_500ms]",
+        // Grey Area: under reduced motion the stack moves at once and toasts fade in and out
+        "motion-reduce:[transition:opacity_500ms] motion-reduce:data-starting-style:opacity-0 motion-reduce:data-ending-style:opacity-0",
         className
       )}
       {...props}
@@ -190,8 +190,11 @@ function ToastList() {
       <ToastContent>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <ToastTitle />
-          {/* Grey Area: long file names often have no spaces, so let them wrap anywhere */}
-          <ToastDescription className="wrap-anywhere" />
+          {/* Grey Area: one line, cut with an ellipsis; hovering it shows the whole text */}
+          <ToastDescription
+            className="truncate"
+            title={typeof toastItem.description === "string" ? toastItem.description : undefined}
+          />
         </div>
       </ToastContent>
     </Toast>
