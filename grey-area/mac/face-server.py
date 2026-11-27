@@ -17,10 +17,13 @@ small API under /api/ for the page (grey-area/face/src/):
                               its own (grey-area/mac/jack-watch.sh writes the status file),
                               else {"audio": "on"}; the page shows a banner from it (status.ts)
   GET  /api/run/events        a live stream (server-sent events) that stays quiet until this
-                              server is stopped, then says why, once: {"run": "stop"} or
-                              {"run": "restart"}, from what run-norns-mac.sh wrote to
-                              <work dir>/stopping (anything else is a stop). The link line
-                              shows Stopped or Restarting from it (face.ts)
+                              server is stopped, then says why, once, as a "run" event:
+                              {"run": "stop"} or {"run": "restart"}, from what
+                              run-norns-mac.sh wrote to <work dir>/stopping (anything else is
+                              a stop). The grid and arc streams below send the same event, so
+                              the page opens this one only when it has neither (each open
+                              stream holds one of the browser's 6 connections to this server).
+                              The link line shows Stopped or Restarting from it (face.ts)
   POST /api/audio?name=FILE   the request body is a sound file; it is saved as
                               <user folder>/audio/FILE (never over an existing file: a
                               number is added) and the answer says where, and its sample
@@ -311,14 +314,15 @@ class Virtuals:
 
 
 class Lifecycle:
-    """The pages watching /api/run/events, told once why this server is going."""
+    """The pages' streams (/api/run/events, and the grid's and arc's), told once why this
+    server is going. A stream's queue gets ("run", message) for it."""
 
     def __init__(self):
         self.lock = threading.Lock()
         self.watchers = []  # (queue, sent): sent is set once the page has been told
 
-    def watch(self):
-        w = (queue.Queue(), threading.Event())
+    def watch(self, q=None):
+        w = (q or queue.Queue(), threading.Event())
         with self.lock:
             self.watchers.append(w)
         return w
@@ -335,7 +339,7 @@ class Lifecycle:
         with self.lock:
             watchers = list(self.watchers)
         for q, _ in watchers:
-            q.put(msg)
+            q.put(("run", msg))
         end = time.monotonic() + wait
         for _, sent in watchers:
             sent.wait(max(0.0, end - time.monotonic()))
@@ -494,21 +498,32 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         q = v.watch()
+        # the same queue hears why this server is going (Lifecycle), so the page needs no
+        # stream of its own for that
+        w = self.lifecycle.watch(q)
         try:
             while True:
                 try:
                     msg = q.get(timeout=15)
-                    # several updates queued while a slow page caught up: only the newest matters
-                    while not q.empty():
+                    # several updates queued while a slow page caught up: only the newest
+                    # matters, but the goodbye is never skipped
+                    while not isinstance(msg, tuple) and not q.empty():
                         msg = q.get_nowait()
-                    self.wfile.write(f"data: {msg}\n\n".encode())
                 except queue.Empty:
                     self.wfile.write(b": still here\n\n")
+                    self.wfile.flush()
+                    continue
+                if isinstance(msg, tuple):
+                    self.wfile.write(f"event: run\ndata: {msg[1]}\n\n".encode())
+                    self.wfile.flush()
+                    return
+                self.wfile.write(f"data: {msg}\n\n".encode())
                 self.wfile.flush()
         except OSError:
             pass  # the page went away
         finally:
             v.unwatch(q)
+            self.lifecycle.unwatch(w)
 
     def run_events(self):
         self.send_response(200)
@@ -529,7 +544,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self.wfile.write(b": still here\n\n")
                     self.wfile.flush()
                     continue
-                self.wfile.write(f"data: {msg}\n\n".encode())
+                self.wfile.write(f"event: run\ndata: {msg[1]}\n\n".encode())
                 self.wfile.flush()
                 return
         except OSError:

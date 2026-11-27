@@ -187,16 +187,31 @@ export function ControlBar() {
   const [help, setHelp] = useHelp();
   const helpRoots = ["controls-help", "controls-help-below"].map((id) => document.getElementById(id));
 
-  // stopped (the link line says so, face.ts): restarting and the mic need a running Grey Area,
-  // so they wait. When it starts again (from the terminal), show the new run's settings
+  // stopped (the link line says so, face.ts), or quitting: restarting and the mic need a
+  // running Grey Area, so they wait. When it starts again (from the terminal), show the new
+  // run's settings, once its face server answers: it starts a moment after matron
   const [stopped, setStopped] = useState(false);
   useEffect(() => {
     let was = "";
-    return onLine("link", ({ state }) => {
+    let live = true;
+    const off = onLine("link", async ({ state }) => {
       setStopped(state === "off");
-      if (was === "off" && state === "ok") getInfo().then(setInfo);
+      const back = was === "off" && state === "ok";
       was = state;
+      if (!back) return;
+      for (let i = 0; i < 20 && live && was === "ok"; i++) {
+        const now = await getInfo();
+        if (now.audio) {
+          setInfo(now);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 500));
+      }
     });
+    return () => {
+      live = false;
+      off();
+    };
   }, []);
 
   useEffect(() => {
@@ -405,7 +420,11 @@ export function ControlBar() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             {/* the page then says Stopped (face.ts); grey-area/run starts it again */}
             {confirm?.quit && (
-              <AlertDialogAction variant="outline" onClick={() => post("/api/quit")}>
+              <AlertDialogAction
+                variant="outline"
+                // norns saves first, which takes a few seconds: nothing else to click meanwhile
+                onClick={async () => (await post("/api/quit")) && setStopped(true)}
+              >
                 Quit
               </AlertDialogAction>
             )}

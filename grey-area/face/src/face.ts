@@ -16,6 +16,7 @@ import { forPageUI } from "./keys";
 import { W, H, parseFrame, render, hexToLinear } from "./light";
 import { statusLine } from "./live-text";
 import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
+import { listenForEnding, onEnding, type Ending } from "./run-ending";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
@@ -311,9 +312,13 @@ function setStatus(text: string, state: string, hover = `${text} - matron at ${U
  * the retries, rather than flipping to "Connecting" and back every second */
 let retrying = false;
 
-/** why Grey Area went, when the run script said (watchRun): "stop" until the next start,
- * "restart" while it comes back, "" when it didn't say (matron alone went) */
-let ending: "" | "stop" | "restart" = "";
+/** why Grey Area went, when the run script said (run-ending.ts): "stop" until the next
+ * start, "restart" while it comes back, "" when it didn't say (matron alone went) */
+let ending: "" | Ending = "";
+/** a restart that hasn't come back in this long has failed somewhere (the terminal or
+ * lifecycle.log says where): the line goes back to Reconnecting rather than shimmer forever */
+const RESTART_MS = 60000;
+let restartTimer = 0;
 
 /** the line while the link is down: Stopped and Restarting say what the run script is doing;
  * otherwise matron went on its own, and the page keeps trying */
@@ -322,23 +327,30 @@ function showDown() {
   else setStatus(ending === "restart" ? "Restarting" : "Reconnecting", "wait");
 }
 
-/** the face server says why it is going, just before it goes (face-server.py, /api/run/events):
- * a stop and a restart both drop the link, so the page can't tell them apart by itself. The
- * stream comes back with the next start. Served by any other static server, the call answers
- * 404 and EventSource gives up, so the line says Reconnecting as before. */
-function watchRun() {
-  const events = new EventSource("/api/run/events");
-  events.onmessage = (ev) => {
-    try {
-      const run = JSON.parse(ev.data).run;
-      if (run !== "stop" && run !== "restart") return;
-      ending = run;
-      // the link may still be up for a moment: matron is stopped at the same time as the server
+onEnding((why) => {
+  ending = why;
+  clearTimeout(restartTimer);
+  if (why === "restart") {
+    restartTimer = window.setTimeout(() => {
+      ending = "";
       if (!(ws && ws.readyState === WebSocket.OPEN)) showDown();
-    } catch {
-      /* not ours */
-    }
-  };
+    }, RESTART_MS);
+  }
+  // the link may still be up for a moment: matron is stopped at the same time as the server
+  if (!(ws && ws.readyState === WebSocket.OPEN)) showDown();
+});
+
+/** the server says why it is going on the grid's and arc's streams; with no virtual grid or
+ * arc neither is open, so listen on a stream of its own (run-ending.ts). Served by any other
+ * static server /api/info doesn't answer, and the line says Reconnecting as before. */
+async function watchRun() {
+  try {
+    const r = await fetch("/api/info", { headers: { "X-Grey-Area": "1" }, cache: "no-store" });
+    if (!r.ok || (await r.json()).grid) return;
+  } catch {
+    return;
+  }
+  listenForEnding(new EventSource("/api/run/events"));
 }
 
 function connect(face: Face) {
@@ -351,6 +363,7 @@ function connect(face: Face) {
   ws.onopen = () => {
     retrying = false;
     ending = "";
+    clearTimeout(restartTimer);
     setStatus("Connected", "ok");
     // a key that was down when the link dropped never got its key up
     for (const n of stuck) send(`k ${n} 0`);
