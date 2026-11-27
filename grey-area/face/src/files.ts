@@ -2,7 +2,7 @@
 //
 // Drop sound files anywhere on the window and they are saved into your folder's audio/,
 // where norns' file browsers (TAPE, scripts) find them. While files are dragged over the
-// window a frame shows where they go, and a toast at the bottom right says how it went; the
+// window a frame shows where they go, and toasts at the bottom right say how it went; the
 // control bar's React code draws both (src/bar/drop-notice.tsx) from what this file reports
 // through onFiles. (Opening folders in Finder is in the control bar too.)
 // It goes through the run script's face server (grey-area/mac/face-server.py, /api/...).
@@ -17,18 +17,23 @@ const RATE = 48000;
 // an upload that hasn't answered by then has stalled: say so rather than spin for ever
 const UPLOAD_TIMEOUT_MS = 60_000;
 
+/** the most toasts a drop shows one per file: Base UI's toast stack shows this many at once
+ * (drop-notice.tsx passes it as the limit), so no file's toast slides out of sight unseen.
+ * A bigger drop gets one toast that counts through the files instead. */
+export const PER_FILE_MAX = 3;
+
 /** what the page says about a drop: files dragged over the window, or how adding them went */
 export type FilesEvent =
   | { kind: "drag"; on: boolean }
   | {
       kind: "notice";
-      /** one per drop: a later notice with the same id replaces the earlier one */
+      /** one per toast: a later notice with the same id replaces the earlier one */
       id: number;
-      /** "wait" while adding, "ok" all added, "warn" added with something to check,
+      /** "wait" while adding, "ok" added, "warn" added with something to check,
        * "error" nothing added */
       state: "wait" | "ok" | "warn" | "error";
       title: string;
-      /** the file names, or what to check */
+      /** the file name(s), or what to check */
       detail: string;
     };
 
@@ -59,38 +64,68 @@ const base = (path: string) => path.split("/").pop() || path;
 const some = (items: string[], sep: string) =>
   (items.length <= 3 ? items : [...items.slice(0, 2), `${items.length - 2} more`]).join(sep);
 
-let drops = 0;
+let notices = 0;
+
+/** sends one file to audio/; says what it was saved as, and anything to check */
+async function upload(f: File): Promise<{ name?: string; check?: string }> {
+  try {
+    const res = await api(`/api/audio?name=${encodeURIComponent(f.name)}`, {
+      method: "POST",
+      body: f,
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
+    const name = base(res.saved);
+    if (res.rate && res.rate !== RATE) return { name, check: `${name}: ${res.rate / 1000} kHz, may play off-speed; use 48 kHz` };
+    return { name };
+  } catch (err) {
+    const e = err as Error;
+    return { check: `${f.name}: ${e.name === "TimeoutError" ? "no answer" : e.message}` };
+  }
+}
 
 async function add(files: File[]) {
-  const id = ++drops;
-  const say = (state: "wait" | "ok" | "warn" | "error", title: string, detail: string) =>
-    emit({ kind: "notice", id, state, title, detail });
+  const notice = () => {
+    const id = ++notices;
+    return (state: "wait" | "ok" | "warn" | "error", title: string, detail: string) =>
+      emit({ kind: "notice", id, state, title, detail });
+  };
   const sounds = files.filter((f) => SOUND.test(f.name));
   const skipped = files.filter((f) => !SOUND.test(f.name));
   if (sounds.length === 0) {
-    say("error", "Not added", "Sound files only (wav, aiff, flac, ogg)");
+    notice()("error", "Not added", "Sound files only (wav, aiff, flac, ogg)");
     return;
   }
+  const skippedNote =
+    skipped.length === 1 ? `${skipped[0].name} isn't a sound file`
+    : skipped.length > 1 ? `${skipped.length} files aren't sound files`
+    : "";
+
+  // a few files: a toast each, added one after another as each upload starts, so they stack
+  // with the earliest behind. Files that aren't sound files share one toast, first.
+  if (sounds.length + (skippedNote ? 1 : 0) <= PER_FILE_MAX) {
+    if (skippedNote) notice()("error", "Not added", skippedNote);
+    for (const f of sounds) {
+      const say = notice();
+      say("wait", "Adding", f.name);
+      const { name, check } = await upload(f);
+      if (!name) say("error", "Not added", check!);
+      else if (check) say("warn", "Added to audio", check);
+      else say("ok", "Added to audio", name);
+    }
+    return;
+  }
+
+  // more: one toast that counts through them, then says how it went
+  const say = notice();
   const added: string[] = [];
   const checks: string[] = [];
   for (const [i, f] of sounds.entries()) {
-    say("wait", sounds.length === 1 ? "Adding" : `Adding ${i + 1} of ${sounds.length}`, f.name);
-    try {
-      const res = await api(`/api/audio?name=${encodeURIComponent(f.name)}`, {
-        method: "POST",
-        body: f,
-        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
-      });
-      const name = base(res.saved);
-      added.push(name);
-      if (res.rate && res.rate !== RATE) checks.push(`${name}: ${res.rate / 1000} kHz, may play off-speed; use 48 kHz`);
-    } catch (err) {
-      const e = err as Error;
-      checks.push(`${f.name}: ${e.name === "TimeoutError" ? "no answer" : e.message}`);
-    }
+    say("wait", `Adding ${i + 1} of ${sounds.length}`, f.name);
+    const { name, check } = await upload(f);
+    if (name) added.push(name);
+    if (check) checks.push(check);
   }
-  if (skipped.length === 1) checks.push(`${skipped[0].name} isn't a sound file`);
-  else if (skipped.length > 1) checks.push(`${skipped.length} files aren't sound files`);
+  if (skippedNote) checks.push(skippedNote);
 
   if (added.length === 0) {
     say("error", "Not added", some(checks, " · "));
@@ -99,9 +134,7 @@ async function add(files: File[]) {
   const title =
     added.length < files.length
       ? `Added ${added.length} of ${files.length} to audio`
-      : added.length === 1
-        ? "Added to audio"
-        : `Added ${added.length} files to audio`;
+      : `Added ${added.length} files to audio`;
   if (checks.length) say("warn", title, some(checks, " · "));
   else say("ok", title, some(added, ", "));
 }
