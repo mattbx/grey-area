@@ -33,7 +33,7 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 .controls .enc.active .hit { cursor: grabbing; }
 /* ?hits=1: show the hit areas, for checking a skin's skin.json against its art */
 .show-hits .controls .hit { fill: rgba(255, 60, 60, 0.25); stroke: rgba(255, 60, 60, 0.9); stroke-width: 2; }
-.controls .marker { fill: #fff; fill-opacity: 0.1; pointer-events: none; }
+.controls .marker { fill: var(--led); fill-opacity: 1.0; pointer-events: none; }
 /* LED-style light on the keys and knobs (face-lights.ts): a darker top, and a ring in the
    dark gap round each control, off at rest */
 .controls .top { fill: #000; opacity: 0.3; pointer-events: none; }
