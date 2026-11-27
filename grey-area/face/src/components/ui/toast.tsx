@@ -192,8 +192,10 @@ function ToastList() {
             with an ellipsis; an optional note (data.note) is a muted second line. Hovering a
             line shows it whole. */}
         <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+          {/* each line is exactly 20 px (h-5), so every toast's height is a whole number of
+              pixels and the gaps in the spread-out stack come out even */}
           <div
-            className="truncate"
+            className="h-5 truncate"
             title={
               typeof toastItem.description === "string"
                 ? [typeof toastItem.title === "string" ? toastItem.title : "", toastItem.description].join(" ").trim()
@@ -204,7 +206,7 @@ function ToastList() {
             <ToastDescription render={<span />} className="text-popover-foreground" />
           </div>
           {toastItem.data?.note && (
-            <div className="truncate text-muted-foreground" title={toastItem.data.note}>
+            <div className="h-5 truncate text-muted-foreground" title={toastItem.data.note}>
               {toastItem.data.note}
             </div>
           )}

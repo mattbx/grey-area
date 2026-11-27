@@ -71,6 +71,21 @@ const some = (items: string[], sep: string) =>
 
 let notices = 0;
 
+/** the least time between one file's toast and the next, so a drop's toasts come in one after
+ * another even when the uploads are instant (on the Mac they are: the server is local), and
+ * the least time a file's "Adding:" shows. Holding back a little reads better than toasts that
+ * all land at once. The cloud recording Matt liked had 350 ms uploads; Base UI's slide in
+ * takes 500 ms. */
+const STAGGER_MS = 350;
+let lastToastAt = 0;
+
+/** waits until the next toast may show */
+async function stagger() {
+  const wait = lastToastAt + STAGGER_MS - performance.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastToastAt = performance.now();
+}
+
 /** sends one file to audio/; says what it was saved as and its sample rate, or why it failed */
 async function upload(f: File): Promise<{ name?: string; rate?: number; error?: string }> {
   try {
@@ -109,11 +124,18 @@ async function add(files: File[]) {
   // a few files: a toast each, added one after another as each upload starts, so they stack
   // with the earliest behind. Files that aren't sound files share one toast, first.
   if (sounds.length + (skippedNote ? 1 : 0) <= PER_FILE_MAX) {
-    if (skippedNote) notice()("error", "Failed:", skippedNote);
+    if (skippedNote) {
+      await stagger();
+      notice()("error", "Failed:", skippedNote);
+    }
     for (const f of sounds) {
+      await stagger();
       const say = notice();
       say("wait", "Adding:", f.name);
       const { name, rate, error } = await upload(f);
+      // and "Adding:" shows for at least as long, rather than flash past
+      const shown = performance.now() - lastToastAt;
+      if (shown < STAGGER_MS) await new Promise((r) => setTimeout(r, STAGGER_MS - shown));
       if (!name) say("error", "Failed:", f.name, error);
       else if (rate) say("warn", "Added:", name, rateNote(rate));
       else say("ok", "Added:", name);
