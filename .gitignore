@@ -43,6 +43,6 @@ maiden-repl/maiden-repl
 .DS_Store
 ._.DS_Store
 
-# emulator port: extra waf out dirs (build-portable, ...)
+# grey-area: extra waf out dirs (build-portable, ...)
 build-*/
 __pycache__/

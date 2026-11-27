@@ -1,5 +1,5 @@
 /*
- * face_link.c - see face_link.h (emulator port, not in monome's code)
+ * face_link.c - see face_link.h (Grey Area, not in monome's code)
  *
  * Frame message (binary, 8214 bytes):
  *   0      'F'

@@ -1,6 +1,6 @@
 /*
  * timing_thread.h - scheduling for matron's timing threads
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * Call timing_thread_setup("name") at the top of a thread that wakes on a
  * schedule (metros, the internal clock, the clock scheduler, the screen

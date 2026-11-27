@@ -1,6 +1,6 @@
 /*
  * monome_shim.c - grids and arcs through serialosc, beside libmonome's serial path
- * (emulator port, not in monome's code; see monome_shim.h for why)
+ * (Grey Area, not in monome's code; see monome_shim.h for why)
  *
  * serialosc's protocol, as its source answers it (serialosc-device/osc/sys_methods.c and
  * mext_methods.c): /sys/info si -> /sys/id s, /sys/size ii (cols rows; 0 0 for an arc),
@@ -22,7 +22,7 @@
 #include <time.h>
 
 #define SERIALOSC_PORT "12002"
-// Grey Area's own virtual devices (the face window's grid, grey-area/mac/face-server.py)
+// Grey Area's own virtual devices (the face page's grid and arc, grey-area/mac/face-server.py)
 // answer the same /serialosc/list here, so they can run beside a real serialosc
 #define GA_DEVICES_PORT "12012"
 #define INFO_TIMEOUT_MS 1000

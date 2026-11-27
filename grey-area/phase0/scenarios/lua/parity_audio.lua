@@ -1,4 +1,4 @@
--- parity_audio: audio and timing probes for the norns emulator, phase 0
+-- parity_audio: audio and timing probes for Grey Area's parity kit (phase 0)
 --
 -- Uploaded by parity.py to dust/code/parity/parity_audio.lua and loaded as a
 -- script, so engine and softcut work as they do for any script. The scenario

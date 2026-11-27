@@ -1,6 +1,6 @@
 /*
  * serial_scan_common.c - shared by the serial scanners
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  */
 #include <string.h>
 

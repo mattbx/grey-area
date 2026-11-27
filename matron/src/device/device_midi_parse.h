@@ -1,7 +1,7 @@
 /*
  * device_midi_parse.h - MIDI byte stream to norns MIDI events
  *
- * Moved out of device_midi.c unchanged (emulator port), so the ALSA driver and
+ * Moved out of device_midi.c unchanged (grey-area), so the ALSA driver and
  * the portable drivers share the exact same parsing: running status, sysex in
  * 3-byte chunks, real-time bytes to the MIDI clock.
  */

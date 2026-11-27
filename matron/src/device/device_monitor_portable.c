@@ -1,6 +1,6 @@
 /*
  * device_monitor_portable.c - device hotplug without udev
- * (emulator port, not in monome's code; the device's version is
+ * (Grey Area, not in monome's code; the device's version is
  * device_monitor.c)
  *
  * Polls twice a second: USB serial ports (platform/serial_scan.h) and MIDI
@@ -12,8 +12,8 @@
  * matron reaches it through serialosc and leaves its serial port alone, because serialosc
  * already has that port open and libmonome doesn't lock it (both reading it splits the
  * grid's bytes). With serialosc not running, grids are opened directly, as on the device.
- * GA_SERIALOSC=off never uses serialosc. Grey Area's own virtual devices (the face window's
- * grid) answer the same list on another port and are always asked for.
+ * GA_SERIALOSC=off never uses serialosc. Grey Area's own virtual devices (the face page's
+ * grid and arc) answer the same list on another port and are always asked for.
  *
  * Order matches the device: dev_monitor_init() starts the thread, but it
  * waits until main() has called dev_monitor_scan() once, which adds whatever

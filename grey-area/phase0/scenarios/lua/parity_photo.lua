@@ -1,5 +1,5 @@
 -- parity_photo: a still test pattern for photographing the norns screen
--- (display model for the emulator's device face). Loaded by
+-- (to calibrate the face page's screen model, grey-area/face/src/light.ts). Loaded by
 -- scenarios/photo.json and left on screen; press K1 for the menu as usual.
 
 function init()

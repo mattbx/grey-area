@@ -1,5 +1,5 @@
 /*
- * psleep.h - portable sleeps for matron (emulator port, not in monome's code)
+ * psleep.h - portable sleeps for matron (Grey Area, not in monome's code)
  *
  * matron sleeps with clock_nanosleep(CLOCK_MONOTONIC, ...), which Darwin
  * doesn't have. These two calls keep the same meaning everywhere:

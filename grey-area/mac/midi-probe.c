@@ -9,7 +9,7 @@
  *
  *   midi-probe [endpoint name]        (default "norns virtual")
  *
- * `run-norns-mac.sh midi` builds it into <work dir>/bin and runs both. By hand:
+ * `grey-area/run midi` builds it into <work dir>/bin and runs both. By hand:
  *   cc -O2 -Wno-deprecated-declarations -o midi-probe grey-area/mac/midi-probe.c \
  *     -framework CoreMIDI -framework CoreFoundation
  *

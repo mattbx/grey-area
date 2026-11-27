@@ -7,7 +7,7 @@
 #if !defined(NORNS_PORTABLE)
 #include <libevdev/libevdev.h>
 #else
-struct libevdev; // HID input comes later in the emulator (GameController / IOHID)
+struct libevdev; // grey-area: no HID input in portable builds yet (device_hid_portable.c)
 #endif
 
 #define DEV_GUID_LEN 33

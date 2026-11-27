@@ -9,9 +9,9 @@
 //
 // The order is changed by dragging a block's grab spot (its top-right corner), or with the arrow
 // keys on a focused spot (src/bar/device-handles.tsx draws the spots and calls startDrag, moveBy
-// and resetOrder). It
-// is saved in this browser as { order: [...] }, an object so a later "drag anywhere" can keep
-// positions beside it. The controls help lists the devices in the same order (onDevices).
+// and resetOrder). It is saved in this browser as { order: [...] }, an object so a later "drag
+// anywhere" can keep positions beside it. The controls help lists the devices in the same
+// order (onDevices).
 //
 // Plain TypeScript, like the face, the grid and the arc: the page lays out without React, and
 // the screen's 128 x 64 canvas is only moved and scaled as a whole, never redrawn here.

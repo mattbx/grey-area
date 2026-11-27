@@ -7,7 +7,7 @@
 Answers /serialosc/list on UDP 12002 (like serialosc) with one device on its own port, and
 answers that device's /sys/info, /sys/port, /sys/host, /sys/prefix and /sys/rotation the way
 serialosc-device does (serialosc's osc/sys_methods.c; the device is serialosc_device.py, which
-the face window's virtual grid uses too). Prints every LED and ring message it gets, one line
+the face page's virtual grid and arc use too). Prints every LED and ring message it gets, one line
 each. Commands on stdin send to whoever claimed it last (/sys/port):
 
   key X Y S        a grid key (S 1 down, 0 up)

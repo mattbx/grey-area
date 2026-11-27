@@ -4,11 +4,12 @@
 # sclang (which boots scsynth on JACK) inside ws-wrapper on port 5556 if SuperCollider is
 # installed in the deps prefix, then matron inside ws-wrapper on port 5555, both as on the
 # device but bound to localhost only.
-# No Xvfb, no SDL window: the face window (grey-area/face, built into grey-area/face/dist) is
+# No Xvfb, no SDL window: the face page (grey-area/face, built into grey-area/face/dist) is
 # served on http://127.0.0.1:5557 and talks to matron on ws://127.0.0.1:5558 (GA_FACE_PORT moves
 # the page, GA_FACE_PORT=none skips it). start and restart build the page first when dist/ is
-# missing or older than its sources, which needs Node.js 22.12+ and pnpm. maiden, if built (grey-area/mac/build-maiden.sh), is on http://127.0.0.1:5559
-# (GA_MAIDEN_PORT moves it, none skips it).
+# missing or older than its sources, which needs Node.js 22.12+ and pnpm. maiden, if built
+# (grey-area/mac/build-maiden.sh), is on http://127.0.0.1:5559 (GA_MAIDEN_PORT moves it, none
+# skips it).
 #
 # The short way to run this is grey-area/run (start, stop, restart, status, logs...), and
 # grey-area/mac/setup.sh builds everything it needs.
@@ -33,9 +34,10 @@
 # The work dir (default GA_WE, ~/Library/GreyArea/we: grey-area/mac/paths.sh) becomes HOME,
 # with a link norns -> this clone. One with - % ( ) [ * + ? or a space in its path is run
 # through a clean link to it (/Users/Shared/GreyArea/<uid>_<n>, GA_LINK_DIR), which becomes HOME
-# instead; start refuses only if it can't make the link. A work dir left in grey-area-deps/we next to the clone by an earlier
-# version is moved there at the next start. Logs go to <work dir>/logs; each start moves the
-# last run's into <work dir>/logs/previous, so a restart doesn't wipe what led up to it.
+# instead; start refuses only if it can't make the link. A work dir left in grey-area-deps/we
+# next to the clone by an earlier version is moved there at the next start. Logs go to
+# <work dir>/logs; each start moves the last run's into <work dir>/logs/previous, so a restart
+# doesn't wipe what led up to it.
 # start waits up to GA_BOOT_WAIT seconds (40) for matron to report how its startup went, then
 # prints a line per part as status does.
 # Your files live in the user folder, ~/Documents/Grey Area (GA_USER_DIR moves it): it is
@@ -550,7 +552,8 @@ if [ ! -d "$U/audio/common" ]; then
   rm -f "$tgz"
 fi
 
-# Grey Area's own sound check (SELECT > GREY-AREA-HELLO), copied fresh each boot; its own folder, so nothing of yours is touched
+# Grey Area's own sound check (SELECT > GREY-AREA-HELLO), copied fresh each boot into its own
+# folder, so nothing of yours is touched
 rm -rf "$U/code/grey-area-hello"
 cp -R "$N/grey-area/scripts/hello" "$U/code/grey-area-hello"
 # no screen or input io: the default matronrc adds the device's GPIO keys and encoders, which

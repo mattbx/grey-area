@@ -1,6 +1,6 @@
 /*
  * midi_backend_coremidi.c - MIDI on macOS through CoreMIDI
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * The CoreMIDI client lives on its own thread with a run loop, because
  * CoreMIDI delivers its notifications (devices appearing and going) through

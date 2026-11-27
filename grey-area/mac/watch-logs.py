@@ -3,7 +3,7 @@
 
   watch-logs.py LOGS_DIR [--errors] [--all]
 
-run-norns-mac.sh "" logs runs it on <work dir>/logs. Each line is labelled with the log it
+grey-area/run logs runs it on <work dir>/logs. Each line is labelled with the log it
 came from (matron, sclang, crone, jack, maiden, face, lifecycle). Lines that look like
 errors are red and warnings yellow; --errors shows only those. It starts at the end of each
 log (--all starts at the top) and keeps following across restarts: a log that is started

@@ -22,17 +22,15 @@
 // fine. The event's own pixels count towards the speed it is scaled by.
 //
 // A trackpad flick's momentum tail slows through the ramp too, so a flick coasts a little less
-// far than before (the fast part of it is unchanged).
+// far than it would without fine control (its fast part is unchanged).
 //
 // SLOW, FAST and TAU_MS are tuned from real deltas (?wheel=1 shows them). On a MacBook trackpad
 // (2026-11-25): a slow creep read 13-81 px/s, an everyday turn peaked near 800, a fast swipe near
-// 2200. FAST was briefly 1000, because at 1500 that swipe turned only 75% as far as before (495
-// ticks from 658 px), but after two days' use a flick at 1000 ran away too easily, so it is back
-// at 1500 (2026-11-27). A flick now coasts a little less far than it did before fine control.
+// 2200. FAST = 1000 was tried and made flicks run away too easily.
 // No DOM here, so wheel-accel.test.ts can check it with plain numbers.
 
 export const SLOW = 150; // px/s: at or below this the gain is `fine`
-export const FAST = 1500; // px/s: at or above this the gain is 1 (1000 made flicks run away)
+export const FAST = 1500; // px/s: at or above this the gain is 1
 export const TAU_MS = 50; // how quickly the running rate forgets earlier events
 export const DT_MIN_MS = 8; // the shortest gap the per-event rate believes
 export const ALT_GAIN = 0.1; // holding Alt (Option) scales a turn down this much more

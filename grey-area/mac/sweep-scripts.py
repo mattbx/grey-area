@@ -3,7 +3,7 @@
 
   sweep-scripts.py WORK_DIR RUN_SCRIPT [NAME ...]
 
-run-norns-mac.sh "" sweep runs it with Grey Area running. NAME limits it to those script
+grey-area/run sweep runs it with Grey Area running. NAME limits it to those script
 folders (code/NAME). For each script it loads it through matron's REPL, waits for its engine,
 then lets it run a moment, and collects what matron and sclang reported meanwhile:
 

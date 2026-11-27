@@ -1,6 +1,6 @@
 /*
  * device_hid_portable.c - HID devices in portable builds
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * The device reads keyboards and gamepads through evdev. Portable builds have
  * no HID source yet, so nothing is ever added; dev_hid_init refuses if called.
