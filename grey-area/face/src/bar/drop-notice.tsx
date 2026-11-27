@@ -53,7 +53,23 @@ export function DropNotice() {
             description: e.detail,
             timeout: 0,
           });
-        else toast.add({ id, type, title: e.title, description: e.detail, timeout: TIMEOUT_MS });
+        // a note about the file (its sample rate, why it failed) gets a line of its own under
+        // the name; each line is cut to fit, and hovering one shows it whole
+        else
+          toast.add({
+            id,
+            type,
+            title: e.title,
+            description: e.note ? (
+              <>
+                <span className="block truncate" title={e.detail}>{e.detail}</span>
+                <span className="block truncate" title={e.note}>{e.note}</span>
+              </>
+            ) : (
+              e.detail
+            ),
+            timeout: TIMEOUT_MS,
+          });
       }),
     [],
   );

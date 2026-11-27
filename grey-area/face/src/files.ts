@@ -37,6 +37,8 @@ export type FilesEvent =
       title: string;
       /** the file name(s), or what to check */
       detail: string;
+      /** a second line: what to check about that one file (a sample rate, why it failed) */
+      note?: string;
     };
 
 type Listener = (e: FilesEvent) => void;
@@ -68,7 +70,8 @@ const some = (items: string[], sep: string) =>
 
 let notices = 0;
 
-/** sends one file to audio/; says what it was saved as, and anything to check */
+/** sends one file to audio/; says what it was saved as (none if it failed) and anything to
+ * check about it */
 async function upload(f: File): Promise<{ name?: string; check?: string }> {
   try {
     const res = await api(`/api/audio?name=${encodeURIComponent(f.name)}`, {
@@ -77,19 +80,19 @@ async function upload(f: File): Promise<{ name?: string; check?: string }> {
       signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
     });
     const name = base(res.saved);
-    if (res.rate && res.rate !== RATE) return { name, check: `${name}: ${res.rate / 1000} kHz, may play off-speed; use 48 kHz` };
+    if (res.rate && res.rate !== RATE) return { name, check: `${res.rate / 1000} kHz, may play off-speed; use 48 kHz` };
     return { name };
   } catch (err) {
     const e = err as Error;
-    return { check: `${f.name}: ${e.name === "TimeoutError" ? "no answer" : e.message}` };
+    return { check: e.name === "TimeoutError" ? "no answer" : e.message };
   }
 }
 
 async function add(files: File[]) {
   const notice = () => {
     const id = ++notices;
-    return (state: "wait" | "ok" | "warn" | "error", title: string, detail: string) =>
-      emit({ kind: "notice", id, state, title, detail });
+    return (state: "wait" | "ok" | "warn" | "error", title: string, detail: string, note?: string) =>
+      emit({ kind: "notice", id, state, title, detail, note });
   };
   const sounds = files.filter((f) => SOUND.test(f.name));
   const skipped = files.filter((f) => !SOUND.test(f.name));
@@ -110,8 +113,8 @@ async function add(files: File[]) {
       const say = notice();
       say("wait", "Adding", f.name);
       const { name, check } = await upload(f);
-      if (!name) say("error", "Not added", check!);
-      else if (check) say("warn", "Added to audio", check);
+      if (!name) say("error", "Not added", f.name, check);
+      else if (check) say("warn", "Added to audio", name, check);
       else say("ok", "Added to audio", name);
     }
     return;
@@ -125,7 +128,7 @@ async function add(files: File[]) {
     say("wait", `Adding ${i + 1} of ${sounds.length}`, f.name);
     const { name, check } = await upload(f);
     if (name) added.push(name);
-    if (check) checks.push(check);
+    if (check) checks.push(`${name ?? f.name}: ${check}`);
   }
   if (skippedNote) checks.push(skippedNote);
 
