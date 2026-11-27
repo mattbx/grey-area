@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Serve the face window, plus the two things a web page can't do on its own.
+"""Serve the face page, plus what a web page can't do on its own: save files, open Finder,
+restart Grey Area, and be the virtual grid and arc.
 
 run-norns-mac.sh runs it in place of `python3 -m http.server`:
 
   face-server.py <port> <face folder> <user folder> [audio status file]
 
 It serves the face folder (the built page, grey-area/face/dist) as static files, and adds a
-small API under /api/ for the page's files bar (grey-area/face/src/files.ts):
+small API under /api/ for the page (grey-area/face/src/):
 
-  GET  /api/info              {"audio": true, "open": true/false}
+  GET  /api/info              what works here: "audio" (this server is there), "open",
+                              "grid", "arc", "restart", "mic" ("on" or "off" for this run,
+                              null when there is no Mac audio to change) and "maiden" (its
+                              URL, or null when it isn't built)
   GET  /api/status            {"audio": "stopped", "at": "HH:MM:SS"} once JACK has stopped on
                               its own (grey-area/mac/jack-watch.sh writes the status file),
                               else {"audio": "on"}; the page shows a banner from it (status.ts)
@@ -16,11 +20,11 @@ small API under /api/ for the page's files bar (grey-area/face/src/files.ts):
                               <user folder>/audio/FILE (never over an existing file: a
                               number is added) and the answer says where, and its sample
                               rate when the header shows it
+
+and for the control bar (grey-area/face/src/bar/):
+
   POST /api/open?what=WHAT    opens the user folder (WHAT=folder), its audio folder
                               (audio) or tapes (tape) in Finder; macOS only
-
-and the page's control bar (grey-area/face/src/bar/):
-
   POST /api/restart           restarts Grey Area as run-norns-mac.sh restart does (saving
                               norns' state first), detached, since the restart stops this
                               server too; only when the run script started it (GA_RUN, GA_WE)
@@ -28,10 +32,7 @@ and the page's control bar (grey-area/face/src/bar/):
                               the run script reads at start, then restarts Grey Area with it
                               (a plain restart keeps the run's GA_MIC)
 
-/api/info also says "restart" (whether those two work), "mic" ("on" or "off" for this run,
-null when there is no Mac audio to change) and "maiden" (its URL, or null when it isn't built).
-
-and the face window's virtual grid and arc (grey-area/face/src/grid.ts, arc.ts):
+and the face page's virtual grid and arc (grey-area/face/src/grid.ts, arc.ts):
 
   GET  /api/grid/events       a live stream (server-sent events) of the grid: whether it is
                               on, its size and its LED level (0-15) per key, sent on change
@@ -55,11 +56,11 @@ send requests to 127.0.0.1, so the API answers only requests that come from the 
 itself: the Host must be 127.0.0.1 or localhost (a page on another name pointed at this
 Mac by DNS can't pass), an Origin, when the browser sends one, must be this server's own,
 and a custom header (X-Grey-Area) must be present, which a page on another origin can't
-add without a CORS preflight that this server never approves (it has no OPTIONS handler). File names are reduced to a plain name with a
-sound file extension, so nothing can be written outside the audio folder. The event
-streams are GETs, which a browser's EventSource can't add a header to; it only reads the LEDs,
-and a page on another origin can't read the stream (no CORS headers), so it checks the Host
-and Origin only.
+add without a CORS preflight that this server never approves (it has no OPTIONS handler).
+File names are reduced to a plain name with a sound file extension, so nothing can be written
+outside the audio folder. The event streams are GETs, which a browser's EventSource can't add
+a header to; they only read the LEDs, and a page on another origin can't read them (no CORS
+headers), so they check the Host and Origin only.
 """
 import json
 import os
@@ -133,14 +134,15 @@ def wav_rate(path):
     return None, None
 
 
-# ---- the virtual grid ----
+# ---- the virtual grid and arc ----
 
 VIRTUAL_PORT = 12012  # where matron asks for Grey Area's own devices
 VIRTUAL_ID = "virtual"  # matron shows them as "monome 128 virtual", "monome arc 4 virtual"
 GRID_SIZES = {64: (8, 8), 128: (16, 8), 256: (16, 16)}
 ARC_SIZES = (2, 4)  # encoders
-ARC_MAX_STEP = 8  # ticks per message to matron; a real arc reports small deltas, often
-# and some scripts act once per message, so a big turn from the page goes as several messages
+# a real arc reports small deltas, often, and some scripts act once per message, so a big turn
+# from the page goes to matron as several messages of at most this many ticks
+ARC_MAX_STEP = 8
 FRAME_S = 1 / 60  # LED updates to the page at most this often
 
 

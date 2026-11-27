@@ -1,6 +1,6 @@
 /*
  * midi_backend_none.c - portable builds with no system MIDI
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * No devices are ever found. The virtual port opens and swallows what is sent
  * to it, so scripts that send to it behave as on a norns with nothing

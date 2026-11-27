@@ -1,8 +1,8 @@
 -- lua/test/core/mods_test.lua
 -- grey-area: unit tests for the mods scan and the file browser's pushd on paths with '-' in
--- them (the Mac's default install sits under audio-apps/grey-area-deps). As Lua patterns those
--- paths matched nothing: the scan stopped norns' startup before any mod loaded, and pushd
--- crashed when the file browser reopened in the last folder.
+-- them (early Mac installs sat under grey-area-deps). As Lua patterns those paths matched
+-- nothing: the scan stopped norns' startup before any mod loaded, and pushd crashed when the
+-- file browser reopened in the last folder.
 
 local luaunit = require('lib/test/luaunit')
 

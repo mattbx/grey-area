@@ -52,7 +52,7 @@ int open_spi() {
 #endif
 
 #if defined(NORNS_PORTABLE)
-// no panel: remember what the commands set (emulator port)
+// grey-area: no panel, so remember what the commands set
 // data_len is an int here because va_start after a uint8_t is undefined (clang -Wvarargs)
 int ssd1322_write_command(uint8_t command, int data_len, ...) {
     va_list args;
@@ -390,7 +390,7 @@ void ssd1322_refresh() {
     }
 
 #else
-    // Portable fallback (emulator port, not in monome's code): the same maths as
+    // Portable fallback (Grey Area, not in monome's code): the same maths as
     // the NEON paths above, one pixel at a time. Each pixel is 4 bytes in memory
     // order B, G, R, A. vaddhn keeps the high byte of the 16-bit sum, and vsri by
     // 4 gives (v & 0xF0) | (v >> 4).

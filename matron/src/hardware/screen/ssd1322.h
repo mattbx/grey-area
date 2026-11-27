@@ -100,7 +100,7 @@ void ssd1322_set_refresh_rate(uint8_t hz);
 uint8_t *ssd1322_resize_buffer(size_t);
 
 #if defined(NORNS_PORTABLE)
-// Emulator port (not in monome's code): with no panel attached, the driver
+// Grey Area (not in monome's code): with no panel attached, the driver
 // keeps everything it would have sent, so a window can show what the OLED
 // shows. pixels: the 128x64 bytes as sent over SPI (4-bit level doubled into
 // both nibbles); the rest: the panel settings last written.

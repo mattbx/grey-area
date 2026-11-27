@@ -6,10 +6,11 @@
 //
 // Each device is a block, in the order the devices are on the page (devices.ts: norns, grid,
 // arc unless moved with their handles), top to bottom. Blocks stack up from the bottom, so a
-// device turned on last in the order comes in at the bottom and pushes the others up. That follows Animate UI's list recipe (skills/animate-ui, interactions/
-// list.md), with its motion tokens: a new block fades in and rises 8px; a block that goes
-// fades and shrinks a little in place while the others glide down to close the gap. Under
-// reduced motion only the fades are left (ReducedMotionConfig drops the rise and the glide).
+// device turned on last in the order comes in at the bottom and pushes the others up. That
+// follows Animate UI's list recipe, with its motion tokens: a new block fades in and rises 8px;
+// a block that goes fades and shrinks a little in place while the others glide down to close
+// the gap. Under reduced motion only the fades are left (ReducedMotionConfig drops the rise and
+// the glide).
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import {
   ReducedMotionConfig,

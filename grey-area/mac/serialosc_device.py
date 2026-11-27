@@ -1,6 +1,6 @@
 """One monome grid or arc speaking serialosc's device protocol over UDP (Grey Area, not monome's code).
 
-Used by the face window's virtual grid (face-server.py) and by fake-serialosc.py. It answers
+Used by the face page's virtual grid and arc (face-server.py) and by fake-serialosc.py. It answers
 what serialosc-device answers (serialosc's osc/sys_methods.c): /sys/info, /sys/port,
 /sys/host, /sys/prefix and /sys/rotation, keeps a grid's LEDs as levels 0-15, and sends keys
 and encoder moves to whoever claimed it last (/sys/port), as serialosc does.

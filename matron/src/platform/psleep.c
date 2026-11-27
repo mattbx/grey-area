@@ -1,5 +1,5 @@
 /*
- * psleep.c - see psleep.h (emulator port, not in monome's code)
+ * psleep.c - see psleep.h (Grey Area, not in monome's code)
  */
 #include <errno.h>
 #include <stdint.h>

@@ -11,7 +11,7 @@
 // since only one blocking request can be in flight at a time
 static union screen_results_data *results_data;
 // a binary semaphore from a mutex and a condition variable: sem_init() is not
-// implemented on Darwin (emulator port; same behaviour as the sem_t it replaces,
+// implemented on Darwin (grey-area; same behaviour as the sem_t it replaces,
 // whose count never exceeds 1 here because one request is in flight at a time)
 static pthread_mutex_t results_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t results_cond = PTHREAD_COND_INITIALIZER;

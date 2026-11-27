@@ -1,6 +1,6 @@
 /*
  * serial_scan.h - list USB serial ports with their USB strings
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * The device asks udev which tty is a grid, an arc or a crow, by the USB
  * manufacturer and product strings. Portable builds have no udev, so they

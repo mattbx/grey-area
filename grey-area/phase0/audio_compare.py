@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Analyse and compare audio runs of scenarios/audio.json (norns emulator, phase 0).
+"""Analyse and compare audio runs of scenarios/audio.json (Grey Area's parity kit, phase 0).
 
 Needs numpy (the run itself, parity.py, needs only the standard library).
 

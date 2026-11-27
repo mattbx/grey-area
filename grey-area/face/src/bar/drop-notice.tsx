@@ -2,8 +2,8 @@
 // does the adding and reports through onFiles):
 // - while files are dragged over the window, a dashed frame round the whole window, lightly
 //   tinted, with "Drop to add to audio" and an upload icon at its bottom right, in the page's
-//   text colour. It is fixed to the window, so it
-//   fits however tall the page grows with the grid and arc on.
+//   text colour. It is fixed to the window, so it fits however tall the page grows with the
+//   grid and arc on.
 // - how it went, as a shadcn toast (Sonner) at the bottom right, text only (no icons, no colour):
 //   a shimmering "Adding" while adding, as the link line does while it connects, then done, a
 //   warning (added, with something to check: a sample rate, a file left out) or an error

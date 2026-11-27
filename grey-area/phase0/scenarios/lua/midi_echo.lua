@@ -1,5 +1,5 @@
 -- Grey Area: echo norns' virtual MIDI port back to where it came from, for a loopback check.
--- `run-norns-mac.sh midi` runs it beside grey-area/mac/midi-probe.c; by hand:
+-- `grey-area/run midi` runs it beside grey-area/mac/midi-probe.c; by hand:
 --   python3 grey-area/mac/norns-lua.py --until "echo done" --timeout 30 \
 --     "dofile(_path.home..'/norns/grey-area/phase0/scenarios/lua/midi_echo.lua')"
 -- For ga_echo_seconds (default 15) every message that comes in on the "virtual" device

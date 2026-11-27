@@ -1,6 +1,6 @@
 /*
  * midi_backend.h - what a portable build needs from the system's MIDI
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * Two implementations: midi_backend_coremidi.c (macOS) and
  * midi_backend_none.c (any other portable build: no MIDI devices, and a

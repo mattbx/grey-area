@@ -1,7 +1,7 @@
 // The face page's build. `pnpm build` writes dist/, which face-server.py serves
 // (grey-area/phase0/run-norns-mac.sh builds it first when it is missing or older than
 // the sources). `pnpm dev` serves the page with live reload on http://localhost:5173,
-// passing /api/ on to a running face server, so the files bar, grid and arc work too.
+// passing /api/ on to a running face server, so dropping files, the grid and the arc work too.
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";

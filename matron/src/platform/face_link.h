@@ -1,5 +1,5 @@
 /*
- * face_link.h - the window's link to matron (emulator port, not in monome's code)
+ * face_link.h - the window's link to matron (Grey Area, not in monome's code)
  *
  * Portable builds only. A WebSocket on ws://127.0.0.1:5558 (GA_FACE_URL
  * overrides it, "none" turns it off; not 5556, which is sclang's REPL on the

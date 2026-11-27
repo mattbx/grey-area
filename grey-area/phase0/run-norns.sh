@@ -3,7 +3,7 @@
 # device), crone, sclang, then matron inside ws-wrapper on port 5555 as on the device.
 # Usage: [NORNS_BUILD=build-portable] run-norns.sh <work dir>    (stop with: pkill -f ws-wrapper; pkill sclang; pkill scsynth; pkill crone; pkill jackd)
 W=${1:?work dir}
-B=${NORNS_BUILD:-build}   # waf out dir in the norns tree: build-portable for the emulator port
+B=${NORNS_BUILD:-build}   # waf out dir in the norns tree: build-portable for the portable build
 WE=$W/we
 mkdir -p $WE/dust/code $WE/dust/audio $WE/dust/data $WE/.local/share/SuperCollider/Extensions $W/logs
 ln -sfn $W/norns $WE/norns

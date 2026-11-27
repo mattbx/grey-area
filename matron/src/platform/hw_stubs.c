@@ -1,6 +1,6 @@
 /*
  * hw_stubs.c - the norns hardware matron can't reach off the device
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * Replaces battery.c (fuel gauge in sysfs), stat.c (vcgencmd, /proc/stat, df),
  * and i2c.c (the codec and headphone amp on the I2C bus) in portable builds.
@@ -95,7 +95,7 @@ void i2c_init(void) {
 }
 void i2c_deinit(void) {
 }
-// headphone gain is done in software later (the emulator's output stage)
+// no headphone amp to set: the headphone gain param does nothing here
 void i2c_hp(int level) {
     (void)level;
 }

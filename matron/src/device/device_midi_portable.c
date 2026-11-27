@@ -1,6 +1,6 @@
 /*
  * device_midi_portable.c - MIDI devices in portable builds
- * (emulator port, not in monome's code; the device's version is device_midi.c)
+ * (Grey Area, not in monome's code; the device's version is device_midi.c)
  *
  * Same shape as the ALSA driver: one dev_midi per port, a reader thread per
  * port with input, the shared parser in device_midi_parse.h. The system side

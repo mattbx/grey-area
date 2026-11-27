@@ -16,7 +16,7 @@ struct dev_midi {
     snd_rawmidi_t *handle_in;
     snd_rawmidi_t *handle_out;
 #else
-    // emulator port: the backend (CoreMIDI, or none) writes incoming bytes to
+    // grey-area: the backend (CoreMIDI, or none) writes incoming bytes to
     // a pipe, and the device's reader thread parses them as on the device
     void *backend;
     int pipe_in[2];

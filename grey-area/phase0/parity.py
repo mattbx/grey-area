@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parity driver for the norns emulator project (phase 0).
+"""Parity driver for Grey Area (the phase 0 parity kit).
 
 Runs the same scripted scenario against a norns (the real device, or a build of
 the norns code elsewhere) through matron's websocket REPL, the one maiden uses,

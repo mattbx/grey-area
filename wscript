@@ -24,10 +24,10 @@ def options(opt):
     opt.load('compiler_c compiler_cxx waf_unit_test')
     opt.add_option('--desktop', action='store_true', default=False)
     opt.add_option('--release', action='store_true', default=False)
-    # emulator port: build without the Linux-only device layer (ALSA MIDI, udev,
+    # grey-area: build without the Linux-only device layer (ALSA MIDI, udev,
     # evdev, GPIO, SPI, I2C). On by default on macOS.
     opt.add_option('--portable', action='store_true', default=False)
-    # emulator port: use the nanosleep fallback in platform/psleep.c on any
+    # grey-area: use the nanosleep fallback in platform/psleep.c on any
     # system, to test the path non-Linux systems take
     opt.add_option('--psleep-fallback', action='store_true', default=False)
     opt.add_option('--enable-ableton-link', action='store_true', default=True)

@@ -1,6 +1,6 @@
 /*
  * serial_scan_sysfs.c - USB serial ports on Linux without udev
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * /sys/class/tty/<name>/device links into the USB tree. Walking up from it,
  * the first directory with bInterfaceNumber is the USB interface and the

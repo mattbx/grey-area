@@ -9,7 +9,7 @@
 # with "Jack main caught signal 2".
 #
 # So when jackd goes, and run-norns-mac.sh didn't stop it (stop() leaves <work dir>/stopping
-# first), this writes an ERROR line to logs/jack.log (red in `run-norns-mac.sh logs`), sets
+# first), this writes an ERROR line to logs/jack.log (red in `grey-area/run logs`), sets
 # <work dir>/audio-status.json to "stopped" (the face window shows a banner from it) and, on
 # macOS, posts a notification.
 WE=$1

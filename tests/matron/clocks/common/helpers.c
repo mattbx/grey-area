@@ -163,7 +163,7 @@ __attribute__((weak)) void event_post(union event_data *ev) {
 }
 
 // -----------------------------------------------------------------------------
-// emulator port: where clock_nanosleep isn't what matron calls (macOS, or the
+// grey-area: where clock_nanosleep isn't what matron calls (macOS, or the
 // --psleep-fallback build), matron sleeps through psleep_*; send those to the
 // clock_nanosleep stub above so virtual time still advances
 // -----------------------------------------------------------------------------

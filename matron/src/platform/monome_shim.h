@@ -1,6 +1,6 @@
 /*
  * monome_shim.h - grids and arcs through serialosc, beside libmonome's serial path
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * On a norns, matron opens each grid and arc's serial port itself with libmonome, and nothing
  * else runs. On a computer, serialosc often runs too (Max and most grid apps reach grids
@@ -43,7 +43,7 @@ typedef struct {
 } ga_serialosc_device_t;
 
 // asks serialosc (127.0.0.1:12002, when with_serialosc) and Grey Area's own virtual devices
-// (127.0.0.1:12012, the face window's grid) for their devices; fills up to max, returns how
+// (127.0.0.1:12012, the face page's grid and arc) for their devices; fills up to max, returns how
 // many, or -1 if nothing answered. NB: serialosc answers once per device, so with no devices
 // it says nothing at all, and -1 also means "running, but no devices".
 int ga_serialosc_list(ga_serialosc_device_t *out, int max, bool with_serialosc);

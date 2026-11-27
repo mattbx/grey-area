@@ -1,6 +1,6 @@
 /*
  * serial_scan_iokit.c - USB serial ports on macOS
- * (emulator port, not in monome's code)
+ * (Grey Area, not in monome's code)
  *
  * Every IOSerialBSDClient is a serial port; its callout device (/dev/cu.*) is
  * the one to open, as serialosc does on macOS. The USB strings live on the
