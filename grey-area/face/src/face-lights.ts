@@ -5,7 +5,8 @@
 // colour as the virtual grid and arc (--led in style.css):
 // - a key's ring lights while it is held down (pressed, or latched with shift-click)
 // - a knob's ring lights softly while it turns, brighter the faster, with a short bright
-//   trail behind the turn mark; it fades out about half a second after the last detent
+//   trail behind the turn mark; it starts fading a quarter of a second after the last detent
+//   and is gone about a second later
 // - while the page waits for matron, every ring breathes faintly (style.css, .waiting)
 // - the screen's light spills faintly onto the panel round the glass, by how lit it is
 // Nothing here touches the screen's pixels or the events sent to matron.
@@ -25,11 +26,11 @@ const TRAIL_DEG = 6;
 const TRAIL_FADE = [1, 0.8, 0.62, 0.46, 0.32, 0.2, 0.11, 0.05];
 
 // activity, 0-1: each detent adds STEP (at least FLOOR, so one detent shows); it holds for
-// HOLD_MS after the last detent, then decays with time constant TAU_MS (gone by about 0.5 s)
+// HOLD_MS after the last detent, then decays with time constant TAU_MS (gone by about 1.2 s)
 const STEP = 0.18;
 const FLOOR = 0.5;
-const HOLD_MS = 90;
-const TAU_MS = 140;
+const HOLD_MS = 250;
+const TAU_MS = 280;
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
