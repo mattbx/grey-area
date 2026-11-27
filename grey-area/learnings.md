@@ -342,6 +342,15 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   with a 128 and an arc 4 on (before: both gone; after: both back, in the saved order). (face
   lights PR)
 
+- **When you add a shadcn component that only Base UI styles have (the toast), add it by its
+  base-nova registry URL, then re-run Animate UI's CLI with `--exclude` for it.** Our style is
+  radix-nova, which has no toast (shadcn.io's toast is the same code behind a sign-in).
+  `pnpm dlx shadcn@latest add https://ui.shadcn.com/r/styles/base-nova/toast.json` adds
+  `toast.tsx` and `@base-ui/react`, swaps the icon placeholders for lucide, and skips our own
+  `button.tsx`. A dry run of `animate all` then showed it would strip the toast's CSS stack
+  (the stacking, expand-on-hover and swipe transforms) for Animate UI's springs, so the drop
+  toasts keep their design only with `animate all --exclude toast`. (drop toasts PR)
+
 ## Checking against the device
 
 - **When a change makes Grey Area draw something the device doesn't (a convenience, like

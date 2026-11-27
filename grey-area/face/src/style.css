@@ -1,6 +1,6 @@
 /* the face page's own styles (the control bar, the link line and the controls help use shadcn's, in ui.css) */
 :root {
-  --bg: oklch(14.077% 0.0044 285.776);
+  --bg: #050506;
   --fg: #c9c9cc;
   --dim: #7d7d82;
   --ok: #7fbf7f;
