@@ -70,12 +70,12 @@ describe("WheelAccel", () => {
 
   test("a mouse wheel's big notches read at their real speed", () => {
     // 100 px every 250 ms is 400 px/s (the running rate alone would say 100 / 50 ms = 2000).
-    // t = (400 - 150) / 850 = 0.2941, smoothstep 0.2086, gain 0.25 + 0.75 * 0.2086 = 0.4065
+    // t = (400 - 150) / 1350 = 0.1852, smoothstep 0.0902, gain 0.25 + 0.75 * 0.0902 = 0.3176
     const a = new WheelAccel();
     let out = 0;
     for (let i = 0; i < 5; i++) out = a.step(100, i * 250, 0.25);
     expect(a.speed).toBeCloseTo(400, 6);
-    expect(out).toBeCloseTo(40.65, 2);
+    expect(out).toBeCloseTo(31.76, 2);
   });
 
   test("the sign is kept", () => {
