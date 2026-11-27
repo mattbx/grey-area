@@ -192,9 +192,10 @@ face_sources() {
     tsconfig.json tsconfig.node.json -type f 2>/dev/null | LC_ALL=C sort)
 }
 build_face() {
+  # (head -1 stops reading at the first newer file, so find and xargs get SIGPIPE: quiet them)
   [ "${GA_FACE_PORT:-5557}" = none ] && return 0
   if [ -f "$FACE_SRC/dist/index.html" ] && [ "$(face_sources)" = "$(cat "$FACE_SRC/dist/.sources" 2>/dev/null)" ] \
-      && [ -z "$(cd "$FACE_SRC" && face_sources | tr '\n' '\0' | xargs -0 -I{} find {} -newer dist/index.html | head -1)" ]; then
+      && [ -z "$(cd "$FACE_SRC" && face_sources | tr '\n' '\0' | xargs -0 -I{} find {} -newer dist/index.html 2>/dev/null | head -1)" ]; then
     return 0
   fi
   [ "$CMD" = build-face ] || ui_note "Building the face page (grey-area/face)"
