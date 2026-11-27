@@ -32,7 +32,7 @@
 // No DOM here, so wheel-accel.test.ts can check it with plain numbers.
 
 export const SLOW = 150; // px/s: at or below this the gain is `fine`
-export const FAST = 1500; // px/s: at or above this the gain is 1 (1000 made flicks run away)
+export const FAST = 20000; // px/s: at or above this the gain is 1 (1000 made flicks run away)
 export const TAU_MS = 50; // how quickly the running rate forgets earlier events
 export const DT_MIN_MS = 8; // the shortest gap the per-event rate believes
 export const ALT_GAIN = 0.1; // holding Alt (Option) scales a turn down this much more
