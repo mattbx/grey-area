@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include <jack/jack.h>
 
@@ -28,7 +29,11 @@ static int xrun_callback(void *arg) {
 }
 
 int jack_client_init() {
-    jack_client = jack_client_open("matron-clock", JackNoStartServer, NULL);
+    // Grey Area: GA_JACK_PREFIX names this norns' clients ("b-matron-clock"), unset = stock
+    char name[64];
+    const char *prefix = getenv("GA_JACK_PREFIX");
+    snprintf(name, sizeof(name), "%smatron-clock", prefix ? prefix : "");
+    jack_client = jack_client_open(name, JackNoStartServer, NULL);
     if (jack_client == NULL) {
         fprintf(stderr, "failed to create JACK client\n");
         goto fail;

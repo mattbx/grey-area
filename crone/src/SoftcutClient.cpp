@@ -6,6 +6,7 @@
 
 #include "BufDiskWorker.h"
 #include "Commands.h"
+#include "InstanceName.h"
 #include "SoftcutClient.h"
 
 // clamp to upper bound (unsigned int)
@@ -26,7 +27,7 @@ static inline void clamp(float &x, const float min, const float max) {
 }
 
 crone::SoftcutClient::SoftcutClient()
-    : Client<2, 2>("softcut") {
+    : Client<2, 2>(instanceName("softcut")) {
     for (unsigned int i = 0; i < NumVoices; ++i) {
         cut.setVoiceBuffer(i, buf[i & 1], BufFrames);
     }

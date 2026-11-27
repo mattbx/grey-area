@@ -19,7 +19,6 @@
 #include "oracle.h"
 
 #define OSC_CRONE_HOST "127.0.0.1"
-#define OSC_CRONE_PORT "57120"
 static lo_address crone_addr;
 
 static lo_server_thread st;
@@ -37,7 +36,7 @@ void osc_init(void) {
     DNSServiceRegister(&dnssd_ref, 0, 0, "norns", "_osc._udp", NULL, NULL, htons(lo_server_thread_get_port(st)), 0,
                        NULL, NULL, NULL);
 
-    crone_addr = lo_address_new(OSC_CRONE_HOST, OSC_CRONE_PORT);
+    crone_addr = lo_address_new(OSC_CRONE_HOST, args_ext_port()); // -e, 57120 by default (sclang)
 }
 
 void osc_deinit(void) {

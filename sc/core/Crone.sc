@@ -23,10 +23,19 @@ Crone {
 
 	classvar <croneAddr;
 
+	// Grey Area: several norns at once. GA_JACK_PREFIX names this norns' JACK clients and
+	// GA_CRONE_PORT, GA_MATRON_PORT and GA_SC_SERVER_PORT move its ports. Unset = stock.
+	*env { arg name, default;
+		var v = name.getenv;
+		^if(v.isNil or: { v.isEmpty }, { default }, { v })
+	}
+	*jackPrefix { ^Crone.env("GA_JACK_PREFIX", "") }
+
 	*initClass {
 		StartUp.add { // defer until after sclang init
 
-			croneAddr = NetAddr("127.0.0.1", 9999);
+			txPort = Crone.env("GA_MATRON_PORT", txPort.asString).asInteger;
+			croneAddr = NetAddr("127.0.0.1", Crone.env("GA_CRONE_PORT", "9999").asInteger);
 			remoteAddr = NetAddr("127.0.0.1", txPort);
 
 			"SC_JACK_DEFAULT_INPUTS".setenv("");
@@ -56,6 +65,12 @@ Crone {
 		}, {
 			Server.scsynth;
 			server = Server.local;
+			if("GA_SC_SERVER_PORT".getenv.notNil, {
+				server.addr = NetAddr("127.0.0.1", "GA_SC_SERVER_PORT".getenv.asInteger);
+			});
+			if(Crone.jackPrefix.notEmpty, {
+				server.options.device = "default:" ++ Crone.jackPrefix ++ "SuperCollider";
+			});
 			serverPort = server.addr.port;
 			// doesn't work on supernova - "invallid argument" - too big?
 			// server.options.memSize = 2**16;
@@ -77,11 +92,12 @@ Crone {
 
 	*finishBoot {
 		// FIXME: connect to `crone` client instead
-		Crone.runShellCommand("jack_connect \"crone:output_5\" \"SuperCollider:in_1\"");
-		Crone.runShellCommand("jack_connect \"crone:output_6\" \"SuperCollider:in_2\"");
+		var c = Crone.jackPrefix ++ "crone", s = Crone.jackPrefix ++ "SuperCollider";
+		Crone.runShellCommand("jack_connect \"" ++ c ++ ":output_5\" \"" ++ s ++ ":in_1\"");
+		Crone.runShellCommand("jack_connect \"" ++ c ++ ":output_6\" \"" ++ s ++ ":in_2\"");
 
-		Crone.runShellCommand("jack_connect \"SuperCollider:out_1\" \"crone:input_5\"");
-		Crone.runShellCommand("jack_connect \"SuperCollider:out_2\" \"crone:input_6\"");
+		Crone.runShellCommand("jack_connect \"" ++ s ++ ":out_1\" \"" ++ c ++ ":input_5\"");
+		Crone.runShellCommand("jack_connect \"" ++ s ++ ":out_2\" \"" ++ c ++ ":input_6\"");
 
 		CroneDefs.sendDefs(server);
 		server.sync;

@@ -3,8 +3,10 @@
 //
 
 #include <chrono>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <thread>
 
 #include "BufDiskWorker.h"
@@ -37,8 +39,13 @@ int main() {
     sc->start();
 
     cout << "connecting ports... " << endl;
-    m->connectAdcPorts();
-    m->connectDacPorts();
+    // Grey Area: GA_CRONE_NO_SYSTEM=1 leaves the system inputs and outputs unplugged, for a
+    // norns that sits in a larger JACK graph (the tabletop's hub wires it instead)
+    const char *noSystem = std::getenv("GA_CRONE_NO_SYSTEM");
+    if (noSystem == nullptr || std::string(noSystem) != "1") {
+        m->connectAdcPorts();
+        m->connectDacPorts();
+    }
     m->connect<2, 2>(sc.get(), MixerClient::SinkCut, SoftcutClient::SourceAdc);
     sc->connect<6, 6>(m.get(), 0, MixerClient::SourceCut);
 
