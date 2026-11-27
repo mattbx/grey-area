@@ -48,7 +48,7 @@ import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { screenCanvas } from "@/face";
+import { screenCanvas, screenGlass } from "@/face";
 import { onGrid, setGridSize, type GridState } from "@/grid";
 import { onArc, setArcFine, setArcPush, setArcSize, type ArcState } from "@/arc";
 import { FINE_DEFAULT, FINE_PRESETS, isFine, type Fine } from "@/wheel-accel";
@@ -272,15 +272,6 @@ export function ControlBar() {
           <TooltipContent side="bottom">Drag to move</TooltipContent>
         </Tooltip>
 
-        <BarButton
-          label="Screenshot"
-          onClick={() => {
-            const c = screenCanvas();
-            if (c) saveScreenshot(c);
-          }}
-        >
-          <CameraIcon />
-        </BarButton>
         {info.restart && (
           <BarButton
             label={restarting ? "Restarting…" : "Restart or quit"}
@@ -385,6 +376,17 @@ export function ControlBar() {
         )}
 
         <Separator orientation="vertical" />
+        {/* the screenshot is used less than the rest, so it sits at the end, before the
+            shortcuts toggle and the panel (Matt, 2026-11-28) */}
+        <BarButton
+          label="Screenshot"
+          onClick={() => {
+            const c = screenCanvas();
+            if (c) saveScreenshot(c, screenGlass());
+          }}
+        >
+          <CameraIcon />
+        </BarButton>
         <Tooltip>
           <TooltipTrigger asChild>
             <Toggle size="sm" aria-label="Shortcuts" aria-keyshortcuts="?" pressed={help} onPressedChange={setHelp}>

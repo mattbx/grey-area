@@ -4,6 +4,7 @@
   "art": "norns-black.svg",
   "viewBox": [0, 0, 1575, 1030],
   "screen": { "x": 149, "y": 604, "w": 640, "h": 320 },
+  "glass": { "x": 125, "y": 586, "w": 687, "h": 355 },
   "pixel": "#ffffff",
   "controls": {
     "k1": { "cx": 176, "cy": 417, "r": 48 },

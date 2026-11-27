@@ -104,6 +104,8 @@ interface Skin {
   art: string;
   viewBox: [number, number, number, number];
   screen: { x: number; y: number; w: number; h: number };
+  /** the glass round the screen, for the screenshot's margin (optional: no margin without it) */
+  glass?: { x: number; y: number; w: number; h: number };
   pixel?: string;
   /** a description of the skin, for whoever reads skin.json (not shown on the page) */
   note?: string;
@@ -123,6 +125,18 @@ export function screenCanvas(): HTMLCanvasElement | null {
   return screen;
 }
 
+/** how far the glass reaches past the screen, in screen pixels (each side the same: the
+ * average of left and right, and of top and bottom), so a screenshot can keep the black margin
+ * the screen has on the device. Zero until the skin has loaded, or if it gives no glass. */
+export interface GlassMargin {
+  x: number;
+  y: number;
+}
+let glass: GlassMargin = { x: 0, y: 0 };
+export function screenGlass(): GlassMargin {
+  return glass;
+}
+
 async function loadSkin(): Promise<Face> {
   const base = `skins/${SKIN}/`;
   const skin: Skin = await (await fetch(base + "skin.json")).json();
@@ -140,6 +154,14 @@ async function loadSkin(): Promise<Face> {
 
   // the screen's light round the glass: a layer between the art and the screen canvas
   const s = skin.screen;
+  if (skin.glass) {
+    const g = skin.glass;
+    const unit = s.w / W; // skin units per screen pixel
+    glass = {
+      x: (s.x - g.x + (g.x + g.w - (s.x + s.w))) / 2 / unit,
+      y: (s.y - g.y + (g.y + g.h - (s.y + s.h))) / 2 / unit,
+    };
+  }
   const spillLayer = document.createElementNS(SVGNS, "svg") as SVGSVGElement;
   spillLayer.setAttribute("viewBox", skin.viewBox.join(" "));
   spillLayer.setAttribute("class", "layer lights");

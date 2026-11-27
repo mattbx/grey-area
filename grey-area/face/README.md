@@ -57,13 +57,13 @@ A small floating bar sits at the top right of the window (`src/bar/`, React and 
 | Button | What it does |
 | --- | --- |
 | grip | drag it to move the bar anywhere in the window; the place is remembered in this browser, and a double-click puts it back at the top right |
-| camera | saves what the screen shows as a PNG, 512 x 256 (each pixel 4 x 4), named `grey-area-<date>-<time>.png` |
-| restart or quit | a power icon. Asks first (a shadcn alert dialog, Cancel focused, since the button is easy to hit by mistake): Restart restarts Grey Area as `run-norns-mac.sh restart` does, saving norns' state first, and the bar waits for the face server to come back, then shows the new run's settings; Quit stops it as `grey-area/run stop` does, also saving first, and the link line says "Stopped". While it is stopped this button and the microphone are off; `grey-area/run` starts it again (norns' SYSTEM > SLEEP stops it too) |
+| restart or quit | a power icon. Asks first (a shadcn alert dialog, Cancel focused and on its own at the left, away from Quit and Restart, since the button is easy to hit by mistake): Restart restarts Grey Area as `run-norns-mac.sh restart` does, saving norns' state first, and the bar waits for the face server to come back, then shows the new run's settings; Quit stops it as `grey-area/run stop` does, also saving first, and the link line says "Stopped". While it is stopped this button and the microphone are off; `grey-area/run` starts it again (norns' SYSTEM > SLEEP stops it too) |
 | grid | a menu: virtual grid off, 64, 128 or 256 (as "Virtual grid" below) |
 | arc | a menu: virtual arc off, 2 or 4, which arc's push it acts like, and how fine slow scrolling is (as "Virtual arc" below) |
 | microphone | a menu: off or on. Changing it asks first, as restart does, then saves the setting in `<work dir>/settings/mic` and restarts Grey Area with it, since JACK opens the microphone only at start. At a start from the terminal, `GA_MIC=on` or `off` wins over the saved setting; the restart button keeps whatever this run has |
 | folder | a menu: open your folder (Grey Area), audio or tapes in Finder |
 | maiden | opens maiden, the script editor, in a new tab (only when it is built) |
+| camera | saves what the screen shows as a PNG, each pixel 4 x 4, with a black margin as wide as the glass around the screen on the skin (550 x 284 on the black skin, `glass` in `skin.json`), named `grey-area-<date>-<time>.png`. Last in the bar but two, since it is used less than the rest |
 | keyboard | shows or hides the shortcuts, the keyboard and mouse controls (below); so does `?`. On until you turn it off, then remembered in this browser |
 | ... | opens the full panel. A placeholder for now: the panel is the next step |
 
@@ -181,5 +181,5 @@ Everything is in the SVG's own coordinates. The page lays the screen canvas and 
 
 1. Export the Figma frame as SVG at 1575 x 1030, 1 unit = 0.1 mm, with the body's top-left at (1, 15) and the jacks above it from y = 0. Keep that frame size and the body where it is, and nothing else needs to change.
 2. Save it over `public/skins/black/norns-black.svg`. Keep the glass fill `#000000` (set it in Figma, or change it in the file).
-3. If a key, an encoder or the glass moved, update `skin.json` to match: each control's `cx`, `cy` is its circle's centre, `r` the outer edge of the key's gap in the shell (48) or, for an encoder, just inside its gap (72, which keeps the turn marker on the knob's top). The screen sits 24 units inside the glass at the left and 18 at the top.
+3. If a key, an encoder or the glass moved, update `skin.json` to match: each control's `cx`, `cy` is its circle's centre, `r` the outer edge of the key's gap in the shell (48) or, for an encoder, just inside its gap (72, which keeps the turn marker on the knob's top). The screen sits 24 units inside the glass at the left and 18 at the top. `glass` is the glass rectangle (125, 586, 687 x 355): screenshots take their margin from it.
 4. Open the page with `?hits=1` and check each red circle sits on its control and the screen canvas inside the glass, then take before and after screenshots for the PR.
