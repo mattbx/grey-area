@@ -4,7 +4,7 @@ norns port for macOS - monome's norns 2.9.4 running natively, with a playable fa
 
 Grey Area runs the real [norns](https://monome.org/docs/norns) software on a Mac: matron, crone, softcut and the SuperCollider engines, built from [monome's source](https://github.com/monome/norns) at v2.9.4, the current stable release. It isn't an emulator of the hardware, so scripts run as they do on the device: the menus, PSETs, TAPE, engines, maiden and the community catalog are all there. You play it from a face in your browser with the mouse and keyboard, and plug in a grid, an arc or a MIDI controller as you would on a norns. If you don't have one, there's a virtual grid, arc and MIDI port. It's a way to try scripts, write them, or keep playing when your norns isn't with you. norns was made by [monome](https://monome.org) and its many contributors (see credits).
 
-<!-- screenshot: the face with a script running goes here, e.g. ![Grey Area playing awake](grey-area/docs/face.png) -->
+![Grey Area in a browser window: the norns face with a script on its screen, a 4-ring arc and a 128 grid, lit](grey-area/docs/face.png)
 
 **early release** - it runs scripts, engines, softcut, TAPE, maiden, grids, arcs and MIDI on the Mac, and the screen matches a real norns pixel for pixel. The one-command setup is new, so expect rough edges (see known issues). The face, its settings and the install will change.
 
