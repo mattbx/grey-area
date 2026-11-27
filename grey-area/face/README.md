@@ -107,6 +107,8 @@ Moves glide on Animate UI's `spring.reflow` (Motion's `animate`, run on the plai
 
 The real knobs have no marker, so each encoder shows only a short rounded line on its top (3 by 12 units in the skin, white at 10% opacity), to show it turning. Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. The keyboard shortcuts (and `?`) are ignored while a bar menu, the panel or a text field has the focus (`src/keys.ts`), so typing there never plays the norns; a key let go there still reaches it. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
 
+**Lights** (`src/face-lights.ts`). The real norns has no lights on its keys and knobs; these are cues for the mouse and keyboard, in the LED colour of the virtual grid and arc (`--led` in `style.css`), drawn in the dark gap round each control, with the tops shaded a little darker. Nothing is lit at rest. A key's ring lights while it is held down, pressed or latched. A knob's ring lights softly while it turns, brighter the faster it turns, with a short bright trail behind the marker on the side it came from; it holds for a quarter of a second after the last detent, then fades out over about a second. While the page waits for matron, every ring breathes faintly. The screen's light spills faintly onto the glass round the canvas, by how lit the screen is (a blurred rectangle behind the canvas, so the screen's own pixels are never touched). With reduced motion on, the knob ring is simply on while turning and off a moment after, and nothing breathes or fades. The brightness numbers are guesses picked by eye, not taken from anything.
+
 ## Files
 
 When the page is served by the run script's `grey-area/mac/face-server.py` (`src/files.ts`):
@@ -122,7 +124,7 @@ If jackd quits while Grey Area runs (most often because its output device change
 
 ## Virtual grid
 
-The control bar's grid menu (**off · 64 · 128 · 256**) puts a monome grid beside or under the norns (`src/grid.ts`, placed as in "Layout"), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.
+The control bar's grid menu (**off · 64 · 128 · 256**) puts a monome grid beside or under the norns (`src/grid.ts`, placed as in "Layout"), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens or Grey Area restarts.
 
 - Click and hold a key to press it; shift-click latches a key down (click again to let go), so one mouse can hold several. Touch screens press several keys at once. Leaving the window lets go of held keys.
 - 16 brightness levels and `led/intensity` (`g:intensity`) are drawn; level 1 still shows. The colours are guesses, not matched to a real grid.

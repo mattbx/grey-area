@@ -15,6 +15,7 @@
 import { forPageUI } from "./keys";
 import { W, H, parseFrame, render, hexToLinear } from "./light";
 import { statusLine } from "./live-text";
+import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
@@ -27,8 +28,8 @@ const PX_PER_DETENT_DRAG = 12; // pointer drag per encoder step
 const DEG_PER_DETENT = 15; // only for the marker on the knob
 // the turn mark, in the skin's own units (the black art is 1 unit per Figma px):
 // a rounded line, 3 wide by 12 tall, white at 10%
-const MARKER_W = 3;
-const MARKER_H = 12;
+const MARKER_W = 5;
+const MARKER_H = 15;
 
 /** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right. Exported for
  * the controls help (src/bar/controls-help.tsx), so they always match. */
@@ -90,6 +91,7 @@ function turn(n: number, d: number) {
   for (let i = 0; i < Math.abs(d); i++) send(`e ${n} ${step}`);
   angle[n] += d * DEG_PER_DETENT;
   markerEls[n]?.setAttribute("transform", `rotate(${angle[n]})`);
+  knobTurned(n, d, angle[n]);
 }
 
 // ---- skin ---------------------------------------------------------------
@@ -110,6 +112,8 @@ interface Skin {
 interface Face {
   canvas: HTMLCanvasElement;
   tint: number[];
+  /** the screen's light on the panel round the glass, from each drawn frame (face-lights.ts) */
+  spill: (rgba: Uint8ClampedArray) => void;
 }
 
 let screen: HTMLCanvasElement | null = null;
@@ -133,8 +137,16 @@ async function loadSkin(): Promise<Face> {
   svg?.setAttribute("height", "100%");
   device.appendChild(artBox);
 
-  // the screen: a 128 x 64 canvas scaled up without smoothing
+  // the screen's light round the glass: a layer between the art and the screen canvas
   const s = skin.screen;
+  const spillLayer = document.createElementNS(SVGNS, "svg") as SVGSVGElement;
+  spillLayer.setAttribute("viewBox", skin.viewBox.join(" "));
+  spillLayer.setAttribute("class", "layer lights");
+  spillLayer.setAttribute("aria-hidden", "true");
+  const spill = screenSpill(spillLayer, s, skin.pixel || "#ffffff");
+  device.appendChild(spillLayer);
+
+  // the screen: a 128 x 64 canvas scaled up without smoothing
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -168,9 +180,11 @@ async function loadSkin(): Promise<Face> {
     title.textContent = id.toUpperCase();
     g.appendChild(title);
     if (id[0] === "k") {
+      keyLight(g, c.r);
       keyEls[n] = g;
       wireKey(g, n);
     } else {
+      knobLight(g, c.r, n);
       // the real knobs have no marker; this only shows a turn
       const marker = document.createElementNS(SVGNS, "rect");
       marker.setAttribute("x", String(-MARKER_W / 2));
@@ -190,7 +204,7 @@ async function loadSkin(): Promise<Face> {
   device.appendChild(over);
   if (params.has("hits")) device.classList.add("show-hits");
 
-  return { canvas, tint: hexToLinear(skin.pixel || "#ffffff") };
+  return { canvas, tint: hexToLinear(skin.pixel || "#ffffff"), spill };
 }
 
 function wireKey(el: SVGElement, n: number) {
@@ -289,6 +303,8 @@ function setStatus(text: string, state: string, hover = `${text} - matron at ${U
   linkText(text, state);
   link.title = hover;
   link.dataset.state = state;
+  // the key and knob rings breathe faintly until matron answers (face-lights.ts)
+  device.classList.toggle("waiting", state === "wait");
 }
 
 /** true between a lost link and the next one: the line keeps saying "Reconnecting" through
@@ -316,6 +332,7 @@ function connect(face: Face) {
     if (!f) return;
     render(f, face.tint, img.data, GLOW_);
     ctx.putImageData(img, 0, 0);
+    face.spill(img.data);
     frames++;
   };
   ws.onclose = () => {
