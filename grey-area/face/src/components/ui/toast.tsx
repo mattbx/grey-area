@@ -188,13 +188,26 @@ function ToastList() {
   return toasts.map((toastItem) => (
     <Toast key={toastItem.id} toast={toastItem}>
       <ToastContent>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <ToastTitle />
-          {/* Grey Area: one line, cut with an ellipsis; hovering it shows the whole text */}
-          <ToastDescription
+        {/* Grey Area: the title is a heading inline before the description, on one line cut
+            with an ellipsis; an optional note (data.note) is a muted second line. Hovering a
+            line shows it whole. */}
+        <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+          <div
             className="truncate"
-            title={typeof toastItem.description === "string" ? toastItem.description : undefined}
-          />
+            title={
+              typeof toastItem.description === "string"
+                ? [typeof toastItem.title === "string" ? toastItem.title : "", toastItem.description].join(" ").trim()
+                : undefined
+            }
+          >
+            <ToastTitle render={<span />} className="font-semibold" />{" "}
+            <ToastDescription render={<span />} className="text-popover-foreground" />
+          </div>
+          {toastItem.data?.note && (
+            <div className="truncate text-muted-foreground" title={toastItem.data.note}>
+              {toastItem.data.note}
+            </div>
+          )}
         </div>
       </ToastContent>
     </Toast>

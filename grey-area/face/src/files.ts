@@ -32,7 +32,8 @@ export type FilesEvent =
       /** one per toast: a later notice with the same id replaces the earlier one */
       id: number;
       /** "wait" while adding, "ok" added, "warn" added with something to check,
-       * "error" nothing added */
+       * "error" not added. The title is a short heading with its colon ("Added:"), shown
+       * inline before the detail */
       state: "wait" | "ok" | "warn" | "error";
       title: string;
       /** the file name(s), or what to check */
@@ -70,23 +71,23 @@ const some = (items: string[], sep: string) =>
 
 let notices = 0;
 
-/** sends one file to audio/; says what it was saved as (none if it failed) and anything to
- * check about it */
-async function upload(f: File): Promise<{ name?: string; check?: string }> {
+/** sends one file to audio/; says what it was saved as and its sample rate, or why it failed */
+async function upload(f: File): Promise<{ name?: string; rate?: number; error?: string }> {
   try {
     const res = await api(`/api/audio?name=${encodeURIComponent(f.name)}`, {
       method: "POST",
       body: f,
       signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
     });
-    const name = base(res.saved);
-    if (res.rate && res.rate !== RATE) return { name, check: `${res.rate / 1000} kHz, may play off-speed; use 48 kHz` };
-    return { name };
+    return { name: base(res.saved), rate: res.rate && res.rate !== RATE ? res.rate : undefined };
   } catch (err) {
     const e = err as Error;
-    return { check: e.name === "TimeoutError" ? "no answer" : e.message };
+    return { error: e.name === "TimeoutError" ? "No answer" : e.message };
   }
 }
+
+/** the check on a file at another rate, as its toast's second line */
+const rateNote = (rate: number) => `File is ${rate / 1000} kHz file - may play off-speed; use 48 kHz`;
 
 async function add(files: File[]) {
   const notice = () => {
@@ -97,7 +98,7 @@ async function add(files: File[]) {
   const sounds = files.filter((f) => SOUND.test(f.name));
   const skipped = files.filter((f) => !SOUND.test(f.name));
   if (sounds.length === 0) {
-    notice()("error", "Not added", "Sound files only (wav, aiff, flac, ogg)");
+    notice()("error", "Failed:", "Sound files only (wav, aiff, flac, ogg)");
     return;
   }
   const skippedNote =
@@ -108,39 +109,38 @@ async function add(files: File[]) {
   // a few files: a toast each, added one after another as each upload starts, so they stack
   // with the earliest behind. Files that aren't sound files share one toast, first.
   if (sounds.length + (skippedNote ? 1 : 0) <= PER_FILE_MAX) {
-    if (skippedNote) notice()("error", "Not added", skippedNote);
+    if (skippedNote) notice()("error", "Failed:", skippedNote);
     for (const f of sounds) {
       const say = notice();
-      say("wait", "Adding", f.name);
-      const { name, check } = await upload(f);
-      if (!name) say("error", "Not added", f.name, check);
-      else if (check) say("warn", "Added to audio", name, check);
-      else say("ok", "Added to audio", name);
+      say("wait", "Adding:", f.name);
+      const { name, rate, error } = await upload(f);
+      if (!name) say("error", "Failed:", f.name, error);
+      else if (rate) say("warn", "Added:", name, rateNote(rate));
+      else say("ok", "Added:", name);
     }
     return;
   }
 
-  // more: one toast that counts through them, then says how it went
+  // more: one toast that counts through them, then says how it went, with anything to check
+  // on its second line
   const say = notice();
   const added: string[] = [];
   const checks: string[] = [];
   for (const [i, f] of sounds.entries()) {
-    say("wait", `Adding ${i + 1} of ${sounds.length}`, f.name);
-    const { name, check } = await upload(f);
+    say("wait", `Adding ${i + 1} of ${sounds.length}:`, f.name);
+    const { name, rate, error } = await upload(f);
     if (name) added.push(name);
-    if (check) checks.push(`${name ?? f.name}: ${check}`);
+    if (rate) checks.push(`${name}: ${rate / 1000} kHz file - may play off-speed; use 48 kHz`);
+    if (error) checks.push(`${f.name}: ${error}`);
   }
   if (skippedNote) checks.push(skippedNote);
 
   if (added.length === 0) {
-    say("error", "Not added", some(checks, " · "));
+    say("error", "Failed:", `${files.length} files`, some(checks, " · "));
     return;
   }
-  const title =
-    added.length < files.length
-      ? `Added ${added.length} of ${files.length} to audio`
-      : `Added ${added.length} files to audio`;
-  if (checks.length) say("warn", title, some(checks, " · "));
+  const title = added.length < files.length ? `Added ${added.length} of ${files.length}:` : `Added ${added.length} files:`;
+  if (checks.length) say("warn", title, some(added, ", "), some(checks, " · "));
   else say("ok", title, some(added, ", "));
 }
 
