@@ -58,6 +58,18 @@ ui_init
 case "${1:-}" in
   start|stop|restart|stop-nosave|restart-nosave|status|logs|sweep|devices|midi|build-face) set -- "" "$@" ;;
 esac
+# any other bare word that isn't a folder here is a mistyped command, not a new work dir:
+# "run-norns-mac.sh quit" once started a whole second home in ./quit, inside the clone. A new
+# work dir is still fine when it's given as a path (./name, ~/name, /tmp/name).
+case "${1:-}" in
+  ""|*/*) ;;
+  *) if [ ! -d "$1" ]; then
+       ui_fail "No command or folder \"$1\""
+       ui_note "commands: start stop restart status logs sweep devices midi"
+       ui_note "a new work folder needs a path, like ./$1"
+       exit 2
+     fi ;;
+esac
 # the default work dir (norns' home) is GA_WE, which paths.sh puts in GA_HOME
 WE_DEFAULT=0
 [ -z "${1:-}" ] && [ -z "${GA_WE:-}" ] && WE_DEFAULT=1
@@ -180,9 +192,10 @@ face_sources() {
     tsconfig.json tsconfig.node.json -type f 2>/dev/null | LC_ALL=C sort)
 }
 build_face() {
+  # (head -1 stops reading at the first newer file, so find and xargs get SIGPIPE: quiet them)
   [ "${GA_FACE_PORT:-5557}" = none ] && return 0
   if [ -f "$FACE_SRC/dist/index.html" ] && [ "$(face_sources)" = "$(cat "$FACE_SRC/dist/.sources" 2>/dev/null)" ] \
-      && [ -z "$(cd "$FACE_SRC" && face_sources | tr '\n' '\0' | xargs -0 -I{} find {} -newer dist/index.html | head -1)" ]; then
+      && [ -z "$(cd "$FACE_SRC" && face_sources | tr '\n' '\0' | xargs -0 -I{} find {} -newer dist/index.html 2>/dev/null | head -1)" ]; then
     return 0
   fi
   [ "$CMD" = build-face ] || ui_note "Building the face page (grey-area/face)"

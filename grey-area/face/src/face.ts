@@ -25,6 +25,10 @@ const GLOW_ = Number.isFinite(glowParam) ? glowParam : undefined;
 const PX_PER_DETENT_WHEEL = 40; // wheel or trackpad scroll per encoder step
 const PX_PER_DETENT_DRAG = 12; // pointer drag per encoder step
 const DEG_PER_DETENT = 15; // only for the marker on the knob
+// the turn mark, in the skin's own units (the black art is 1 unit per Figma px):
+// a rounded line, 3 wide by 12 tall, white at 10%
+const MARKER_W = 3;
+const MARKER_H = 12;
 
 /** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right. Exported for
  * the controls help (src/bar/controls-help.tsx), so they always match. */
@@ -80,17 +84,12 @@ function releaseAll() {
 
 const angle: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
 const markerEls: Record<number, SVGElement> = {};
-const dimpleEls: Record<number, SVGElement> = {};
 
 function turn(n: number, d: number) {
   const step = d > 0 ? 1 : -1;
   for (let i = 0; i < Math.abs(d); i++) send(`e ${n} ${step}`);
   angle[n] += d * DEG_PER_DETENT;
   markerEls[n]?.setAttribute("transform", `rotate(${angle[n]})`);
-  // the dimple turns back about its own centre, so its shading stays lit from
-  // above wherever the knob puts it
-  const dimple = dimpleEls[n];
-  dimple?.setAttribute("transform", `rotate(${-angle[n]} 0 ${dimple.getAttribute("cy")})`);
 }
 
 // ---- skin ---------------------------------------------------------------
@@ -156,14 +155,6 @@ async function loadSkin(): Promise<Face> {
   const over = document.createElementNS(SVGNS, "svg");
   over.setAttribute("viewBox", skin.viewBox.join(" "));
   over.setAttribute("class", "layer controls");
-  // the encoders' position marker: a small dimple in the knob's top, shaded
-  // dark at its upper edge and lighter at its lower one, as a scoop lit from
-  // above looks (the real knobs have no marker; this only shows a turn)
-  over.innerHTML =
-    '<defs><linearGradient id="ga-dimple" x1="0" y1="1" x2="0" y2="0">' +
-    '<stop offset="0" stop-color="#2c2c33"/><stop offset="0.5" stop-color="#151518"/>' +
-    '<stop offset="1" stop-color="#070708"/>' +
-    "</linearGradient></defs>";
   for (const [id, c] of Object.entries(skin.controls)) {
     const n = Number(id.slice(1));
     const g = document.createElementNS(SVGNS, "g");
@@ -180,16 +171,18 @@ async function loadSkin(): Promise<Face> {
       keyEls[n] = g;
       wireKey(g, n);
     } else {
-      const marker = document.createElementNS(SVGNS, "circle");
-      marker.setAttribute("cx", "0");
-      marker.setAttribute("cy", String(-c.r * 0.64));
-      marker.setAttribute("r", String(c.r * 0.08));
+      // the real knobs have no marker; this only shows a turn
+      const marker = document.createElementNS(SVGNS, "rect");
+      marker.setAttribute("x", String(-MARKER_W / 2));
+      marker.setAttribute("y", String(-c.r * 0.64 - MARKER_H / 2));
+      marker.setAttribute("width", String(MARKER_W));
+      marker.setAttribute("height", String(MARKER_H));
+      marker.setAttribute("rx", String(MARKER_W / 2));
       marker.setAttribute("class", "marker");
       const spin = document.createElementNS(SVGNS, "g");
       spin.appendChild(marker);
       g.appendChild(spin);
       markerEls[n] = spin;
-      dimpleEls[n] = marker;
       wireEncoder(g, n);
     }
     over.appendChild(g);
