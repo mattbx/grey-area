@@ -124,7 +124,7 @@ If jackd quits while Grey Area runs (most often because its output device change
 
 ## Virtual grid
 
-The control bar's grid menu (**off · 64 · 128 · 256**) puts a monome grid beside or under the norns (`src/grid.ts`, placed as in "Layout"), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens.
+The control bar's grid menu (**off · 64 · 128 · 256**) puts a monome grid beside or under the norns (`src/grid.ts`, placed as in "Layout"), shown only when the page is served by `grey-area/mac/face-server.py`. Scripts see it as "monome 64/128/256 virtual" in `grid.devices`, on the first free grid port, exactly like a grid plugged in. Turning it off removes it within half a second, as unplugging would. The size you picked last is remembered in the browser and turned on again when the page opens or Grey Area restarts.
 
 - Click and hold a key to press it; shift-click latches a key down (click again to let go), so one mouse can hold several. Touch screens press several keys at once. Leaving the window lets go of held keys.
 - 16 brightness levels and `led/intensity` (`g:intensity`) are drawn; level 1 still shows. The colours are guesses, not matched to a real grid.

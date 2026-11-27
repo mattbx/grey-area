@@ -322,6 +322,14 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   or the viewport), so its border radius stays in px. Absolutely placed blocks also stop a
   child's margin collapsing out of them. (device layout PR)
 
+- **When the page turns something on in face-server, turn it on again after every reconnect, not
+  once per page load.** The grid and arc remembered their size in the browser but only sent it
+  on the first event after the page opened, so after Restart (a new face-server, with no grid or
+  arc) the page showed norns alone until a manual reload. Clearing the "restored" flag on the
+  EventSource error brings them back: tried by killing and restarting face-server under a page
+  with a 128 and an arc 4 on (before: both gone; after: both back, in the saved order). (face
+  lights PR)
+
 ## Checking against the device
 
 - **When a change makes Grey Area draw something the device doesn't (a convenience, like

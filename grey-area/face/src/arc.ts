@@ -337,8 +337,10 @@ async function start() {
     draw(s);
   };
   es.onerror = () => {
-    // face-server stopped or restarted; EventSource reconnects by itself
+    // face-server stopped or restarted; EventSource reconnects by itself. A restarted
+    // server starts with no arc, so turn the remembered size on again when it's back
     releaseAll();
+    restored = false;
   };
 }
 

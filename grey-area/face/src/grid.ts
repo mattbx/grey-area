@@ -9,7 +9,7 @@
 //   POST /api/grid/key?x=&y=&z=  a key down or up (0-based, as serialosc's)
 // Shown only when the page is served by face-server.py. The control bar's grid menu picks the
 // size and shows the state (src/bar/). The size picked last is remembered in this browser and
-// turned on again when the page opens.
+// turned on again when the page opens or Grey Area restarts.
 
 const HEADERS = { "X-Grey-Area": "1" };
 const STORE = "ga-grid-size";
@@ -185,8 +185,10 @@ async function start() {
     draw(s);
   };
   es.onerror = () => {
-    // face-server stopped or restarted; EventSource reconnects by itself
+    // face-server stopped or restarted; EventSource reconnects by itself. A restarted
+    // server starts with no grid, so turn the remembered size on again when it's back
     releaseAll();
+    restored = false;
   };
 }
 
