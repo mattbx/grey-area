@@ -193,7 +193,7 @@ function ToastList() {
             line shows it whole. */}
         <div className="flex min-w-0 w-full flex-1 flex-col gap-1 text-xs">
           <div
-            className="h-5 truncate"
+            className="h-4 truncate"
             title={
               typeof toastItem.description === "string"
                 ? [typeof toastItem.title === "string" ? toastItem.title : "", toastItem.description].join(" ").trim()
@@ -204,7 +204,7 @@ function ToastList() {
             <ToastDescription render={<span />} className="text-popover-foreground" />
           </div>
           {toastItem.data?.note && (
-            <div className="h-5 truncate text-muted-foreground" title={toastItem.data.note}>
+            <div className="h-4 truncate text-muted-foreground" title={toastItem.data.note}>
               {toastItem.data.note}
             </div>
           )}
