@@ -26,7 +26,7 @@
   <div id="link" data-state="wait" class="group flex items-center gap-2 text-sm text-muted-foreground">
     <span class="relative flex size-2">
       <span class="absolute hidden size-full rounded-full bg-green-400 opacity-75 group-data-[state=ok]:inline-flex group-data-[state=ok]:motion-safe:animate-ping"></span>
-      <span class="relative inline-flex size-2 rounded-full bg-amber-500 group-data-[state=ok]:bg-green-500 group-data-[state=error]:bg-destructive"></span>
+      <span class="relative inline-flex size-2 rounded-full bg-amber-500 group-data-[state=ok]:bg-green-500 group-data-[state=off]:bg-muted-foreground group-data-[state=error]:bg-destructive"></span>
     </span>
     <!-- announced (once per change), and seen (shimmering while it waits): src/live-text.ts -->
     <span id="status" role="status" class="sr-only">Loading</span>

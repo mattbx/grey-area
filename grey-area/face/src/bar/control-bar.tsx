@@ -18,7 +18,7 @@ import {
   KeyboardIcon,
   MicIcon,
   MicOffIcon,
-  RotateCcwIcon,
+  PowerIcon,
   SquareCodeIcon,
 } from "lucide-react";
 import {
@@ -53,6 +53,7 @@ import { onGrid, setGridSize, type GridState } from "@/grid";
 import { onArc, setArcFine, setArcPush, setArcSize, type ArcState } from "@/arc";
 import { FINE_DEFAULT, FINE_PRESETS, isFine, type Fine } from "@/wheel-accel";
 import { forPageUI } from "@/keys";
+import { onLine } from "@/live-text";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
 import { ControlsHelp } from "./controls-help";
 import { saveScreenshot } from "./screenshot";
@@ -126,12 +127,14 @@ const PUSH = [
   { value: "none", label: "None (2012-19)" },
 ];
 
-/** a restart waiting for a yes: what the dialog says, and the face server call it makes */
+/** a restart waiting for a yes: what the dialog says, and the face server call it makes.
+ * `quit` adds a Quit button beside it, which stops Grey Area instead. */
 interface Confirm {
   title: string;
   description: string;
   action: string;
   path: string;
+  quit?: boolean;
 }
 
 const HELP_STORE = "ga-controls-help";
@@ -183,6 +186,18 @@ export function ControlBar() {
   const { ref, pos, grip } = usePosition();
   const [help, setHelp] = useHelp();
   const helpRoots = ["controls-help", "controls-help-below"].map((id) => document.getElementById(id));
+
+  // stopped (the link line says so, face.ts): restarting and the mic need a running Grey Area,
+  // so they wait. When it starts again (from the terminal), show the new run's settings
+  const [stopped, setStopped] = useState(false);
+  useEffect(() => {
+    let was = "";
+    return onLine("link", ({ state }) => {
+      setStopped(state === "off");
+      if (was === "off" && state === "ok") getInfo().then(setInfo);
+      was = state;
+    });
+  }, []);
 
   useEffect(() => {
     getInfo().then(setInfo);
@@ -253,18 +268,19 @@ export function ControlBar() {
         </BarButton>
         {info.restart && (
           <BarButton
-            label={restarting ? "Restarting…" : "Restart"}
-            disabled={restarting}
+            label={restarting ? "Restarting…" : "Restart or quit"}
+            disabled={restarting || stopped}
             onClick={() =>
               ask({
-                title: "Restart Grey Area?",
+                title: "Restart or quit?",
                 description: "norns saves first.",
                 action: "Restart",
                 path: "/api/restart",
+                quit: true,
               })
             }
           >
-            <RotateCcwIcon />
+            <PowerIcon />
           </BarButton>
         )}
 
@@ -318,7 +334,7 @@ export function ControlBar() {
           <BarMenu
             label={restarting ? "Restarting…" : `Mic ${info.mic}`}
             icon={info.mic === "on" ? <MicIcon /> : <MicOffIcon />}
-            disabled={restarting}
+            disabled={restarting || stopped}
           >
             <DropdownMenuLabel>Mic</DropdownMenuLabel>
             <DropdownMenuRadioGroup
@@ -387,6 +403,12 @@ export function ControlBar() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
+            {/* the page then says Stopped (face.ts); grey-area/run starts it again */}
+            {confirm?.quit && (
+              <AlertDialogAction variant="outline" onClick={() => post("/api/quit")}>
+                Quit
+              </AlertDialogAction>
+            )}
             <AlertDialogAction onClick={() => confirm && restart(confirm.path)}>{confirm?.action}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

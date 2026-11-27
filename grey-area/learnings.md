@@ -56,6 +56,13 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
 - **When you use `gum spin`, pass `--spinner.foreground ""`.** It colours the spinner pink by
   default, and our terminal output keeps colour for pass, warn and fail only. (setup PR)
 
+- **When the face page must tell a stop from a restart, have the run script say why before
+  it kills anything.** Both end matron and the face server at the same moment, so from the
+  page they look the same (the link drops and the server is gone), and the link line said
+  "Reconnecting" forever after a stop. Now stop() writes stop or restart to
+  `<work dir>/stopping`, and the face server reads it on SIGTERM and tells each page over
+  `/api/run/events` before it exits (it waits at most 0.5 s for the pages to be sent it).
+
 - **When you give a run-norns-mac.sh command, check the argument order: the work dir comes
   first.** `run-norns-mac.sh restart` used to take "restart" as the work dir and start a second
   copy in ./restart, whose matron couldn't find its relative paths (so maiden had no REPL). A

@@ -311,6 +311,36 @@ function setStatus(text: string, state: string, hover = `${text} - matron at ${U
  * the retries, rather than flipping to "Connecting" and back every second */
 let retrying = false;
 
+/** why Grey Area went, when the run script said (watchRun): "stop" until the next start,
+ * "restart" while it comes back, "" when it didn't say (matron alone went) */
+let ending: "" | "stop" | "restart" = "";
+
+/** the line while the link is down: Stopped and Restarting say what the run script is doing;
+ * otherwise matron went on its own, and the page keeps trying */
+function showDown() {
+  if (ending === "stop") setStatus("Stopped", "off", "Stopped - start again with grey-area/run");
+  else setStatus(ending === "restart" ? "Restarting" : "Reconnecting", "wait");
+}
+
+/** the face server says why it is going, just before it goes (face-server.py, /api/run/events):
+ * a stop and a restart both drop the link, so the page can't tell them apart by itself. The
+ * stream comes back with the next start. Served by any other static server, the call answers
+ * 404 and EventSource gives up, so the line says Reconnecting as before. */
+function watchRun() {
+  const events = new EventSource("/api/run/events");
+  events.onmessage = (ev) => {
+    try {
+      const run = JSON.parse(ev.data).run;
+      if (run !== "stop" && run !== "restart") return;
+      ending = run;
+      // the link may still be up for a moment: matron is stopped at the same time as the server
+      if (!(ws && ws.readyState === WebSocket.OPEN)) showDown();
+    } catch {
+      /* not ours */
+    }
+  };
+}
+
 function connect(face: Face) {
   const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
   const img = ctx.createImageData(W, H);
@@ -320,6 +350,7 @@ function connect(face: Face) {
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     retrying = false;
+    ending = "";
     setStatus("Connected", "ok");
     // a key that was down when the link dropped never got its key up
     for (const n of stuck) send(`k ${n} 0`);
@@ -344,11 +375,12 @@ function connect(face: Face) {
       keyEls[n]?.classList.remove("down");
     }
     retrying = true;
-    setStatus("Reconnecting", "wait");
+    showDown();
     setTimeout(() => connect(face), 1000);
   };
 }
 
+watchRun();
 loadSkin()
   .then((face) => connect(face))
   .catch((err) => {
