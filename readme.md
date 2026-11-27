@@ -2,7 +2,7 @@
 
 norns port for macOS - monome's norns 2.9.4 running natively, with a playable face, grids, MIDI and maiden.
 
-Grey Area runs the real [norns](https://monome.org/docs/norns) software on a Mac: matron, crone, softcut and the SuperCollider engines, built from [monome's source](https://github.com/monome/norns) at v2.9.4, the current stable release. It isn't an emulator of the hardware, so scripts run as they do on the device: the menus, PSETs, TAPE, engines, maiden and the community catalog are all there. You play it from a face in your browser with the mouse and keyboard, and plug in a grid, an arc or a MIDI controller as you would on a norns. If you don't have one, there's a virtual grid, arc and MIDI port. It's a way to try scripts, write them, or keep playing when your norns isn't with you. norns was made by [monome](https://monome.org) and its many contributors (see credits).
+Grey Area runs the real [norns](https://monome.org/docs/norns) software on a Mac: matron, crone, softcut and the SuperCollider engines, built from [monome's source](https://github.com/monome/norns) at v2.9.4, the current stable release. It isn't an emulator of the hardware, so scripts run as they do on the device: the menus, PSETs, TAPE, engines, maiden and the community catalog are all there. You play it from a face in your browser with the mouse and keyboard, and plug in a grid, an arc or a MIDI controller as you would on a norns. If you don't have one, there's a virtual grid, arc and MIDI port. It's a way to try scripts, write them, or keep playing when your norns isn't with you. Plus its just actual fun. norns was made by [monome](https://monome.org) and its many contributors (see credits).
 
 ![Grey Area in a browser window: the norns face with a script on its screen, a 4-ring arc and a 128 grid, lit](grey-area/docs/face.png)
 
@@ -123,11 +123,11 @@ The repository is a fork of monome/norns: `main` started as the unmodified v2.9.
 
 ## how it was made
 
-I made Grey Area with Claude, Anthropic's AI, in Claude Code. Claude wrote most of the code in Grey Area's own changes. I decided what to build, ran and played it on my Mac and my norns, and nothing went in without my say-so.
+I made Grey Area with my buddy Claude, Anthropic's AI. Claude wrote most of the code in Grey Area's own changes. I decided what to build, ran, played, tinkered and broke it on the Mac and my norns, and nothing went in without my say-so. I 
 
-How we worked: I said what was needed in plain words. Claude read norns' source, made the change, built and tested it on Linux, and opened a pull request saying what it had checked and what it couldn't. I ran it, said what I saw and heard, and merged it when it was right. It's also been how I've learned C and DSP.
+How we worked: I said what was needed in plain, (often rambling) words. Claude read norns' source, made the change, built and tested it on Linux, and opened a pull request saying what it had checked and what it couldn't. Lots of back and forth It's also been how ive been learning dsp,and pretending to learn C. I did most of the graphics and ui/ux design and code too.
 
-I'm saying all this plainly because a lot of AI-written code gets shipped without anyone checking it, and you should know how this was checked:
+I'm saying all this plainly as it seems a lot of AI-written code gets shipped without proper testing and checking, and you should know how this was checked:
 
 - **norns itself is monome's code.** matron, crone, softcut, the engines and the Lua library are theirs, and Grey Area's changes sit on top as small commits: about 3,000 lines outside `grey-area/`, most of them new files for the Mac (MIDI, grids, timing, the link to the face). Our tools and the face live in `grey-area/`.
 - **It's measured against a real norns.** The kit in `grey-area/phase0/` runs the same steps on a norns and on Grey Area and compares the screen pixel for pixel, the audio sample by sample, and note timing. A change only counts if the results still match.
