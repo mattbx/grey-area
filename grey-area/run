@@ -10,14 +10,17 @@
 #   grey-area/run devices      MIDI devices, grids and arcs, as the Mac and norns see them
 #   grey-area/run midi         loopback check of the "norns virtual" MIDI port
 #   grey-area/run setup        build or finish building everything (grey-area/mac/setup.sh)
+#   grey-area/run extra start <n>   another norns beside this one (1, 2, 3 = b, c, d; extra stop
+#                              <n>, extra stopall): Zero Gravitas' table, grey-area/tabletop
 #
-# Everything but setup is grey-area/phase0/run-norns-mac.sh, which still works as it always
+# Everything but setup and extra is grey-area/phase0/run-norns-mac.sh, which still works as it always
 # has (run-norns-mac.sh "" restart is grey-area/run restart); its header lists the settings
 # (GA_HOME, GA_MIC, GA_INPUT, GA_AUDIO...).
 here=$(cd "$(dirname "$0")" && pwd)
 case "${1:-}" in
   setup) shift; exec bash "$here/mac/setup.sh" "$@" ;;
-  -h|--help|help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  extra) shift; exec bash "$here/tabletop/m0-mac.sh" "$@" ;;
+  -h|--help|help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   ""|start|stop|restart|status|logs|sweep|devices|midi) ;;
   *) echo "grey-area/run: no command \"$1\" (grey-area/run help lists them)" >&2; exit 2 ;;
 esac

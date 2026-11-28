@@ -1,8 +1,23 @@
-# Tabletop M0 spike: two norns on one JACK server
+# Several norns on one JACK server
 
-Spike for Zero Gravitas (the tabletop app). Question: can two Grey Area norns run at once,
-on one JACK server, each its own set of processes, without leaking into each other? This
-folder is a spike, not a feature: it lives on a branch, not in a pull request.
+For Zero Gravitas (github.com/mattbx/zero-gravitas), a modular table of norns joined by a
+hub. Can several Grey Area norns run at once, on one JACK server, each its own set of
+processes, without leaking into each other? Yes: the M0 spike below showed it, and its
+patches are on main, all off by default, so a plain Grey Area is unchanged.
+
+On the Mac, with Grey Area running (norns a):
+
+```
+grey-area/run extra start 1        # norns b beside it: REPL ws://127.0.0.1:5655, face link 5658
+open "http://127.0.0.1:5557/?matron=ws://127.0.0.1:5658"   # norns b's face, on a's face page
+grey-area/run extra stop 1         # or: extra stopall
+```
+
+Norns n gets its own home in `~/Library/GreyArea/m0/<letter>/we`, every port moved up by
+100 n and a letter in front of its JACK names. It shares your code and audio folders with
+norns a, and plays to the Mac's output too, unless `GA_CRONE_NO_SYSTEM=1` keeps it off
+the system ports (a hub then wires it). The face page's bar buttons (restart, input,
+folders) still act on norns a.
 
 ## What changed in norns (all default off: no env var, stock behaviour)
 
@@ -34,12 +49,20 @@ R=/tmp/m0
 M0_JACKD_OPTS=-S bash m0-norns.sh jack $R
 GA_CRONE_NO_SYSTEM=1 bash m0-norns.sh start $R 0
 GA_CRONE_NO_SYSTEM=1 bash m0-norns.sh start $R 1
+python3 m0-test.py $R
 python3 m0-checks.py $R
 python3 m0-restart.py $R
 bash m0-norns.sh stop $R
 ```
 
+`m0-norns.sh` gives each norns the scripts the checks load (`grey-area/scripts/hello` and
+`m0_cut.lua`), and `m0-test.py` puts the pair back as it found it, so the three run in any
+order.
+
 ## Results (cloud, 27 Nov 2026: Ubuntu 24.04 x86-64, dummy driver, `jackd -S`)
+
+Run again from main on 28 Nov 2026, with the same results: 6/6 checks, the restart check
+passed (0 of 1,920,000 samples off), click lag 48123 on all 6 clicks.
 
 Each answer was stated before the run.
 

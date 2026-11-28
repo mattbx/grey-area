@@ -148,7 +148,7 @@ for pid in os.listdir("/proc"):
         if m and m.group(1) in inode_port:
             by_inst[inst].add(inode_port[m.group(1)])
 overlap = by_inst["a"] & by_inst["b"]
-check("ports", not overlap and by_inst["a"] and by_inst["b"],
+check("ports", bool(not overlap and by_inst["a"] and by_inst["b"]),
       f"expected: two disjoint sets; a {sorted(by_inst['a'])}, b {sorted(by_inst['b'])}, shared {sorted(overlap) or 'none'}")
 
 # --- cross-talk: engine --------------------------------------------------------------------

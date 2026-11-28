@@ -34,6 +34,10 @@ start)
   W=$R/$letter; WE=$W/we
   mkdir -p "$WE/dust/code" "$WE/dust/audio/tape" "$WE/dust/data" "$WE/.local/share/SuperCollider/Extensions" "$WE/.config/SuperCollider" "$W/logs"
   ln -sfn "$N" "$WE/norns"
+  # the scripts the checks load: hello (the tune) and m0_cut (the softcut listener)
+  mkdir -p "$WE/dust/code/m0" "$WE/dust/data/m0"
+  ln -sfn "$N/grey-area/scripts/hello" "$WE/dust/code/hello"
+  cp "$N/grey-area/tabletop/m0_cut.lua" "$WE/dust/code/m0/"
   cp "$N/sc/norns-config.sc" "$WE/.local/share/SuperCollider/Extensions/"
   # the include paths norns-config.sc would add on a first boot (it then needs a restart);
   # written up front so one boot is enough
@@ -42,6 +46,7 @@ start)
   printf "function init_desktop()\n  _boot.add_io('screen:sdl', {})\nend\ninit_desktop()\n" > "$WE/matronrc.lua"
   export HOME=$WE GA_JACK_PREFIX=$prefix
   export GA_CRONE_PORT=$((9999 + o)) GA_MATRON_PORT=$((8888 + o)) GA_SC_SERVER_PORT=$((57110 + o))
+  export GA_FACE_URL=ws://127.0.0.1:$((5558 + o))   # matron's face link (portable builds)
   "$WE/norns/$B/crone/crone" > "$W/logs/crone.log" 2>&1 &
   echo $! > "$W/pids"
   sleep 1

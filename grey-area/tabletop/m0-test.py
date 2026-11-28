@@ -126,6 +126,12 @@ rec = f"{R}/clicks-aligned.wav"
 subprocess.run(["jack_rec", "-f", rec, "-d", "6", "crone:output_1", "b-crone:output_1"],
                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 metro.terminate()
+# leave the pair as it was found: no A -> B cable, A not monitoring, so the next check (m0-checks,
+# m0-restart) starts clean. A cable left here made m0-restart see B change while A restarted.
+for i in (1, 2):
+    jack("disconnect", f"crone:output_{i}", f"b-crone:input_{i}")
+lua(A_PORT, "norns.script.clear() audio.level_monitor(0)", wait=1)
+lua(B_PORT, "norns.script.clear()", wait=1)
 
 
 def onsets(s):
