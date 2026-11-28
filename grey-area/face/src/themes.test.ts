@@ -21,5 +21,7 @@ describe("pickTheme", () => {
     expect(pickTheme("../ui", null)).toEqual({ name: "black", remember: null });
     expect(pickTheme("a/b", null)).toEqual({ name: "black", remember: null });
     expect(pickTheme(null, "../x")).toEqual({ name: "black", remember: undefined });
+    expect(pickTheme("---", null)).toEqual({ name: "black", remember: null });
+    expect(pickTheme("silver-2", null)).toEqual({ name: "silver-2", remember: "silver-2" });
   });
 });

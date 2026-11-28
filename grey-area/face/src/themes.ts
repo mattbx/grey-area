@@ -3,17 +3,22 @@
 // The default theme, black, is src/theme.css, always loaded as part of the page. Any other
 // theme is a CSS file in public/themes/ (served as themes/<name>.css) that sets some of the
 // same tokens on :root; loaded after the page's own CSS, it wins over them, and whatever it
-// doesn't set stays black's. A theme file is served as it is, so adding one needs no build.
+// doesn't set stays black's. Vite copies public/ into dist/ as it builds, so under pnpm dev a
+// new or changed theme file shows on a reload, and on the Mac after a restart or build-face.
 //
-// ?theme=<name> picks one and this browser remembers it; ?theme=black goes back to the
-// default and forgets it. A theme that fails to load is forgotten too, and the page stays
-// black. main.ts awaits loadTheme() before the face, the grid and the arc start, since the
-// face reads --screen-pixel once, as its skin loads.
+// ?theme=<name> picks one and this browser remembers it; ?theme=black, or a name that can't
+// be a theme, goes back to the default and forgets it. A theme that fails to load (or loads
+// something that isn't CSS, as pnpm dev's fallback page is) is forgotten too, and the page
+// stays black. main.ts awaits loadTheme() before the face, the grid and the arc start, since
+// the face reads --screen-pixel once, as its skin loads. A file that takes over 3 s stops
+// holding the page: the devices start in black and its colours land when it does, all but
+// --screen-pixel, which waits for the next reload.
 
 export const DEFAULT_THEME = "black";
 const KEY = "ga-theme";
-/** a theme's name is its file's name: lower case letters, digits and dashes */
-const NAME = /^[a-z0-9-]{1,40}$/;
+/** a theme's name is its file's name: lower case letters, digits and dashes, starting with
+ * a letter or digit */
+const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /**
  * Which theme to use, from ?theme= and the remembered choice, and what to remember now:
@@ -50,37 +55,45 @@ function stored(): string | null {
   }
 }
 
-/** loads the picked theme's file, if it isn't black; resolves once it has applied or failed
- * (or after 3 s, so a slow file never holds the page) */
+/** whether a loaded stylesheet holds any rules: a stylesheet request answered with
+ * something that isn't CSS (pnpm dev answers an unknown path with index.html) still fires
+ * load, but the browser drops it */
+function hasRules(link: HTMLLinkElement): boolean {
+  try {
+    return (link.sheet?.cssRules.length ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** loads the picked theme's file, if it isn't black; resolves once it has applied or failed,
+ * or after 3 s, so a slow file never holds the page (it then keeps loading, and still applies
+ * or is forgotten when it's done) */
 export async function loadTheme(): Promise<string> {
   const { name, remember } = pickTheme(new URLSearchParams(location.search).get("theme"), stored());
   if (remember !== undefined) store(remember);
-  if (name === DEFAULT_THEME) {
-    document.documentElement.dataset.theme = DEFAULT_THEME;
-    return name;
-  }
+  const root = document.documentElement;
+  root.dataset.theme = DEFAULT_THEME;
+  if (name === DEFAULT_THEME) return name;
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = `themes/${name}.css`;
-  const ok = await new Promise<boolean>((resolve) => {
-    const timer = setTimeout(() => resolve(true), 3000);
-    link.onload = () => {
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 3000);
+    const done = (ok: boolean) => {
       clearTimeout(timer);
-      resolve(true);
+      if (ok) {
+        root.dataset.theme = name;
+      } else {
+        link.remove();
+        store(null);
+        console.error(`grey-area face: theme ${name} didn't load (themes/${name}.css); using ${DEFAULT_THEME}`);
+      }
+      resolve();
     };
-    link.onerror = () => {
-      clearTimeout(timer);
-      resolve(false);
-    };
+    link.onload = () => done(hasRules(link));
+    link.onerror = () => done(false);
     document.head.appendChild(link);
   });
-  if (!ok) {
-    link.remove();
-    store(null);
-    console.error(`grey-area face: theme ${name} didn't load (themes/${name}.css); using ${DEFAULT_THEME}`);
-    document.documentElement.dataset.theme = DEFAULT_THEME;
-    return DEFAULT_THEME;
-  }
-  document.documentElement.dataset.theme = name;
-  return name;
+  return root.dataset.theme;
 }
