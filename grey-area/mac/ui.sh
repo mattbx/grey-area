@@ -17,13 +17,13 @@
 ui_init() {
   UI_TTY=0 UI_GUM="" UI_OK="" UI_WARN="" UI_FAIL="" UI_OFF=""
   if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then UI_TTY=1; fi
-  UI_DIM="" UI_LED="" UI_B=""
+  UI_DIM="" UI_LED="" UI_BAR="" UI_B=""
   if [ "$UI_TTY" = 1 ] && [ -z "${NO_COLOR:-}" ]; then
     UI_OFF=$'\033[0m' UI_B=$'\033[1m'
     if [ "$(tput colors 2>/dev/null || echo 8)" -ge 256 ]; then
       # 256-colour picks near the face page's --ok --wait --err --dim --led
       UI_OK=$'\033[38;5;108m' UI_WARN=$'\033[38;5;179m' UI_FAIL=$'\033[38;5;167m'
-      UI_DIM=$'\033[38;5;243m' UI_LED=$'\033[38;5;230m'
+      UI_DIM=$'\033[38;5;243m' UI_LED=$'\033[38;5;230m' UI_BAR=$'\033[38;5;252m'  # bar = the Start button
     else
       UI_OK=$'\033[32m' UI_WARN=$'\033[33m' UI_FAIL=$'\033[31m' UI_DIM=$'\033[2m' UI_LED=""
     fi
@@ -67,7 +67,7 @@ UI_EIGHTHS=("" ▏ ▎ ▍ ▌ ▋ ▊ ▉)
 ui_bar() {
   _p=$1 _w=$2
   [ "$_p" -gt 100 ] && _p=100
-  _e=$((_p * _w * 8 / 100)) _j=0 _out="$UI_LED"
+  _e=$((_p * _w * 8 / 100)) _j=0 _out="$UI_BAR"
   while [ $_j -lt $((_e / 8)) ]; do _out="$_out█"; _j=$((_j + 1)); done
   if [ $_j -lt "$_w" ] && [ $((_e % 8)) -gt 0 ]; then _out="$_out${UI_EIGHTHS[$((_e % 8))]}"; _j=$((_j + 1)); fi
   _out="$_out$UI_DIM"
