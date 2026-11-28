@@ -361,6 +361,22 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   (the stacking, expand-on-hover and swipe transforms) for Animate UI's springs, so the drop
   toasts keep their design only with `animate all --exclude toast`. (drop toasts PR)
 
+## Terminal (setup.sh, grey-area/run)
+
+- **When a step needs a progress bar, draw it yourself: gum 0.17 has none, and `gum spin`'s
+  title can't change while it runs.** ui.sh's own spinner reads the step's log for cmake's
+  `[ 45%]` or waf and ninja's `[123/456]` and draws the bar. (terminal polish PR)
+- **When a box holds OSC 8 links, don't draw it with `gum style`.** It counts the link's escape
+  codes as width, so the right border lands far out. `ui_card` draws it in bash and measures the
+  lines with escapes stripped. (terminal polish PR)
+- **When recording gum in a pseudo-terminal, answer its terminal queries.** gum asks for the
+  background colour (OSC 11) and the cursor position (`ESC[6n`) and waits about 5 s for a reply,
+  so every gum call stalled 5 s in a pty that didn't answer. A real terminal answers at once.
+  (terminal polish PR)
+- **When bash handles glyphs like `▁` or `▌`, keep them in arrays, not one string.** Under a
+  non-UTF-8 locale bash slices `${s:i:1}` by bytes, cutting a glyph in half. Checked with bash
+  3.2.57 and `LANG=C`. (terminal polish PR)
+
 ## Checking against the device
 
 - **When a change makes Grey Area draw something the device doesn't (a convenience, like

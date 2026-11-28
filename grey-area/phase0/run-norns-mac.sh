@@ -273,7 +273,8 @@ running_here() {
 
 # report: one line per part of a running Grey Area (JACK, crone, SuperCollider, matron, the face
 # page, maiden), ✓ running or ✗ not, then where to open it. start prints it once the boot is
-# done, status prints it any time. Returns 1 when a part that should run isn't.
+# done (report card: on a terminal, where to go next in a card when all is well), status prints
+# it any time. Returns 1 when a part that should run isn't.
 our_pid() { pgrep -f "$1" 2>/dev/null | head -1; }
 report() {
   st=0
@@ -308,7 +309,7 @@ report() {
   else
     ui_fail "matron" "not running (matron.log)"; st=1
   fi
-  FACE_URL=""
+  FACE_URL="" MAIDEN_URL=""
   fpid=$(our_pid "face-server.py [0-9]* $N/grey-area/face")
   if [ -n "$fpid" ]; then
     FACE_URL="http://127.0.0.1:$(ps -ww -o args= -p "$fpid" | sed -n 's/.*face-server\.py \([0-9]*\) .*/\1/p')"
@@ -322,7 +323,8 @@ report() {
   mpid=$(our_pid "$P/maiden/maiden server")
   if [ -n "$mpid" ]; then
     mport=$(lsof -nP -a -p "$mpid" -iTCP -sTCP:LISTEN 2>/dev/null | sed -n 's/.*:\([0-9]*\) (LISTEN).*/\1/p' | head -1)
-    ui_ok "maiden" "http://127.0.0.1:${mport:-${GA_MAIDEN_PORT:-5559}}"
+    MAIDEN_URL="http://127.0.0.1:${mport:-${GA_MAIDEN_PORT:-5559}}"
+    ui_ok "maiden" "$MAIDEN_URL"
   elif [ "${GA_MAIDEN_PORT:-5559}" = none ]; then
     ui_skip "maiden" "off (GA_MAIDEN_PORT=none)"
   elif [ ! -x "$P/maiden/maiden" ]; then
@@ -331,6 +333,15 @@ report() {
     ui_fail "maiden" "not running (maiden.log)"; st=1
   fi
   echo
+  if [ "${1:-}" = card ] && [ "$st" = 0 ] && [ "$UI_TTY" = 1 ]; then
+    rows=()
+    [ -z "$FACE_URL" ] || rows+=("Face    $(ui_link "$FACE_URL")")
+    [ -z "$MAIDEN_URL" ] || rows+=("Maiden  $(ui_link "$MAIDEN_URL")")
+    rows+=("Files   $(ui_link "file://$U" "$(printf '%s' "$U" | sed "s|^$HOME/|~/|")")")
+    ui_card ok "$(ui_bold "Grey Area is running")" "" "${rows[@]}" "" \
+      "$(ui_dim "Stop: grey-area/run stop   Logs: grey-area/run logs")"
+    return 0
+  fi
   [ "$st" = 0 ] || ui_note "Logs: $L   (follow them all: grey-area/run logs)"
   [ -z "$FACE_URL" ] || ui_note "Open $FACE_URL"
   ui_note "Your files: $U"
@@ -475,6 +486,10 @@ if [ "$CMD" = midi ]; then
   exit "$R"
 fi
 take_lock
+# the banner, on a terminal (setup's "Start now?" has just shown its own card)
+case "$CMD" in
+  start|restart) [ "$UI_TTY" = 0 ] || [ -n "${GA_NO_BANNER:-}" ] || ui_banner "norns on your Mac" ;;
+esac
 # before stopping a running copy, so a page that can't be built leaves it running
 case "$CMD" in start|restart|restart-nosave) build_face ;; esac
 
@@ -795,5 +810,5 @@ fi
 ui_run "Starting Grey Area" /dev/null boot_wait
 echo
 # 1 when a part didn't come up, for scripts that start it
-report
+report card
 exit $?

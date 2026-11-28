@@ -258,9 +258,7 @@ done_face() { return 1; }
 build_face() { bash "$N/grey-area/phase0/run-norns-mac.sh" build-face; }
 
 # --- checks before building -------------------------------------------------------------------
-echo
-echo "Grey Area setup"
-echo
+ui_banner setup
 FAILED=0
 precheck_fail() { ui_fail "$1" "$2"; shift 2; for l in "$@"; do ui_note "$l"; done; FAILED=1; }
 if [ "$(uname)" = Darwin ]; then
@@ -319,14 +317,28 @@ while IFS=: read -r key title <&3; do
   if "done_$key"; then ui_ok "$label" "already done"; continue; fi
   log="$LOGS/$(printf '%02d' "$i")-$key.log"
   t=$SECONDS
+  # sc3-plugins' build writes its own log; the bar reads that one
+  UI_PROGRESS_LOG=""
+  [ "$key" = sc3plugins ] && UI_PROGRESS_LOG=$SRC/sc3-plugins/build-make.log
   if ui_run "$label" "$log" "build_$key" && { [ "$key" = norns ] || [ "$key" = face ] || "done_$key"; }; then
     ui_ok "$label" "$(ui_time $((SECONDS - t)))"
   else
     ui_fail "$label" "$(ui_time $((SECONDS - t)))"
     echo
-    ui_tail "$log" 20
-    echo
-    echo "Setup stopped at step $i. Fix what the log says, then run it again: finished steps are skipped."
+    [ $((SECONDS - T0)) -lt 60 ] || ui_chime fail "Setup stopped at step $i"
+    if [ "$UI_TTY" = 1 ]; then
+      lines=()
+      while IFS= read -r l; do lines+=("$(ui_dim "$l")"); done <<ERRORS
+$(ui_errors "$log" 6)
+ERRORS
+      ui_card fail "$(ui_bold "Setup stopped at step $i:") $title" "" "${lines[@]}" "" \
+        "Log    $(ui_link "file://$log" "$(printf '%s' "$log" | sed "s|^$HOME/|~/|")")" \
+        "Then   fix it and run setup again. Done steps are skipped."
+    else
+      ui_tail "$log" 20
+      echo
+      echo "Setup stopped at step $i. Fix what the log says, then run it again: finished steps are skipped."
+    fi
     exit 1
   fi
 done 3<<EOF
@@ -334,13 +346,23 @@ $STEPS
 EOF
 
 echo
-ui_ok "Ready" "set up in $(ui_time $((SECONDS - T0)))"
-echo
+took=$(ui_time $((SECONDS - T0)))
+[ $((SECONDS - T0)) -lt 60 ] || ui_chime ok "Set up in $took"
 case "$PWD/" in
   "$N"/*) run=$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1]))' "$N/grey-area/run") ;;
   *) run="$N/grey-area/run" ;;
 esac
 case "$run" in */*) ;; *) run="./$run" ;; esac
-echo "Start Grey Area:   $run"
-echo "Then open:         http://127.0.0.1:5557"
-[ -n "$UI_GUM" ] || [ "$UI_TTY" = 0 ] || echo "(For a nicer look in the terminal: brew install gum)"
+if [ "$UI_TTY" = 0 ]; then
+  ui_ok "Ready" "set up in $took"
+  echo
+  echo "Start Grey Area:   $run"
+  echo "Then open:         http://127.0.0.1:5557"
+  exit 0
+fi
+ui_card ok "$(ui_bold Ready)  set up in $took" "" "Start   $run" "Open    $(ui_link http://127.0.0.1:5557)"
+echo
+if ui_ask "Start Grey Area now?" Start Later 15; then
+  echo
+  GA_NO_BANNER=1 exec bash "$N/grey-area/run"
+fi
