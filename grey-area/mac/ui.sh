@@ -172,15 +172,19 @@ ui_banner() {
   }
   echo
   printf '  %s╭%s╮%s\n' "$UI_DIM" "$_rule" "$UI_OFF"
+  # the whole box first, then the screen moves on the middle line (cursor up 2, then back)
   printf '\033[?25l'
   _frame "$1" "$(ui_wave 0)"
+  printf '\n  %s╰%s╯%s\n' "$UI_DIM" "$_rule" "$UI_OFF"
   _j=1
   while [ $_j -le 16 ]; do
     sleep 0.06
+    printf '\033[2A'
     _frame "$1" "$(ui_wave $_j)"
+    printf '\033[2B\r'
     _j=$((_j + 1))
   done
-  printf '\n  %s╰%s╯%s\n\n\033[?25h' "$UI_DIM" "$_rule" "$UI_OFF"
+  printf '\n\033[?25h'
 }
 
 # ui_chime ok|fail TEXT: a sound and a notification on the Mac, for when someone has walked
