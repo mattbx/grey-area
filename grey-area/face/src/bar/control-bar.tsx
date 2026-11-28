@@ -347,6 +347,7 @@ export function ControlBar() {
           >
             <DropdownMenuLabel>Input</DropdownMenuLabel>
             <DropdownMenuRadioGroup
+              aria-describedby="input-device-note"
               value={info.mic}
               onValueChange={(v) =>
                 v !== info.mic &&
@@ -362,7 +363,10 @@ export function ControlBar() {
               <DropdownMenuRadioItem value="on">On</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
-            <p className="px-1.5 py-1 text-xs text-muted-foreground">Pick the device in Sound settings</p>
+            {/* not a menu item, so the radio group points at it for screen readers */}
+            <p id="input-device-note" className="px-1.5 py-1 text-xs text-muted-foreground">
+              {info.device ? `Uses ${info.device}` : "Pick the device in Sound settings"}
+            </p>
           </BarMenu>
         )}
         {info.open && (

@@ -61,7 +61,7 @@ Every control sends the same key and encoder events as the device's own, so the 
 
 - **Grids** work over USB, as on the device. Arcs should too, but none has been tried yet (the virtual arc works). If serialosc is running, Grey Area goes through it, so other apps can share the grid.
 - **MIDI** devices show up in norns' DEVICES menu, plus a `norns virtual` port that a DAW can play.
-- **Sound** goes to your Mac's output through JACK, at 48 kHz and 128-frame blocks like the device. The input is off by default, so norns' inputs are silent. Turn Input on from the bar and norns hears whatever is picked in Sound settings > Input: the Mac's microphone, an audio interface, or another app through a loopback driver such as BlackHole. `GA_INPUT=file grey-area/run restart` loops a sound file into the inputs instead (`GA_INPUT_FILE=/path/to/file.wav` picks it).
+- **Sound** goes to your Mac's output through JACK, at 48 kHz and 128-frame blocks like the device. The input is off by default, so norns' inputs are silent. Turn Input on from the bar and norns hears whatever is picked in Sound settings > Input (or the one device `GA_JACK_DEVICE` names, see `grey-area/mac/README.md`): the Mac's microphone, an audio interface, or another app through a loopback driver such as BlackHole. For a loopback, set the app's own output to it, not the Mac's: Grey Area plays through the Mac's output as it is at each start, and turning Input on restarts it, so it would feed itself. `GA_INPUT=file grey-area/run restart` loops a sound file into the inputs instead (`GA_INPUT_FILE=/path/to/file.wav` picks it).
 
 More settings are in the header of `grey-area/phase0/run-norns-mac.sh`.
 

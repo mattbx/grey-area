@@ -590,8 +590,10 @@ rm -f "$WE/pids"
 # output only: norns' inputs stay silent and the microphone is never opened (it picks up typing
 # and touches on the Mac). GA_MIC=on opens the default input too: whatever Sound settings >
 # Input names, the microphone, an audio interface or a loopback driver (the face bar calls it
-# Input; macOS may then ask to let Terminal use the microphone). GA_JACK_DEVICE names another output device, by its name in
-# Sound settings or the UID `jackd -d coreaudio -l` shows (with GA_MIC=on it is used for both).
+# Input; macOS may then ask to let Terminal use the microphone). GA_JACK_DEVICE names another
+# output device, by its name in Sound settings or the UID `jackd -d coreaudio -l` shows (with
+# GA_MIC=on it is used for both, and Sound settings' input is ignored; the face bar then names
+# it, from GA_JACK_DEVICE_NAME).
 # GA_AUDIO=dummy is the silent dummy driver the parity runs use. All run 48 kHz, 128 frames, as
 # the device does.
 # Output only needs the device's UID: given `-P none`, jack2 asks for the default duplex device,
@@ -623,6 +625,10 @@ case "${GA_AUDIO:-mac}" in
     OUT=$(printf '%s\n' "$dev_info" | sed -n 1p)
     if [ -n "$OUT" ]; then
       OUT_NAME=$(printf '%s\n' "$dev_info" | sed -n 2p)
+      if [ -n "${GA_JACK_DEVICE:-}" ]; then
+        GA_JACK_DEVICE_NAME=$OUT_NAME
+        export GA_JACK_DEVICE_NAME
+      fi
       echo "grey-area: output device '$OUT_NAME', at $(printf '%s\n' "$dev_info" | sed -n 3p) Hz before JACK sets 48000" > "$WE/logs/jack.log"
     elif [ -n "${GA_JACK_DEVICE:-}" ]; then
       OUT=$GA_JACK_DEVICE   # not an output device audio-device knows: hand it to JACK as it is
