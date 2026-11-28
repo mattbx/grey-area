@@ -2,8 +2,10 @@
 // Each part finds its own elements in index.html and starts itself. They load one at a time, so
 // an error while one starts doesn't stop the rest: the face, the file dropping, the grid, the
 // arc and the sound banner don't depend on each other.
-// shadcn and Tailwind first (in CSS layers), then the page's own styles, which win over them
+// shadcn and Tailwind first (in CSS layers), then the theme and the page's own styles, which win over them
 import "./ui.css";
+// the theme's tokens: every colour the page's own parts draw with
+import "./theme.css";
 import "./style.css";
 
 const parts: [string, () => Promise<unknown>][] = [

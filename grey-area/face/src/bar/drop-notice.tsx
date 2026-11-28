@@ -70,7 +70,7 @@ export function DropNotice() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={fade}
-            className="pointer-events-none fixed inset-2.5 z-60 rounded-xl border-2 border-dashed border-green-500/70 bg-green-500/3"
+            className="pointer-events-none fixed inset-2.5 z-60 rounded-xl border-2 border-dashed border-(--drop)/70 bg-(--drop)/3"
           >
             <span className="absolute right-5 bottom-4 flex items-center gap-2 text-sm text-foreground">
               <UploadIcon className="size-4" />

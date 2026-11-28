@@ -34,6 +34,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
 | `src/devices.ts`, `src/layout.ts` | where the norns, grid and arc sit and how big, and their order (see "Layout") |
 | `src/style.css` | the page's own styles |
+| `src/theme.css` | the theme: every colour the page's own parts draw with, as tokens (see "Colours") |
 | `src/bar/` | the React parts: the floating control bar and the keyboard and mouse controls (see "The control bar") |
 | `src/components/ui/`, `src/lib/utils.ts`, `src/ui.css`, `components.json` | shadcn/ui: its components, theme and settings |
 | `public/skins/` | the skins, copied into `dist/skins/` as they are |
@@ -107,7 +108,7 @@ Moves glide on Animate UI's `spring.reflow` (Motion's `animate`, run on the plai
 
 The real knobs have no marker, so each encoder shows only a short rounded line on its top (3 by 12 units in the skin, white at 10% opacity), to show it turning. Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. The keyboard shortcuts (and `?`) are ignored while a bar menu, the panel or a text field has the focus (`src/keys.ts`), so typing there never plays the norns; a key let go there still reaches it. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
 
-**Lights** (`src/face-lights.ts`). The real norns has no lights on its keys and knobs; these are cues for the mouse and keyboard, in the LED colour of the virtual grid and arc (`--led` in `style.css`), drawn in the dark gap round each control, with the tops shaded a little darker. Nothing is lit at rest. A key's ring lights while it is held down, pressed or latched. A knob's ring lights softly while it turns, brighter the faster it turns, with a short bright trail behind the marker on the side it came from; it holds for a quarter of a second after the last detent, then fades out over about a second. While the page waits for matron, every ring breathes faintly. The screen's light spills faintly onto the glass round the canvas, by how lit the screen is (a blurred rectangle behind the canvas, so the screen's own pixels are never touched). With reduced motion on, the knob ring is simply on while turning and off a moment after, and nothing breathes or fades. The brightness numbers are guesses picked by eye, not taken from anything.
+**Lights** (`src/face-lights.ts`). The real norns has no lights on its keys and knobs; these are cues for the mouse and keyboard, in the LED colour of the virtual grid and arc (`--norns-light`, which is `--led`, in `src/theme.css`), drawn in the dark gap round each control, with the tops shaded a little darker. Nothing is lit at rest. A key's ring lights while it is held down, pressed or latched. A knob's ring lights softly while it turns, brighter the faster it turns, with a short bright trail behind the marker on the side it came from; it holds for a quarter of a second after the last detent, then fades out over about a second. While the page waits for matron, every ring breathes faintly. The screen's light spills faintly onto the glass round the canvas, by how lit the screen is (a blurred rectangle behind the canvas, so the screen's own pixels are never touched). With reduced motion on, the knob ring is simply on while turning and off a moment after, and nothing breathes or fades. The brightness numbers are guesses picked by eye, not taken from anything.
 
 ## Files
 
@@ -158,6 +159,12 @@ Frames come from the ssd1322 driver, so matron must be built **without** `--desk
 ## Light
 
 `src/light.ts` turns levels into light: the gray table (gamma) and contrast as the SSD1322 datasheet describes them, then sRGB. Two numbers in it are choices, not measurements: `EXPOSURE` (default contrast puts a full level just under white) and `GLOW` (level 1 still glows from pre-charge; raised from 0.004 to 0.03 on 2026-11-24 because awake's level-1 lines were invisible here but clear on the reference norns; `?glow=0.05` on the page tries another value, for matching the device by eye). Both get calibrated against photos of the reference norns (`scenarios/photo.json`). Pre-charge (`screen.brightness`, SYSTEM > DISPLAY brightness) isn't modelled yet: the frame carries it, but until the photos show how much it dims, changing it does nothing here while the device dims. `pnpm test` checks the model against numbers worked out by hand.
+
+## Colours
+
+Every colour the page's own parts draw with is a token in `src/theme.css`: the page, the link dot and the drop frame, the lights on the norns face, the virtual grid and the virtual arc. `style.css` and the few Tailwind classes that colour things (`bg-(--link-ok)`, `border-(--drop)/70`) only read them, so a theme is one set of values. There are two levels, as in shadcn's theme: the base (five device greys, `--shade-1` to `--shade-5`, and the LED colour `--led`), and the roles (`--grid-key`, `--arc-cap`, `--page-bg` and so on), most of which point at the base. Setting the six base values recolours the grid, the arc and the norns' lights together; setting a role changes that part alone. The control bar, menus, dialogs and toasts take shadcn's own tokens (`src/ui.css`). The debug overlays (`?hits=1`, `?wheel=1`) keep their own colours.
+
+The norns art itself still has its colours inside its SVG, and the screen's lit-pixel colour is `pixel` in `skin.json`; both are to move onto tokens next, so that a theme covers the whole device.
 
 ## Skins
 

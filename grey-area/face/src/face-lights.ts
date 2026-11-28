@@ -2,7 +2,7 @@
 //
 // The real norns has none of this: its keys and knobs are plain. These are cues for the
 // mouse and keyboard, drawn in the skin's dark gap round each control, in the same LED
-// colour as the virtual grid and arc (--led in style.css):
+// colour as the virtual grid and arc (--norns-light, which is --led, in theme.css):
 // - a key's ring lights while it is held down (pressed, or latched with shift-click)
 // - a knob's ring lights softly while it turns, brighter the faster, with a short bright
 //   trail behind the turn mark; it starts fading a quarter of a second after the last detent

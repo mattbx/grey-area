@@ -103,7 +103,7 @@
     --border: oklch(0.985 0 0 / 5%);
     --input: oklch(1 0 0 / 10%);
     /* focus ring: drawn at 50% (outline-ring/50, ring-ring/50), so this is light enough to
-       give 3.2:1 against --bg once halved (accessibility review item 7; 0.556 gave 1.86:1) */
+       give 3.2:1 against --page-bg once halved (accessibility review item 7; 0.556 gave 1.86:1) */
     --ring: oklch(0.78 0 0);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
