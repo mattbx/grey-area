@@ -340,8 +340,9 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
 - **When you swap a Tailwind palette colour with an opacity, like `border-green-500/70`, for a
   token, `border-(--drop)/70`, expect the same pixels but a different fallback.** Tailwind writes a
   hex fallback (`#00c758b3`) for the palette colour, but can't work one out for a variable, so the
-  fallback is the opaque colour. Only browsers without `color-mix()` (Safari before 16.2) use it;
-  the shots matched to 0 px. Read the built CSS in `dist/assets/` to see both. (Theme tokens PR)
+  fallback is the opaque colour. Only browsers without `color-mix()` (Safari before 16.2) would
+  use it, and Tailwind v4 already needs Safari 16.4, so in practice nobody sees it; the shots
+  matched to 0 px. Read the built CSS in `dist/assets/` to see both. (Theme tokens PR)
 
 - **When a Radix tooltip wraps a dropdown menu's trigger, keep the tooltip shut while the menu
   is open and for about 300 ms after it closes.** Uncontrolled, the tooltip showed over the open

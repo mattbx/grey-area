@@ -28,7 +28,7 @@ const PX_PER_DETENT_WHEEL = 40; // wheel or trackpad scroll per encoder step
 const PX_PER_DETENT_DRAG = 12; // pointer drag per encoder step
 const DEG_PER_DETENT = 15; // only for the marker on the knob
 // the turn mark, in the skin's own units (the black art is 1 unit per Figma px):
-// a rounded line, 3 wide by 12 tall, white at 10%
+// a rounded line, 5 wide by 15 tall, in the LED colour (--norns-light)
 const MARKER_W = 5;
 const MARKER_H = 15;
 
