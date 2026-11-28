@@ -1,8 +1,8 @@
 # norns emulator - phase 0 kit
 
-The reference rig from the plan (project files `research/norns-emulator-plan.md`), phase 0: stock norns `v2.9.4` (release 260102, as on the reference device) built and booted off the device, and a parity driver that runs the same scripted scenario on the real norns and on the build, then compares the screens.
+Grey Area's reference rig, phase 0: stock norns `v2.9.4` (release 260102, as on the reference device) built and booted off the device, and a parity driver that runs the same scripted scenario on the real norns and on the build, then compares the screens.
 
-Now part of Grey Area (this repo). A copy also lives in project files `norns-emu/phase0/`. The kit is our own code; the patch is a diff against monome's GPL-3 sources, and the same change is a commit on this repo's branch.
+Now part of Grey Area (this repo). The kit is our own code; the patch is a diff against monome's GPL-3 sources, and the same change is a commit on this repo's branch.
 
 ## What's here
 
@@ -19,7 +19,7 @@ Now part of Grey Area (this repo). A copy also lives in project files `norns-emu
 | `scenarios/draw.json` | Direct drawing: the 16 levels, lines with aa off and on, norns.ttf text at whole, half and 3/8 pixel positions |
 | `runs/cloud-c116/` | The cloud build's runs of both scenarios (Cairo 1.16), ready to compare against the device |
 | `runs/device-menu/`, `runs/device-draw/` | The device's own runs of both screen scenarios (the reference norns, 260102): the reference the builds are compared against |
-| `runs/device-audio/`, `runs/cloud-audio-1/` | The audio scenario on the device and in the cloud; `runs/device-vs-cloud-audio.txt` is the comparison (a second cloud take, the null case, stayed in project files) |
+| `runs/device-audio/`, `runs/cloud-audio-1/` | The audio scenario on the device and in the cloud; `runs/device-vs-cloud-audio.txt` is the comparison (a second cloud take, the null case, isn't kept here) |
 | `runs/cloud-c118-draw/` | The same draw run on Ubuntu's Cairo 1.18, kept to show the difference |
 | `text-118-vs-116.png` | That difference, side by side |
 
@@ -69,7 +69,7 @@ The branch adds a portable platform layer to matron (`./waf configure --portable
 The norns on the same network, booted as normal. The scenario clears the loaded script, plays menu keys, and writes screenshots to `dust/data/parity/` on the norns.
 
 ```sh
-# copy the kit from project files to the Mac, then:
+# from this repo's grey-area/ folder:
 cd phase0
 python3 parity.py run scenarios/menu.json --host norns.local --out runs/device/menu
 python3 parity.py run scenarios/draw.json --host norns.local --out runs/device/draw
