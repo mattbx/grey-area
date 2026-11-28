@@ -13,8 +13,10 @@ export interface Info {
   arc: boolean;
   /** Grey Area can be restarted from the page (started by run-norns-mac.sh) */
   restart: boolean;
-  /** this run's microphone, or null when there is no Mac audio to change */
+  /** this run's input (macOS's sound input) on or off, or null when there is no Mac audio to change */
   mic: "on" | "off" | null;
+  /** the device GA_JACK_DEVICE names, used for input and output instead of Sound settings' input, or null */
+  device: string | null;
   /** maiden's URL, or null when it isn't built */
   maiden: string | null;
 }
@@ -26,6 +28,7 @@ export const NO_SERVER: Info = {
   arc: false,
   restart: false,
   mic: null,
+  device: null,
   maiden: null,
 };
 

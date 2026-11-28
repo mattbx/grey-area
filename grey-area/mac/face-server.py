@@ -11,7 +11,9 @@ small API under /api/ for the page (grey-area/face/src/):
 
   GET  /api/info              what works here: "audio" (this server is there), "open",
                               "grid", "arc", "restart", "mic" ("on" or "off" for this run,
-                              null when there is no Mac audio to change) and "maiden" (its
+                              null when there is no Mac audio to change), "device" (the
+                              device GA_JACK_DEVICE names, which the input uses instead of
+                              Sound settings' input; null when it isn't set) and "maiden" (its
                               URL, or null when it isn't built)
   GET  /api/status            {"audio": "stopped", "at": "HH:MM:SS"} once JACK has stopped on
                               its own (grey-area/mac/jack-watch.sh writes the status file),
@@ -38,7 +40,8 @@ and for the control bar (grey-area/face/src/bar/):
                               server too; only when the run script started it (GA_RUN, GA_WE)
   POST /api/quit              stops Grey Area as run-norns-mac.sh stop does (saving norns'
                               state first), detached in the same way
-  POST /api/mic?on=1|0        saves the microphone setting in <work dir>/settings/mic, which
+  POST /api/mic?on=1|0        saves the input setting (the bar's Input: macOS's sound input,
+                              not only the microphone) in <work dir>/settings/mic, which
                               the run script reads at start, then restarts Grey Area with it
                               (a plain restart keeps the run's GA_MIC)
 
@@ -408,9 +411,13 @@ class Handler(SimpleHTTPRequestHandler):
             if url.path == "/api/info":
                 restart = can_restart()
                 mic = os.environ.get("GA_MIC", "off") if restart and os.environ.get("GA_AUDIO") == "mac" else None
+                # with GA_JACK_DEVICE, JACK opens that one device for input and output, and
+                # Sound settings' input is ignored: the bar names it instead
+                jack_device = os.environ.get("GA_JACK_DEVICE") or None
+                device = (os.environ.get("GA_JACK_DEVICE_NAME") or jack_device) if mic and jack_device else None
                 return self.reply(200, {"audio": True, "open": sys.platform == "darwin",
                                         "grid": self.has_virtual(), "arc": self.has_virtual(),
-                                        "restart": restart, "mic": mic,
+                                        "restart": restart, "mic": mic, "device": device,
                                         "maiden": os.environ.get("GA_FACE_MAIDEN") or None})
             if url.path == "/api/status":
                 return self.reply(200, self.audio_status())

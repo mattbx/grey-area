@@ -53,7 +53,7 @@ The keyboard shortcuts show on the page with `?`.
 | virtual grid | click a key; shift-click latches it | |
 | virtual arc | scroll or drag a ring; Option and scroll for fine turns; click the middle to push | |
 
-The bar at the top right has a screenshot, restart, the virtual grid (64, 128 or 256) and arc (2 or 4 rings), the microphone, your folders in Finder, maiden, and the shortcuts. The norns, grid and arc fit themselves to the window. To change their order, drag the hidden spot in a device's top-right corner, or `Tab` to it and use the arrow keys.
+The bar at the top right has a screenshot, restart, the virtual grid (64, 128 or 256) and arc (2 or 4 rings), the input, your folders in Finder, maiden, and the shortcuts. The norns, grid and arc fit themselves to the window. To change their order, drag the hidden spot in a device's top-right corner, or `Tab` to it and use the arrow keys.
 
 Every control sends the same key and encoder events as the device's own, so the menus and scripts behave exactly as on a norns.
 
@@ -61,7 +61,7 @@ Every control sends the same key and encoder events as the device's own, so the 
 
 - **Grids** work over USB, as on the device. Arcs should too, but none has been tried yet (the virtual arc works). If serialosc is running, Grey Area goes through it, so other apps can share the grid.
 - **MIDI** devices show up in norns' DEVICES menu, plus a `norns virtual` port that a DAW can play.
-- **Sound** goes to your Mac's output through JACK, at 48 kHz and 128-frame blocks like the device. The microphone is off by default, so norns' inputs are silent. Turn it on from the bar. `GA_INPUT=file grey-area/run restart` loops a sound file into the inputs instead (`GA_INPUT_FILE=/path/to/file.wav` picks it).
+- **Sound** goes to your Mac's output through JACK, at 48 kHz and 128-frame blocks like the device. The input is off by default, so norns' inputs are silent. Turn Input on from the bar and norns hears whatever is picked in Sound settings > Input (or the one device `GA_JACK_DEVICE` names, see `grey-area/mac/README.md`): the Mac's microphone, an audio interface, or another app through a loopback driver such as BlackHole. For a loopback, set the app's own output to it, not the Mac's: Grey Area plays through the Mac's output as it is at each start, and turning Input on restarts it, so it would feed itself. `GA_INPUT=file grey-area/run restart` loops a sound file into the inputs instead (`GA_INPUT_FILE=/path/to/file.wav` picks it).
 
 More settings are in the header of `grey-area/phase0/run-norns-mac.sh`.
 
@@ -99,6 +99,7 @@ Found something else? Please open an issue with your macOS version, the script, 
 Grey Area is an early release. Next, roughly in this order:
 
 - **a settings panel** on the face: Grey Area's own options, tools (unstick a hung engine, reload, check every script) and docs, in one place
+- **choose the input on the face**: pick the audio interface, loopback or microphone (and which two channels) from the face, instead of in Sound settings
 - **closer to the device**: the screen's glow matched to photos of a real norns, a whole-pixel screen size, and tighter Lua timing
 - **easier script installs**: drop a script folder or zip onto the face, or paste a GitHub link
 - **better access**: the face, grid and arc usable from the keyboard and with a screen reader
