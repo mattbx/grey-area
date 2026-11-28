@@ -8,15 +8,18 @@
 // matron posts those as the same key and encoder events the device's own
 // controls make.
 //
-// The art is a skin: an SVG plus skin.json saying where the screen and the
-// six controls are, in the SVG's own coordinates. Swap skins with ?skin=name
-// (a folder in skins/). Nothing here knows what the art looks like.
+// The norns is a skin: skin.json gives the size of every part (the body, the
+// jacks, the glass, the keys and knobs) and where the screen and the six
+// controls are, and norns-art.ts draws it from those numbers in the theme's
+// colours. A skin can bring its own SVG instead (`art`). Swap skins with
+// ?skin=name (a folder in skins/).
 
 import { forPageUI } from "./keys";
 import { W, H, parseFrame, render, hexToLinear } from "./light";
 import { statusLine } from "./live-text";
 import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
 import { listenForEnding, onEnding, type Ending } from "./run-ending";
+import { drawNorns, type NornsArtSpec, type RectSpec } from "./norns-art";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
@@ -99,17 +102,40 @@ function turn(n: number, d: number) {
 
 const SVGNS = "http://www.w3.org/2000/svg";
 
-/** skin.json: where the screen and controls are, in the SVG's own coordinates */
-interface Skin {
-  art: string;
+/** skin.json: the norns' parts, the screen and the controls, all in the skin's own units
+ * (the viewBox). The parts (NornsArtSpec) are drawn by norns-art.ts, unless `art` names an
+ * SVG to show instead, drawn in the same units. */
+interface Skin extends Partial<Omit<NornsArtSpec, "glass">> {
+  /** an SVG in the skin's folder to show instead of drawing the parts (optional) */
+  art?: string;
   viewBox: [number, number, number, number];
   screen: { x: number; y: number; w: number; h: number };
-  /** the glass round the screen, for the screenshot's margin (optional: no margin without it) */
-  glass?: { x: number; y: number; w: number; h: number };
-  pixel?: string;
+  /** the glass round the screen, also the screenshot's margin (a drawn skin needs it; an `art`
+   * skin without it gets no margin) */
+  glass?: RectSpec;
   /** a description of the skin, for whoever reads skin.json (not shown on the page) */
   note?: string;
   controls: Record<string, { cx: number; cy: number; r: number }>;
+}
+
+/** the parts to draw, or null when the skin doesn't give them all */
+function artSpec(skin: Skin): NornsArtSpec | null {
+  const { body, jacks, glass, key, enc } = skin;
+  return body && jacks && glass && key && enc ? { body, jacks, glass, key, enc } : null;
+}
+
+/** linear r, g, b of a CSS colour (the theme's --screen-pixel), whatever its notation: the
+ * browser draws it and reads the pixel back. White if it isn't a colour. */
+function colorToLinear(css: string): number[] {
+  const c = document.createElement("canvas");
+  c.width = c.height = 1;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx || !css) return hexToLinear("#ffffff");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = css;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return hexToLinear("#" + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1));
 }
 
 interface Face {
@@ -140,16 +166,21 @@ export function screenGlass(): GlassMargin {
 async function loadSkin(): Promise<Face> {
   const base = `skins/${SKIN}/`;
   const skin: Skin = await (await fetch(base + "skin.json")).json();
-  const art = await (await fetch(base + skin.art)).text();
   const [vx, vy, vw, vh] = skin.viewBox;
   device.style.aspectRatio = `${vw} / ${vh}`;
 
   const artBox = document.createElement("div");
   artBox.className = "layer";
-  artBox.innerHTML = art;
-  const svg = artBox.querySelector("svg");
-  svg?.setAttribute("width", "100%");
-  svg?.setAttribute("height", "100%");
+  const parts = artSpec(skin);
+  if (skin.art || !parts) {
+    artBox.innerHTML = skin.art ? await (await fetch(base + skin.art)).text() : "";
+    const svg = artBox.querySelector("svg");
+    svg?.setAttribute("width", "100%");
+    svg?.setAttribute("height", "100%");
+    if (!skin.art) console.error(`grey-area face: skin ${SKIN} has neither art nor all its parts`);
+  } else {
+    artBox.appendChild(drawNorns(parts, skin.controls, skin.viewBox));
+  }
   device.appendChild(artBox);
 
   // the screen's light round the glass: a layer between the art and the screen canvas
@@ -166,7 +197,8 @@ async function loadSkin(): Promise<Face> {
   spillLayer.setAttribute("viewBox", skin.viewBox.join(" "));
   spillLayer.setAttribute("class", "layer lights");
   spillLayer.setAttribute("aria-hidden", "true");
-  const spill = screenSpill(spillLayer, s, skin.pixel || "#ffffff");
+  // a lit pixel's colour is the theme's (theme.css)
+  const spill = screenSpill(spillLayer, s, "var(--screen-pixel)");
   device.appendChild(spillLayer);
 
   // the screen: a 128 x 64 canvas scaled up without smoothing
@@ -227,7 +259,8 @@ async function loadSkin(): Promise<Face> {
   device.appendChild(over);
   if (params.has("hits")) device.classList.add("show-hits");
 
-  return { canvas, tint: hexToLinear(skin.pixel || "#ffffff"), spill };
+  const pixel = getComputedStyle(document.documentElement).getPropertyValue("--screen-pixel").trim();
+  return { canvas, tint: colorToLinear(pixel), spill };
 }
 
 function wireKey(el: SVGElement, n: number) {

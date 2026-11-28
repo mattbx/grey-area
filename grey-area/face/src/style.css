@@ -18,6 +18,14 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 .dragging-device, .dragging-device * { cursor: grabbing !important; }
 #device { user-select: none; -webkit-user-select: none; touch-action: none; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the norns, drawn from skin.json (norns-art.ts): each part in its theme colour */
+.norns-art .body { fill: var(--norns-body); stroke: var(--norns-edge); }
+.norns-art .jack { fill: var(--norns-jack); }
+.norns-art .glass { fill: var(--norns-glass); stroke: var(--norns-glass-edge); }
+.norns-art .well { fill: var(--norns-well); }
+.norns-art .rim { fill: none; stroke: var(--norns-rim); }
+.norns-art .cap { fill: var(--norns-cap); }
+.norns-art .bevel { fill: none; stroke: var(--norns-bevel); }
 .screen { position: absolute; image-rendering: pixelated; background: var(--screen-off); }
 .controls .hit { fill: transparent; cursor: pointer; }
 .controls .enc .hit { cursor: grab; }

@@ -151,8 +151,10 @@ export function screenSpill(
   layer.appendChild(defs);
   const rect = el("rect", {
     x: s.x, y: s.y, width: s.w, height: s.h,
-    fill: pixel, filter: "url(#ga-spill)", class: "spill",
+    filter: "url(#ga-spill)", class: "spill",
   });
+  // as a style, not the fill attribute, since the colour may be a CSS variable
+  rect.style.fill = pixel;
   layer.appendChild(rect);
   let shown = -1;
   return (rgba) => {
