@@ -212,12 +212,12 @@ ui_errors() {
 }
 
 # ui_ask QUESTION YES NO SECONDS: yes or no on a terminal, YES by itself after SECONDS. gum's
-# buttons when it is installed (in the soft colours, not its pink), a plain [Y/n] otherwise.
+# buttons when it is installed (light grey on dark, not its pink), a plain [Y/n] otherwise.
 # Returns 0 for yes.
 ui_ask() {
   if [ -n "$UI_GUM" ]; then
     gum confirm "$1" --affirmative "$2" --negative "$3" --default --timeout "${4}s" \
-      --prompt.foreground 252 --selected.foreground 230 --selected.background 238 \
+      --prompt.foreground 252 --selected.foreground 233 --selected.background 252 \
       --unselected.foreground 244 --unselected.background 235 --padding "0 1" --no-show-help
     _a=$?
     [ "$_a" = 130 ] && exit 130
