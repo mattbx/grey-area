@@ -4,6 +4,7 @@
 
 #include "MixerClient.h"
 #include "Commands.h"
+#include "InstanceName.h"
 #include "Utilities.h"
 
 #include "effects/CompressorParams.h"
@@ -14,7 +15,7 @@
 using namespace crone;
 
 MixerClient::MixerClient()
-    : Client<6, 6>("crone") {
+    : Client<6, 6>(instanceName("crone")) {
 }
 
 void MixerClient::process(jack_nframes_t numFrames) {

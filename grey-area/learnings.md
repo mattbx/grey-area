@@ -376,6 +376,12 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   `_menu.locked` is only true on a fresh boot.
 - **Screens are 0 px only with Cairo 1.16.0 and FreeType 2.10.4**, the device's versions.
 
+- **When a check script cables or loads things on a shared JACK server, put them back at its
+  end, because the next script's null case assumes a clean start.** `m0-test.py` left norns a
+  cabled into b's input; `m0-restart.py` run straight after it then saw b's output move by
+  -15.6 dBFS while a restarted, which looked like cross-talk. Unplugged at the end, all three
+  pass in any order. (tabletop, 28 Nov 2026)
+
 ## CI
 
 - **When a repository's workflows never run, look at its Actions tab before the workflow

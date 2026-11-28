@@ -12,6 +12,7 @@
 
 #include "BufDiskWorker.h"
 #include "Commands.h"
+#include "InstanceName.h"
 #include "OscInterface.h"
 
 using namespace crone;
@@ -38,8 +39,9 @@ OscInterface::OscMethod::OscMethod(string p, string f, OscInterface::Handler h)
 void OscInterface::init(MixerClient *m, SoftcutClient *sc) {
     quitFlag = false;
     // FIXME: should get port configs from program args or elsewhere
-    port = "9999";
-    matronAddress = lo_address_new("127.0.0.1", "8888");
+    // (Grey Area: from the environment, so several norns can run at once; stock by default)
+    port = envPort("GA_CRONE_PORT", "9999");
+    matronAddress = lo_address_new("127.0.0.1", envPort("GA_MATRON_PORT", "8888"));
 
     st = lo_server_thread_new(port.c_str(), handleLoError);
     addServerMethods();
