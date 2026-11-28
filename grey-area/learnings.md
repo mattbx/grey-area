@@ -19,6 +19,11 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   once (or a menu RESTART during a start by hand) lost the first copy's pids, left it running,
   and the second copy's crone segfaulted. Now: one start or stop at a time (a mkdir lock),
   start stops a running copy first, and every process is matched by command line too. (PR 7)
+- **When you ask whether an extra norns is running, ask JACK, not the pids file.** A live
+  first pid only says some process kept that number: a norns b whose crone had died (or whose
+  JACK server had restarted) still said "already running", had no `b-` ports, and blocked
+  every later start until a manual `extra stop 1`. Now `extra start` calls it running only when
+  `b-crone:output_1` is on JACK, and clears a leftover pids file's processes first.
 - **When you match sclang on the Mac, match its resolved path too.** `$P/bin/sclang` is a
   wrapper that execs `.../SuperCollider.app/Contents/MacOS/sclang`, so the running command line
   never shows the wrapper's path. (PR 7)
