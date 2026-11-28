@@ -1,11 +1,13 @@
 {
   "name": "black",
   "note": "black norns (2022 on), drawn to its published size; positions from a photo, within about 0.5 mm",
-  "art": "norns-black.svg",
   "viewBox": [0, 0, 1575, 1030],
+  "body": { "x": 1, "y": 15, "w": 1573, "h": 1014, "r": 16, "edge": 3.10855 },
+  "jacks": { "x": [110, 284, 458, 632, 808], "y": 0, "w": 81, "h": 26, "r": 6 },
+  "glass": { "x": 125, "y": 586, "w": 687, "h": 355, "r": 6, "edge": 4.14474 },
   "screen": { "x": 149, "y": 604, "w": 640, "h": 320 },
-  "glass": { "x": 125, "y": 586, "w": 687, "h": 355 },
-  "pixel": "#ffffff",
+  "key": { "well": 48, "rim": 2.90132, "cap": 38.473, "bevel": 6.2171 },
+  "enc": { "well": 76, "rim": 2.90132, "cap": 64.5, "bevel": 6.2171 },
   "controls": {
     "k1": { "cx": 176, "cy": 417, "r": 48 },
     "e1": { "cx": 356, "cy": 417, "r": 72 },

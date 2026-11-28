@@ -4,20 +4,19 @@
    src/bar/) reads these and has no colours of its own, and the screenshot reads --screen-off,
    so a theme is one set of these values.
    Two levels, as shadcn's theme has:
-   - the base: five device greys and the LED colour. Setting these recolours the grid, the
-     arc and the norns' lights together (shade-1 only once the norns art reads it);
+   - the base: five device greys and the LED colour. Setting these six recolours the norns,
+     the grid and the arc together;
    - the roles: what each part is drawn in, most of them pointing at the base. Set one to
      change that part alone.
    The control bar, menus, dialogs and toasts are shadcn's and take its own tokens (ui.css).
    The debug overlays (?hits=1, ?wheel=1) keep their own colours and aren't part of a theme. */
 :root {
   /* ---- base ---- */
-  /* the device greys, darkest first. The black norns art uses the same five, still inside its
-     SVG for now; shade-1, the well round each key and knob there, has no reader here yet */
-  --shade-1: #050505;
+  /* the device greys, darkest first, shared by the norns, the grid and the arc */
+  --shade-1: #050505; /* the wells round the norns' keys and knobs */
   --shade-2: #0C0C0D; /* device bodies */
-  --shade-3: #161618; /* body edges */
-  --shade-4: #1B1B1D; /* caps: the middle of each arc ring */
+  --shade-3: #161618; /* body edges, jacks */
+  --shade-4: #1B1B1D; /* caps: key and knob tops, the middle of each arc ring */
   --shade-5: #222225; /* unlit keys and LEDs, rims */
   /* the LED colour: the virtual grid and arc, and the lights on the norns face's keys and knobs */
   --led: #f4ecd8;
@@ -39,8 +38,19 @@
   --link-error: var(--destructive);
   --drop: oklch(72.3% 0.219 149.579); /* green-500, drawn at 70% (border) and 3% (tint) */
 
-  /* ---- the norns face: the parts the page draws over the skin's art ---- */
+  /* ---- the norns ---- */
   --screen-off: #000; /* behind the screen canvas, and the screenshot's margin: an unlit pixel */
+  --screen-pixel: #fff; /* a fully lit pixel; light.ts dims it for each level */
+  --norns-body: var(--shade-2);
+  --norns-edge: var(--shade-3); /* the body's outline */
+  --norns-jack: var(--shade-3); /* the jacks along the top */
+  --norns-glass: var(--screen-off); /* the same as an unlit pixel, so screen and glass read as one */
+  --norns-glass-edge: var(--shade-4);
+  --norns-well: var(--shade-1); /* the dark gap in the shell round each key and knob */
+  --norns-rim: var(--shade-5); /* the line round the gap's outer edge */
+  --norns-cap: var(--shade-4); /* each key's and knob's top */
+  --norns-bevel: var(--shade-5); /* the line round the top's edge */
+  /* drawn by the page over the art: */
   --norns-light: var(--led); /* the rings round the keys and knobs, and the turn marker */
   --norns-cap-shade: #000; /* darkens each key's and knob's top, at 30% */
 

@@ -343,6 +343,20 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   fallback is the opaque colour. Only browsers without `color-mix()` (Safari before 16.2) would
   use it, and Tailwind v4 already needs Safari 16.4, so in practice nobody sees it; the shots
   matched to 0 px. Read the built CSS in `dist/assets/` to see both. (Theme tokens PR)
+- **When a screenshot needs the sound-stopped banner, give face-server.py a status file, don't
+  unhide the banner by hand.** `status.ts` asks `/api/status` every 2 s and hides it again, so a
+  hand-shown banner was there in one run and gone in the next. A file holding
+  `{"audio": "stopped", "at": "12:00:00"}` as face-server.py's 4th argument shows it every time.
+  (Norns drawn in code PR)
+- **When you swap Figma's SVG of a shape for the same shape drawn in code, expect only
+  anti-aliasing to differ.** Figma draws circles as four Bezier curves and an inside line as a
+  centred stroke masked by the shape; the browser's own circle and a half-width stroke set half
+  way in cover the same band. Over the whole norns at 1x, 3531 edge pixels differed: 2063 by 1-2
+  levels in 255, 44 by more than 10, at most 14; every flat fill matched exactly (Figma's
+  `color(display-p3 ...)` fallbacks render as the same bytes as their hex). Drawing Figma's
+  masked strokes in code instead barely changed that (3334 px, at most 16, measured before the
+  banner was in the shots), so the simpler way
+  stayed. (Norns drawn in code PR)
 
 - **When a Radix tooltip wraps a dropdown menu's trigger, keep the tooltip shut while the menu
   is open and for about 300 ms after it closes.** Uncontrolled, the tooltip showed over the open

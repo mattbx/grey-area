@@ -28,6 +28,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `index.html` | the page's markup |
 | `src/main.ts` | the one entry: the styles, then each part below, one at a time in this order, so one that fails doesn't stop the rest |
 | `src/face.ts` | the skin, the screen canvas, the keys and encoders, the link to matron |
+| `src/norns-art.ts` | draws the norns from its skin's numbers (see "Skins") |
 | `src/keys.ts` | whether a key press is for the page's own menus and fields rather than the norns |
 | `src/light.ts` | levels to light (see "Light") |
 | `src/files.ts`, `src/status.ts` | dropping sound files in, and the sound-stopped banner |
@@ -162,31 +163,36 @@ Frames come from the ssd1322 driver, so matron must be built **without** `--desk
 
 ## Colours
 
-Every colour the page's own parts draw with is a token in `src/theme.css`: the page, the logo's tile, the link dot and the drop frame, the screenshot's margin, the lights on the norns face, the virtual grid and the virtual arc. `style.css` and the few Tailwind classes that colour things (`bg-(--link-ok)`, `border-(--drop)/70`) only read them, so a theme is one set of values. There are two levels, as in shadcn's theme: the base (five device greys, `--shade-1` to `--shade-5`, and the LED colour `--led`), and the roles (`--grid-key`, `--arc-cap`, `--page-bg` and so on), most of which point at the base. Setting the base recolours the grid, the arc and the norns' lights together (`--shade-1` has no reader until the norns art moves onto tokens); setting a role changes that part alone. The control bar, menus, dialogs and toasts take shadcn's own tokens (`src/ui.css`). The debug overlays (`?hits=1`, `?wheel=1`) keep their own colours.
+Every colour the page's own parts draw with is a token in `src/theme.css`: the page, the logo's tile, the link dot and the drop frame, the norns (its body, jacks, glass, keys and knobs, the screen's lit and unlit pixels, and the lights), the virtual grid and the virtual arc. `style.css` and the few Tailwind classes that colour things (`bg-(--link-ok)`, `border-(--drop)/70`) only read them, and the screen and the screenshot read `--screen-pixel` and `--screen-off`, so a theme is one set of values. There are two levels, as in shadcn's theme: the base (five device greys, `--shade-1` to `--shade-5`, and the LED colour `--led`), and the roles (`--norns-cap`, `--grid-key`, `--page-bg` and so on), most of which point at the base. Setting the six base values recolours the norns, the grid and the arc together; setting a role changes that part alone. The control bar, menus, dialogs and toasts take shadcn's own tokens (`src/ui.css`). The debug overlays (`?hits=1`, `?wheel=1`) keep their own colours.
 
-The norns art itself still has its colours inside its SVG, and the screen's lit-pixel colour is `pixel` in `skin.json`; both are to move onto tokens next, so that a theme covers the whole device.
+`--screen-pixel` is the colour of a fully lit pixel: the page reads it once, as the skin loads, and the light model dims it for each level (`src/light.ts`), so any CSS colour works there.
 
 ## Skins
 
-A skin is a folder in `public/skins/` holding an SVG and `skin.json`:
+A skin is a folder in `public/skins/` holding `skin.json`, which gives the size of every part of the norns, all in one set of units (the `viewBox`):
 
 ```json
 {
-  "art": "norns-black.svg",
   "viewBox": [0, 0, 1575, 1030],
+  "body": { "x": 1, "y": 15, "w": 1573, "h": 1014, "r": 16, "edge": 3.10855 },
+  "jacks": { "x": [110, 284, 458, 632, 808], "y": 0, "w": 81, "h": 26, "r": 6 },
+  "glass": { "x": 125, "y": 586, "w": 687, "h": 355, "r": 6, "edge": 4.14474 },
   "screen": { "x": 149, "y": 604, "w": 640, "h": 320 },
-  "pixel": "#ffffff",
+  "key": { "well": 48, "rim": 2.90132, "cap": 38.473, "bevel": 6.2171 },
+  "enc": { "well": 76, "rim": 2.90132, "cap": 64.5, "bevel": 6.2171 },
   "controls": { "k1": { "cx": 176, "cy": 417, "r": 48 }, "e1": { ... }, ... }
 }
 ```
 
-Everything is in the SVG's own coordinates. The page lays the screen canvas and the control hit areas over the art, so the art needs no ids or hooks and can be swapped freely. `pixel` is the colour of a fully lit pixel. `viewBox` must match the SVG's own `viewBox`, since the art and the overlay are scaled to the same box. `?hits=1` on the page shows the hit areas in red, to check them against the art.
+`src/norns-art.ts` draws the norns from these numbers: the body and the glass as rounded rectangles (`r` is the corner radius, `edge` the outline's width, centred on it), a jack at each `x` along the top, and round each control's centre in `controls` a key or a knob: the dark gap in the shell (`well`, its radius), a line round the gap's outer edge (`rim`, its width, drawn inside the gap), the top (`cap`, its radius) and a line round the top's edge (`bevel`, drawn inside it). Each part is coloured by its theme token (`--norns-body`, `--norns-well` and so on, set in `style.css`), so the skin holds no colours. The same numbers place the screen canvas, the hit areas (`r` in `controls`) and the lights, so the drawing and what you click can't drift apart. `glass` is also the screenshot's margin. `?hits=1` on the page shows the hit areas in red.
 
-`black` (the default) is the black norns sold from 2022, drawn flat in the page's own palette, like the virtual grid and arc. 1 unit is 0.1 mm and the body is 1575 x 1016, monome's published 6.2 x 4.0 in. The controls, screen glass and jacks were measured from a front product photo scaled to that size (the body's 1.55 ratio in the photo matches the published size), so they are within about half a millimetre; nothing was measured on a device. The 128 x 64 canvas is kept at exactly 2:1 (64 x 32 mm) inside the glass. It replaces the earlier `silver` skin, a traced drawing whose sizes weren't measured. The art was redrawn by the maintainer in Figma on 2026-11-24 (the dark gap in the shell around each key and knob, a bevelled rim on their tops, softer body and glass edges, K1 and E1 on one line). The glass is filled pure black (`#000000`), the colour of the screen canvas, so the unlit screen and the glass read as one and the screen's contents keep their margins inside the glass, as on the device. Apart from that fill it is the Figma export as it comes, so the next revision drops straight in.
+A skin whose art isn't made of these shapes can bring its own SVG instead: `"art": "file.svg"` in `skin.json`, in the same units (its `viewBox` must match), with `screen`, `controls` and, for the screenshot's margin, `glass`. The page then shows the SVG as it is, so its colours are its own and themes don't reach it.
 
-### Updating the black art
+`black` (the default) is the black norns sold from 2022, drawn flat in the page's own palette, like the virtual grid and arc. 1 unit is 0.1 mm and the body is 1575 x 1016, monome's published 6.2 x 4.0 in. The controls, screen glass and jacks were measured from a front product photo scaled to that size (the body's 1.55 ratio in the photo matches the published size), so they are within about half a millimetre; nothing was measured on a device. The 128 x 64 canvas is kept at exactly 2:1 (64 x 32 mm) inside the glass. It replaces the earlier `silver` skin, a traced drawing whose sizes weren't measured. The maintainer redrew it in Figma on 2026-11-24 (the dark gap in the shell around each key and knob, a bevelled rim on their tops, softer body and glass edges, K1 and E1 on one line), and until 2026-11-28 the page showed that Figma export as an SVG. Its numbers were then read off the export into `skin.json`; drawn from there, it matches the export everywhere but the anti-aliasing at the shapes' edges. The glass is the colour of an unlit pixel (`--norns-glass` is `--screen-off`), so the unlit screen and the glass read as one and the screen's contents keep their margins inside the glass, as on the device.
 
-1. Export the Figma frame as SVG at 1575 x 1030, 1 unit = 0.1 mm, with the body's top-left at (1, 15) and the jacks above it from y = 0. Keep that frame size and the body where it is, and nothing else needs to change.
-2. Save it over `public/skins/black/norns-black.svg`. Keep the glass fill `#000000` (set it in Figma, or change it in the file).
-3. If a key, an encoder or the glass moved, update `skin.json` to match: each control's `cx`, `cy` is its circle's centre, `r` the outer edge of the key's gap in the shell (48) or, for an encoder, just inside its gap (72, which keeps the turn marker on the knob's top). The screen sits 24 units inside the glass at the left and 18 at the top. `glass` is the glass rectangle (125, 586, 687 x 355): screenshots take their margin from it.
+### Changing the black norns
+
+1. Design the change in Figma as before (the design base file has the norns), then read the new numbers off it: each key's and knob's centre and radii, the body's and glass's corners and outlines, the jacks' positions.
+2. Put them in `public/skins/black/skin.json`. Each control's `r` in `controls` is its hit area: the outer edge of a key's gap (the same as `key.well`) or, for an encoder, just inside its gap (72, which keeps the turn marker on the knob's top). The screen sits 24 units inside the glass at the left and 18 at the top. `pnpm test` checks these (`src/norns-art.test.ts`).
+3. A colour change goes in `src/theme.css`, not the skin.
 4. Open the page with `?hits=1` and check each red circle sits on its control and the screen canvas inside the glass, then take before and after screenshots for the PR.
