@@ -110,7 +110,8 @@ interface Skin extends Partial<Omit<NornsArtSpec, "glass">> {
   art?: string;
   viewBox: [number, number, number, number];
   screen: { x: number; y: number; w: number; h: number };
-  /** the glass round the screen, also the screenshot's margin (optional: no margin without it) */
+  /** the glass round the screen, also the screenshot's margin (a drawn skin needs it; an `art`
+   * skin without it gets no margin) */
   glass?: RectSpec;
   /** a description of the skin, for whoever reads skin.json (not shown on the page) */
   note?: string;

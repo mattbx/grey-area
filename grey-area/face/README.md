@@ -163,9 +163,9 @@ Frames come from the ssd1322 driver, so matron must be built **without** `--desk
 
 ## Colours
 
-Every colour the page's own parts draw with is a token in `src/theme.css`: the page, the logo's tile, the link dot and the drop frame, the norns (its body, jacks, glass, keys and knobs, the screen's lit and unlit pixels, and the lights), the virtual grid and the virtual arc. `style.css` and the few Tailwind classes that colour things (`bg-(--link-ok)`, `border-(--drop)/70`) only read them, and the screen and the screenshot read `--screen-pixel` and `--screen-off`, so a theme is one set of values. There are two levels, as in shadcn's theme: the base (five device greys, `--shade-1` to `--shade-5`, and the LED colour `--led`), and the roles (`--norns-cap`, `--grid-key`, `--page-bg` and so on), most of which point at the base. Setting the six base values recolours the norns, the grid and the arc together; setting a role changes that part alone. The control bar, menus, dialogs and toasts take shadcn's own tokens (`src/ui.css`). The debug overlays (`?hits=1`, `?wheel=1`) keep their own colours.
+Every colour the page's own parts draw with is a token in `src/theme.css`: the page, the logo's tile, the link dot and the drop frame, the norns (its body, jacks, glass, keys and knobs, the screen's lit and unlit pixels, and the lights), the virtual grid and the virtual arc. `style.css` and the few Tailwind classes that colour things (`bg-(--link-ok)`, `border-(--drop)/70`) only read them, the screen reads `--screen-pixel` and the screenshot's margin `--screen-off`, so a theme is one set of values. There are two levels, as in shadcn's theme: the base (five device greys, `--shade-1` to `--shade-5`, and the LED colour `--led`), and the roles (`--norns-cap`, `--grid-key`, `--page-bg` and so on), most of which point at the base. Setting the six base values recolours the norns, the grid and the arc together; setting a role changes that part alone. The control bar, menus, dialogs and toasts take shadcn's own tokens (`src/ui.css`). The debug overlays (`?hits=1`, `?wheel=1`) keep their own colours.
 
-`--screen-pixel` is the colour of a fully lit pixel: the page reads it once, as the skin loads, and the light model dims it for each level (`src/light.ts`), so any CSS colour works there.
+`--screen-pixel` is the colour of a fully lit pixel: the page reads it once, as the skin loads, and the light model dims it for each level (`src/light.ts`). Any CSS notation works, but keep it opaque and near grey: its alpha is dropped, and the glow round the glass judges brightness from the red channel alone.
 
 ## Skins
 
@@ -178,7 +178,7 @@ A skin is a folder in `public/skins/` holding `skin.json`, which gives the size 
   "jacks": { "x": [110, 284, 458, 632, 808], "y": 0, "w": 81, "h": 26, "r": 6 },
   "glass": { "x": 125, "y": 586, "w": 687, "h": 355, "r": 6, "edge": 4.14474 },
   "screen": { "x": 149, "y": 604, "w": 640, "h": 320 },
-  "key": { "well": 48, "rim": 2.90132, "cap": 38.473, "bevel": 6.2171 },
+  "key": { "well": 48, "rim": 2.90132, "cap": 38.526, "bevel": 6.2171 },
   "enc": { "well": 76, "rim": 2.90132, "cap": 64.5, "bevel": 6.2171 },
   "controls": { "k1": { "cx": 176, "cy": 417, "r": 48 }, "e1": { ... }, ... }
 }

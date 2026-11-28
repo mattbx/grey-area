@@ -351,8 +351,8 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
 - **When you swap Figma's SVG of a shape for the same shape drawn in code, expect only
   anti-aliasing to differ.** Figma draws circles as four Bezier curves and an inside line as a
   centred stroke masked by the shape; the browser's own circle and a half-width stroke set half
-  way in cover the same band. Over the whole norns at 1x, 3531 edge pixels differed: 2063 by 1-2
-  levels in 255, 44 by more than 10, at most 14; every flat fill matched exactly (Figma's
+  way in cover the same band. Over the whole norns at 1x, 3485 edge pixels differed: 2032 by 1-2
+  levels in 255, 39 by more than 10, at most 14; every flat fill matched exactly (Figma's
   `color(display-p3 ...)` fallbacks render as the same bytes as their hex). Drawing Figma's
   masked strokes in code instead barely changed that (3334 px, at most 16, measured before the
   banner was in the shots), so the simpler way

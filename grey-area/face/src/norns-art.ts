@@ -60,8 +60,8 @@ export function insideLine(r: number, w: number): { r: number; "stroke-width": n
 }
 
 function rect(part: Shape["part"], s: RectSpec): Shape {
-  const attrs: Record<string, number> = { x: s.x, y: s.y, width: s.w, height: s.h, rx: s.r };
-  if (s.edge) attrs["stroke-width"] = s.edge;
+  // always written, so no edge means no outline rather than the browser's 1-unit default
+  const attrs = { x: s.x, y: s.y, width: s.w, height: s.h, rx: s.r, "stroke-width": s.edge ?? 0 };
   return { tag: "rect", part, attrs };
 }
 

@@ -49,7 +49,7 @@ describe("nornsShapes", () => {
     };
     const [well, , cap] = at("k1");
     expect(well.attrs).toEqual({ cx: 176, cy: 417, r: 48 });
-    expect(cap.attrs).toEqual({ cx: 176, cy: 417, r: 38.473 });
+    expect(cap.attrs).toEqual({ cx: 176, cy: 417, r: 38.526 });
     const [ewell, erim, ecap, ebevel] = at("e2");
     expect(ewell.attrs).toEqual({ cx: 1106, cy: 686, r: 76 });
     expect(ecap.attrs).toEqual({ cx: 1106, cy: 686, r: 64.5 });
@@ -74,17 +74,27 @@ describe("the black skin", () => {
     expect(s.y + s.h).toBeLessThan(g.y + g.h);
   });
 
-  test("everything is inside the viewBox", () => {
-    const [, , vw, vh] = black.viewBox;
+  test("every shape is inside the viewBox (outlines may overhang it by half their width)", () => {
+    const [vx, vy, vw, vh] = black.viewBox;
     for (const s of nornsShapes(black, black.controls)) {
       const a = s.attrs;
-      if (s.tag === "rect") {
-        expect(a.x + a.width).toBeLessThanOrEqual(vw);
-        expect(a.y + a.height).toBeLessThanOrEqual(vh);
-      } else {
-        expect(a.cx + a.r).toBeLessThanOrEqual(vw);
-        expect(a.cy + a.r).toBeLessThanOrEqual(vh);
-      }
+      const half = (a["stroke-width"] ?? 0) / 2;
+      const [x0, y0, x1, y1] =
+        s.tag === "rect"
+          ? [a.x, a.y, a.x + a.width, a.y + a.height]
+          : [a.cx - a.r - half, a.cy - a.r - half, a.cx + a.r + half, a.cy + a.r + half];
+      expect(x0).toBeGreaterThanOrEqual(vx);
+      expect(y0).toBeGreaterThanOrEqual(vy);
+      expect(x1).toBeLessThanOrEqual(vx + vw);
+      expect(y1).toBeLessThanOrEqual(vy + vh);
     }
+  });
+
+  test("the sizes are the ones read off the Figma export it replaced", () => {
+    // the export's paths, e.g. K1's top "M176 455.527 C197.277 455.527 214.526 438.278 ...":
+    // r = 214.526 - 176, and the curve's handle 21.277 is 0.5523 r, as for a circle
+    expect(black.key).toEqual({ well: 48, rim: 2.90132, cap: 38.526, bevel: 6.2171 });
+    expect(black.enc).toEqual({ well: 76, rim: 2.90132, cap: 64.5, bevel: 6.2171 });
+    expect(21.277 / black.key.cap).toBeCloseTo(0.5523, 3);
   });
 });
