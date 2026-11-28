@@ -67,7 +67,10 @@ EOF
 start_one() {
   n=$1; o=$((100 * n)); l=$(letter_of "$n")
   W=$R/$l; WE=$W/we
-  if [ -f "$W/pids" ] && kill -0 "$(head -1 "$W/pids")" 2>/dev/null; then say "norns $l is already running"; return 0; fi
+  if jack_lsp 2>/dev/null | grep -q "^$l-crone:output_1$"; then say "norns $l is already running"; return 0; fi
+  # a pids file with no ports on JACK is a leftover (a start that died, or JACK restarted
+  # under it): clear it away instead of calling it running
+  if [ -f "$W/pids" ]; then say "norns $l left processes behind but isn't on JACK: clearing them"; stop_one "$n" > /dev/null; fi
   mkdir -p "$WE/logs" "$WE/dust/data"
   ln -sfn "$N" "$WE/norns"
   ln -sfn "$GA_USER_DIR/code" "$WE/dust/code"
