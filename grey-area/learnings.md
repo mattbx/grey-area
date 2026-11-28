@@ -373,6 +373,11 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   background colour (OSC 11) and the cursor position (`ESC[6n`) and waits about 5 s for a reply,
   so every gum call stalled 5 s in a pty that didn't answer. A real terminal answers at once.
   (terminal polish PR)
+- **When a variable is followed by a non-ASCII character in a string, brace it: `"${rule}─"`,
+  never `"$rule─"`.** macOS's bash 3.2 under a UTF-8 locale reads the glyph's bytes as part of
+  the name, so `set -u` stopped `grey-area/run` with `_rule?: unbound variable`. Linux bash 3.2
+  (glibc) didn't, so the cloud tests missed it. `grep -nP '\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]'`
+  finds any left. (terminal polish fix PR)
 - **When bash handles glyphs like `▁` or `▌`, keep them in arrays, not one string.** Under a
   non-UTF-8 locale bash slices `${s:i:1}` by bytes, cutting a glyph in half. Checked with bash
   3.2.57 and `LANG=C`. (terminal polish PR)
