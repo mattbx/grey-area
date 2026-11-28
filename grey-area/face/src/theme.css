@@ -1,0 +1,61 @@
+/* theme.css - the default theme: every colour the page's own parts draw with, as tokens.
+
+   The rest of the page's CSS (style.css, and the few Tailwind classes in index.html and
+   src/bar/) reads these and has no colours of its own, and the screenshot reads --screen-off,
+   so a theme is one set of these values.
+   Two levels, as shadcn's theme has:
+   - the base: five device greys and the LED colour. Setting these recolours the grid, the
+     arc and the norns' lights together (shade-1 only once the norns art reads it);
+   - the roles: what each part is drawn in, most of them pointing at the base. Set one to
+     change that part alone.
+   The control bar, menus, dialogs and toasts are shadcn's and take its own tokens (ui.css).
+   The debug overlays (?hits=1, ?wheel=1) keep their own colours and aren't part of a theme. */
+:root {
+  /* ---- base ---- */
+  /* the device greys, darkest first. The black norns art uses the same five, still inside its
+     SVG for now; shade-1, the well round each key and knob there, has no reader here yet */
+  --shade-1: #050505;
+  --shade-2: #0C0C0D; /* device bodies */
+  --shade-3: #161618; /* body edges */
+  --shade-4: #1B1B1D; /* caps: the middle of each arc ring */
+  --shade-5: #222225; /* unlit keys and LEDs, rims */
+  /* the LED colour: the virtual grid and arc, and the lights on the norns face's keys and knobs */
+  --led: #f4ecd8;
+
+  /* ---- the page ---- */
+  --page-bg: #050506;
+  --page-fg: #c9c9cc;
+  /* the sound-stopped banner */
+  --page-alert: #e07070;
+  /* the logo's tile, top left */
+  --logo-tile: #000;
+  --logo-mark: #fff;
+
+  /* ---- status: the link dot top left, and the frame while files are dragged over ---- */
+  --link-ok: oklch(72.3% 0.219 149.579); /* Tailwind's green-500 */
+  --link-ok-ping: oklch(79.2% 0.209 151.711); /* green-400 */
+  --link-wait: oklch(76.9% 0.188 70.08); /* amber-500 */
+  --link-off: var(--muted-foreground);
+  --link-error: var(--destructive);
+  --drop: oklch(72.3% 0.219 149.579); /* green-500, drawn at 70% (border) and 3% (tint) */
+
+  /* ---- the norns face: the parts the page draws over the skin's art ---- */
+  --screen-off: #000; /* behind the screen canvas, and the screenshot's margin: an unlit pixel */
+  --norns-light: var(--led); /* the rings round the keys and knobs, and the turn marker */
+  --norns-cap-shade: #000; /* darkens each key's and knob's top, at 30% */
+
+  /* ---- the virtual grid ---- */
+  --grid-body: var(--shade-2);
+  --grid-edge: var(--shade-3);
+  --grid-key: var(--shade-5); /* an unlit key; lit keys mix towards --led */
+  --grid-key-down: rgba(255, 255, 255, 0.4); /* the outline round a pressed key */
+
+  /* ---- the virtual arc ---- */
+  --arc-body: var(--shade-2);
+  --arc-edge: var(--shade-3);
+  --arc-led: var(--shade-5); /* an unlit LED; lit ones mix towards --led */
+  --arc-cap: var(--shade-4); /* the middle of a ring, its push key */
+  --arc-cap-edge: var(--shade-5);
+  --arc-cap-down: var(--shade-5);
+  --arc-cap-down-edge: rgba(255, 255, 255, 0.4);
+}

@@ -330,6 +330,19 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   steady. With the longer wait, 3 runs of 21 shots each matched the old page to 0 px. A
   stand-in matron (a WebSocket on 5558 sending one fixed frame on "h") and the real
   face-server.py give the page everything but norns. (Vite PR)
+- **When a screenshot needs a norns key held or a knob turning, use the keyboard shortcuts, not
+  the `down` class or `--act` set by hand.** face.ts puts its own key state back within half a
+  second, so a hand-set `down` came and went between runs and two runs of the same build differed
+  by about 1100 px round K1 and E1. Holding `1` and pressing `s` twice lights K1 and E2 every
+  time. The knob's light still fades with time, so 33 px of its trail differ by 1 level in 255
+  between two runs of the same build: that is the shot's precision there, not a change. (Theme
+  tokens PR)
+- **When you swap a Tailwind palette colour with an opacity, like `border-green-500/70`, for a
+  token, `border-(--drop)/70`, expect the same pixels but a different fallback.** Tailwind writes a
+  hex fallback (`#00c758b3`) for the palette colour, but can't work one out for a variable, so the
+  fallback is the opaque colour. Only browsers without `color-mix()` (Safari before 16.2) would
+  use it, and Tailwind v4 already needs Safari 16.4, so in practice nobody sees it; the shots
+  matched to 0 px. Read the built CSS in `dist/assets/` to see both. (Theme tokens PR)
 
 - **When a Radix tooltip wraps a dropdown menu's trigger, keep the tooltip shut while the menu
   is open and for about 300 ms after it closes.** Uncontrolled, the tooltip showed over the open

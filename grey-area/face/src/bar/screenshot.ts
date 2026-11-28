@@ -19,8 +19,9 @@ export function saveScreenshot(screen: HTMLCanvasElement, glass: GlassMargin = {
   out.height = screen.height * SCALE + 2 * my;
   const ctx = out.getContext("2d");
   if (!ctx) return;
-  // the glass is pure black on the skin, the colour of an unlit screen pixel
-  ctx.fillStyle = "#000000";
+  // the glass is the colour of an unlit screen pixel, the theme's --screen-off
+  const off = getComputedStyle(document.documentElement).getPropertyValue("--screen-off").trim();
+  ctx.fillStyle = off || "#000000";
   ctx.fillRect(0, 0, out.width, out.height);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(screen, mx, my, screen.width * SCALE, screen.height * SCALE);

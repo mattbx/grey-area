@@ -21,7 +21,8 @@ ui_init() {
   if [ "$UI_TTY" = 1 ] && [ -z "${NO_COLOR:-}" ]; then
     UI_OFF=$'\033[0m' UI_B=$'\033[1m'
     if [ "$(tput colors 2>/dev/null || echo 8)" -ge 256 ]; then
-      # 256-colour picks near the face page's --ok --wait --err --dim --led
+      # 256-colour picks near the face page's link dot greens and amber, --page-alert and --led
+      # (grey-area/face/src/theme.css)
       UI_OK=$'\033[38;5;108m' UI_WARN=$'\033[38;5;179m' UI_FAIL=$'\033[38;5;167m'
       UI_DIM=$'\033[38;5;243m' UI_LED=$'\033[38;5;230m' UI_BAR=$'\033[38;5;252m'  # bar = the Start button
     else

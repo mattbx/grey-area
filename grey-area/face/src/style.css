@@ -1,19 +1,10 @@
-/* the face page's own styles (the control bar, the link line and the controls help use shadcn's, in ui.css) */
-:root {
-  --bg: #050506;
-  --fg: #c9c9cc;
-  --dim: #7d7d82;
-  --ok: #7fbf7f;
-  --wait: #d8b45a;
-  --err: #e07070;
-  /* the LED colour: the virtual grid and arc, and the lights on the norns face's keys and knobs */
-  --led: #f4ecd8;
-}
-html, body { margin: 0; height: 100%; background: var(--bg); }
+/* the face page's own styles (the control bar, the link line and the controls help use shadcn's, in ui.css).
+   Colours come from the theme's tokens (theme.css); there are none here but the debug overlay's. */
+html, body { margin: 0; height: 100%; background: var(--page-bg); }
 /* the page's own type is set on main, not body, so the control bar's menus and tooltips
    (shadcn, drawn outside main) keep shadcn's own (ui.css) */
 /* 70px at the top keeps the devices clear of the logo and the control bar (devices.ts TOP) */
-main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
   min-height: 100%; display: flex; flex-direction: column; align-items: center;
   gap: 16px; padding: 70px 16px 16px; box-sizing: border-box; }
 /* the norns, grid and arc: devices.ts sets each one's place and width, and #devices' height.
@@ -27,27 +18,27 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 .dragging-device, .dragging-device * { cursor: grabbing !important; }
 #device { user-select: none; -webkit-user-select: none; touch-action: none; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
-.screen { position: absolute; image-rendering: pixelated; background: #000; }
+.screen { position: absolute; image-rendering: pixelated; background: var(--screen-off); }
 .controls .hit { fill: transparent; cursor: pointer; }
 .controls .enc .hit { cursor: grab; }
 .controls .enc.active .hit { cursor: grabbing; }
 /* ?hits=1: show the hit areas, for checking a skin's skin.json against its art */
 .show-hits .controls .hit { fill: rgba(255, 60, 60, 0.25); stroke: rgba(255, 60, 60, 0.9); stroke-width: 2; }
-.controls .marker { fill: var(--led); fill-opacity: 1.0; pointer-events: none; }
+.controls .marker { fill: var(--norns-light); fill-opacity: 1.0; pointer-events: none; }
 /* LED-style light on the keys and knobs (face-lights.ts): a darker top, and a ring in the
    dark gap round each control, off at rest */
-.controls .top { fill: #000; opacity: 0.3; pointer-events: none; }
-.controls .ring { fill: none; stroke: var(--led); opacity: 0; pointer-events: none; }
-.controls .trail { fill: none; stroke: var(--led); pointer-events: none; }
+.controls .top { fill: var(--norns-cap-shade); opacity: 0.3; pointer-events: none; }
+.controls .ring { fill: none; stroke: var(--norns-light); opacity: 0; pointer-events: none; }
+.controls .trail { fill: none; stroke: var(--norns-light); pointer-events: none; }
 /* a key: lit while held down (pressed or latched); off with a short fade */
 .controls .key .ring { transition: opacity 0.22s ease-out; }
 .controls .key.down .ring { opacity: 0.9; transition: none;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--led) 55%, transparent)); }
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--norns-light) 55%, transparent)); }
 /* a knob: --act (0-1) rises with each detent and fades out after the last */
 .controls .enc .ring { opacity: calc(var(--act, 0) * 0.30);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--led) calc(var(--act, 0) * 45%), transparent)); }
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--norns-light) calc(var(--act, 0) * 45%), transparent)); }
 .controls .enc .trail { opacity: var(--act, 0);
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--led) calc(var(--act, 0) * 80%), transparent)); }
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--norns-light) calc(var(--act, 0) * 80%), transparent)); }
 /* waiting for matron: every ring breathes faintly; a ring that is lit wins */
 @keyframes ga-breathe { 0%, 100% { opacity: 0; } 50% { opacity: 0.16; } }
 .waiting .controls .key:not(.down) .ring { animation: ga-breathe 2.8s ease-in-out infinite; }
@@ -62,27 +53,25 @@ main { color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helv
 [hidden] { display: none !important; }
 #grid-wrap { container-type: inline-size; }
 #grid { display: grid; grid-template-columns: repeat(var(--cols, 16), 1fr); gap: 1.1cqw;
-  padding: 2.4cqw; border-radius: 1.6cqw; background: #0C0C0D; border: 1.5px solid #161618; box-sizing: border-box;
-  aspect-ratio: var(--aspect, 2 / 1); user-select: none; -webkit-user-select: none; touch-action: none;
-  --key: #222225; }
+  padding: 2.4cqw; border-radius: 1.6cqw; background: var(--grid-body); border: 1.5px solid var(--grid-edge); box-sizing: border-box;
+  aspect-ratio: var(--aspect, 2 / 1); user-select: none; -webkit-user-select: none; touch-action: none; }
 /* a soft glow round each lit LED, strength by the square of its light (--l, 0.12-1), so dim
    levels barely glow and full ones do, subtly; kept inside the gaps between keys, since a
    key's glow paints over the keys before it but under the ones after */
 #grid .cell { border-radius: 14%; cursor: pointer;
-  background: color-mix(in srgb, var(--led) calc(var(--l, 0) * 100%), var(--key));
+  background: color-mix(in srgb, var(--led) calc(var(--l, 0) * 100%), var(--grid-key));
   --glow: 0 0 1cqw color-mix(in srgb, var(--led) calc(var(--l, 0) * var(--l, 0) * 55%), transparent);
   box-shadow: var(--glow); }
-#grid .cell.down { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), var(--glow); }
+#grid .cell.down { box-shadow: inset 0 0 0 2px var(--grid-key-down), var(--glow); }
 /* the frame is a margin round the SVG, so the SVG's box is exactly its viewBox (arc.ts reads
    it); in cqw, as the grid's, so the arc keeps its shape at any width (devices.ts scales it) */
-#arc-wrap { container-type: inline-size; border: 1.5px solid #161618; border-radius: 10px; background: #0C0C0D; }
-#arc { display: block; margin: 2.4cqw; width: calc(100% - 4.8cqw); height: auto; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab;
-  --key: #222225; }
+#arc-wrap { container-type: inline-size; border: 1.5px solid var(--arc-edge); border-radius: 10px; background: var(--arc-body); }
+#arc { display: block; margin: 2.4cqw; width: calc(100% - 4.8cqw); height: auto; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; }
 #arc.turning { cursor: grabbing; }
-#arc .led { fill: color-mix(in srgb, var(--led) calc(var(--l, 0) * 100%), var(--key));
+#arc .led { fill: color-mix(in srgb, var(--led) calc(var(--l, 0) * 100%), var(--arc-led));
   filter: drop-shadow(0 0 1.6px color-mix(in srgb, var(--led) calc(var(--l, 0) * var(--l, 0) * 70%), transparent)); }
-#arc .cap { fill: #1B1B1D; stroke: #222225; stroke-width: 1; cursor: pointer; }
-#arc .cap.down { fill: #222225; stroke: rgba(255, 255, 255, 0.4); }
+#arc .cap { fill: var(--arc-cap); stroke: var(--arc-cap-edge); stroke-width: 1; cursor: pointer; }
+#arc .cap.down { fill: var(--arc-cap-down); stroke: var(--arc-cap-down-edge); }
 #arc.nokey .cap { cursor: inherit; pointer-events: none; }
-#audio-alert { max-width: 640px; padding: 8px 14px; border: 1px solid var(--err); border-radius: 6px;
-  color: var(--err); text-align: center; }
+#audio-alert { max-width: 640px; padding: 8px 14px; border: 1px solid var(--page-alert); border-radius: 6px;
+  color: var(--page-alert); text-align: center; }
