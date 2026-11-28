@@ -81,7 +81,7 @@ A few stock norns bugs that only show on the Mac are fixed here. They're listed 
 ## known issues
 
 - **Mac only, on Apple silicon.** There's no Windows or Linux version. Intel Macs and older macOS haven't been tried; it's tested on macOS 27.
-- **One Grey Area at a time.** Copies share ports, so a second start names whatever holds them and stops.
+- **One Grey Area at a time.** Copies share ports, so a second start names whatever holds them and stops. That goes for other accounts on the same Mac too: if SuperCollider fails to start (`Permission denied` in `grey-area/run logs`) after Grey Area ran in another account, restart the Mac.
 - **Lua timing is looser than on a norns.** Clocks and metros jitter several times more than on the device. Most scripts won't notice; tight rhythmic ones might.
 - **The screen's brightness and glow are approximate.** The pixels are exact, but how lit they look isn't calibrated yet.
 - **Some menu items do nothing:** WIFI, UPDATE and the password screen. SLEEP quits Grey Area, RESTART restarts it, and RESET clears norns' settings and restarts it, as on the device.

@@ -175,6 +175,16 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   every mod after it from loading. Absolute `/home/we/...` paths still fail on the Mac.
   (mods thread, 2026-11-26)
 
+- **When testing setup in a second macOS account, expect two things that aren't Grey Area's.**
+  Homebrew belongs to the account that installed it, so the second account can only use
+  packages already there (`brew install` fails with "Cellar is not writable"): install any
+  missing one from the first account. And scsynth's shared memory is named after its port
+  (57110) for the whole Mac, so after Grey Area ran in the first account the second one's
+  server failed with `Exception in World_New: Permission denied` and SUPERCOLLIDER FAIL. A
+  restart cleared it, and everything started. (Fresh-account launch check, 2026-11-28.) Also:
+  an account's name and its home folder can differ (`ga-test` in `/Users/tests`), so check the
+  home folder when testing paths with a hyphen.
+
 ## Audio files and tape
 
 - **When a norns figure comes from a Linux command, check what the port gives for it.** stat.c

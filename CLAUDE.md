@@ -1,8 +1,7 @@
 # CLAUDE.md - Grey Area
 
-Read this first in every session, then `grey-area/learnings.md`,
-`grey-area/phase0/README.md` and the
-plan (project files `research/norns-emulator-plan.md`).
+Read this first in every session, then `readme.md`, `grey-area/learnings.md`,
+`grey-area/phase0/README.md` and `grey-area/mac/README.md`.
 
 ## What this is
 
@@ -52,8 +51,8 @@ Mac: see `grey-area/mac/README.md` (deps in a private prefix, SuperCollider 3.13
 ## Hard rules
 
 - **GPL-3.** norns is GPL-3.0, so everything in this repo is too. **No code from
-  here ever goes into capstan, sleeper or any other of the maintainer's repos.** Ideas
-  only, written fresh.
+  here ever goes into the maintainer's other, non-GPL repos.** Ideas only, written
+  fresh.
 - **The screen and Lua behaviour stay exact.** A change is checked against the
   device's reference runs (0 px difference) before it counts.
 - **Usability beats copying the hardware** for controls (e.g. two keys at
