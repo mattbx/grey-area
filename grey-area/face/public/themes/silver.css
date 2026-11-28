@@ -1,0 +1,23 @@
+/* silver - the norns as it was first made (2018-2021): a light aluminium body with dark keys
+   and knobs, after the maintainer's own drawing of it (the earlier silver skin: body #E2E2E2,
+   controls #252525 with #C0C0C0 rims). The grid and arc follow it: light bodies, dark keys, so
+   their LEDs still stand out. The page itself, the screen and the LED colour stay black's.
+   Colours picked by eye from that drawing, not measured on a device.
+
+   A theme sets any of the tokens in src/theme.css, on :root; the rest stay black's. */
+:root {
+  /* the base, which the norns, the grid and the arc share */
+  --shade-1: #3A3A3D; /* the gap round each key and knob: dark, a shadowed recess, so the
+                        key and knob lights show in it as on black */
+  --shade-2: #E2E2E2; /* bodies */
+  --shade-3: #C6C7C9; /* body edges, jacks */
+  --shade-4: #252527; /* key and knob tops, the middle of each arc ring */
+  --shade-5: #2E2E31; /* unlit grid keys and arc LEDs */
+
+  /* the roles where silver parts ways with the base */
+  --norns-rim: #C0C0C0; /* the light line round each gap */
+  --norns-bevel: #38383B; /* the line round each dark top */
+  --norns-glass-edge: #B4B5B8;
+  --arc-cap-edge: #38383B;
+  --arc-cap-down: #38383B;
+}

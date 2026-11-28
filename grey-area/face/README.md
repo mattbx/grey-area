@@ -35,7 +35,8 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
 | `src/devices.ts`, `src/layout.ts` | where the norns, grid and arc sit and how big, and their order (see "Layout") |
 | `src/style.css` | the page's own styles |
-| `src/theme.css` | the theme: every colour the page's own parts draw with, as tokens (see "Colours") |
+| `src/theme.css` | the default theme, black: every colour the page's own parts draw with, as tokens (see "Colours") |
+| `src/themes.ts`, `public/themes/` | picking and loading another theme (see "Themes") |
 | `src/bar/` | the React parts: the floating control bar and the keyboard and mouse controls (see "The control bar") |
 | `src/components/ui/`, `src/lib/utils.ts`, `src/ui.css`, `components.json` | shadcn/ui: its components, theme and settings |
 | `public/skins/` | the skins, copied into `dist/skins/` as they are |
@@ -163,9 +164,20 @@ Frames come from the ssd1322 driver, so matron must be built **without** `--desk
 
 ## Colours
 
-Every colour the page's own parts draw with is a token in `src/theme.css`: the page, the logo's tile, the link dot and the drop frame, the norns (its body, jacks, glass, keys and knobs, the screen's lit and unlit pixels, and the lights), the virtual grid and the virtual arc. `style.css` and the few Tailwind classes that colour things (`bg-(--link-ok)`, `border-(--drop)/70`) only read them, the screen reads `--screen-pixel` and the screenshot's margin `--screen-off`, so a theme is one set of values. There are two levels, as in shadcn's theme: the base (five device greys, `--shade-1` to `--shade-5`, and the LED colour `--led`), and the roles (`--norns-cap`, `--grid-key`, `--page-bg` and so on), most of which point at the base. Setting the six base values recolours the norns, the grid and the arc together; setting a role changes that part alone. The control bar, menus, dialogs and toasts take shadcn's own tokens (`src/ui.css`). The debug overlays (`?hits=1`, `?wheel=1`) keep their own colours.
+Every colour the page's own parts draw with is a token in `src/theme.css`: the page, the logo's tile, the link dot and the drop frame, the norns (its body, jacks, glass, keys and knobs, the screen's lit and unlit pixels, and the lights), the virtual grid and the virtual arc. `style.css` and the few Tailwind classes that colour things (`bg-(--link-ok)`, `border-(--drop)/70`) only read them, the screen reads `--screen-pixel` and the screenshot's margin `--screen-off`, so a theme is one set of values (see "Themes"). There are two levels, as in shadcn's theme: the base (five device greys, `--shade-1` to `--shade-5`, and the LED colour `--led`), and the roles (`--norns-cap`, `--grid-key`, `--page-bg` and so on), most of which point at the base. Setting the six base values recolours the norns, the grid and the arc together; setting a role changes that part alone. The control bar, menus, dialogs and toasts take shadcn's own tokens (`src/ui.css`). The debug overlays (`?hits=1`, `?wheel=1`) keep their own colours.
 
 `--screen-pixel` is the colour of a fully lit pixel: the page reads it once, as the skin loads, and the light model dims it for each level (`src/light.ts`). Any CSS notation works, but keep it opaque and near grey: its alpha is dropped, and the glow round the glass judges brightness from the red channel alone.
+
+## Themes
+
+A theme is one CSS file in `public/themes/`, setting any of the tokens in `src/theme.css` on `:root`; whatever it leaves out stays black's. Open the page with `?theme=silver` to use `public/themes/silver.css`; the browser remembers it, and `?theme=black` goes back to the default and forgets it (`src/themes.ts`). The file is loaded before the face, the grid and the arc start, so nothing is drawn in black first, and it is served as it is, so adding a theme needs no build. A theme that fails to load is forgotten and the page stays black (the console says so). A theme menu will come with the panel.
+
+| Theme | What |
+| --- | --- |
+| `black` (default, `src/theme.css`) | the black norns sold from 2022, with the grid and arc in the same dark greys |
+| `silver` | the norns as first made (2018-2021): a light aluminium body with dark keys and knobs, after the maintainer's earlier drawing of it; the grid and arc follow, with dark keys so their LEDs show. Colours picked by eye, not measured |
+
+**Making a theme.** Copy `public/themes/silver.css` to `public/themes/<name>.css` (lower case letters, digits and dashes) and change its values, then open `?theme=<name>`; a reload picks up each change. Start with the base: the five greys and `--led` recolour the norns, the grid and the arc together. Then set a role where a part should part ways with the base, as silver does for the light rims round its dark keys. Keep the gap round the keys and knobs (`--norns-well`, which is `--shade-1`) dark enough for the key and knob lights to show in it, and `--screen-pixel` opaque and near grey (see "Colours"). A light theme might also set `--norns-cap-shade`, which darkens each key's and knob's top at 30%, and the shadcn tokens in `src/ui.css`, if the page round the devices should change too.
 
 ## Skins
 
