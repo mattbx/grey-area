@@ -56,6 +56,18 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
 - **When you use `gum spin`, pass `--spinner.foreground ""`.** It colours the spinner pink by
   default, and our terminal output keeps colour for pass, warn and fail only. (setup PR)
 
+- **When the face page must tell a stop from a restart, have the run script say why before
+  it kills anything.** Both end matron and the face server at the same moment, so from the
+  page they look the same (the link drops and the server is gone), and the link line said
+  "Reconnecting" forever after a stop. Now stop() writes stop or restart to
+  `<work dir>/stopping`, and the face server reads it on SIGTERM and tells each page before it
+  exits (it waits at most 0.5 s for the pages to be sent it).
+- **When the face page needs something new from the face server, send it on a stream the page
+  already holds rather than open another.** Browsers allow 6 connections per host to an
+  HTTP/1 server and each open EventSource holds one: with the grid's, the arc's and a third
+  stream, two tabs would use all 6 and every other request (the bar, file drops, a reload)
+  would wait forever. The stop reason rides on the grid and arc streams for this reason.
+
 - **When you give a run-norns-mac.sh command, check the argument order: the work dir comes
   first.** `run-norns-mac.sh restart` used to take "restart" as the work dir and start a second
   copy in ./restart, whose matron couldn't find its relative paths (so maiden had no REPL). A
@@ -162,6 +174,16 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   (`dofile('home/we/dust/code/nice-tapes/lib/tape_inject.lua')`), and its error at start stopped
   every mod after it from loading. Absolute `/home/we/...` paths still fail on the Mac.
   (mods thread, 2026-11-26)
+
+- **When testing setup in a second macOS account, expect two things that aren't Grey Area's.**
+  Homebrew belongs to the account that installed it, so the second account can only use
+  packages already there (`brew install` fails with "Cellar is not writable"): install any
+  missing one from the first account. And scsynth's shared memory is named after its port
+  (57110) for the whole Mac, so after Grey Area ran in the first account the second one's
+  server failed with `Exception in World_New: Permission denied` and SUPERCOLLIDER FAIL. A
+  restart cleared it, and everything started. (Fresh-account launch check, 2026-11-28.) Also:
+  an account's name and its home folder can differ (`ga-test` in `/Users/tests`), so check the
+  home folder when testing paths with a hyphen.
 
 ## Audio files and tape
 
@@ -329,6 +351,15 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   EventSource error brings them back: tried by killing and restarting face-server under a page
   with a 128 and an arc 4 on (before: both gone; after: both back, in the saved order). (face
   lights PR)
+
+- **When you add a shadcn component that only Base UI styles have (the toast), add it by its
+  base-nova registry URL, then re-run Animate UI's CLI with `--exclude` for it.** Our style is
+  radix-nova, which has no toast (shadcn.io's toast is the same code behind a sign-in).
+  `pnpm dlx shadcn@latest add https://ui.shadcn.com/r/styles/base-nova/toast.json` adds
+  `toast.tsx` and `@base-ui/react`, swaps the icon placeholders for lucide, and skips our own
+  `button.tsx`. A dry run of `animate all` then showed it would strip the toast's CSS stack
+  (the stacking, expand-on-hover and swipe transforms) for Animate UI's springs, so the drop
+  toasts keep their design only with `animate all --exclude toast`. (drop toasts PR)
 
 ## Checking against the device
 

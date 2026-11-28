@@ -2,9 +2,9 @@
 
 norns port for macOS - monome's norns 2.9.4 running natively, with a playable face, grids, MIDI and maiden.
 
-Grey Area runs the real [norns](https://monome.org/docs/norns) software on a Mac: matron, crone, softcut and the SuperCollider engines, built from [monome's source](https://github.com/monome/norns) at v2.9.4, the current stable release. It isn't an emulator of the hardware, so scripts run as they do on the device: the menus, PSETs, TAPE, engines, maiden and the community catalog are all there. You play it from a face in your browser with the mouse and keyboard, and plug in a grid, an arc or a MIDI controller as you would on a norns. If you don't have one, there's a virtual grid, arc and MIDI port. It's a way to try scripts, write them, or keep playing when your norns isn't with you. norns was made by [monome](https://monome.org) and its many contributors (see credits).
+Grey Area runs the real [norns](https://monome.org/docs/norns) software on a Mac: matron, crone, softcut and the SuperCollider engines, built from [monome's source](https://github.com/monome/norns) at v2.9.4, the current stable release. It isn't an emulator of the hardware, so scripts run as they do on the device: the menus, PSETs, TAPE, engines, maiden and the community catalog are all there. You play it from a face in your browser with the mouse and keyboard, and plug in a grid, an arc or a MIDI controller as you would on a norns. If you don't have one, there's a virtual grid, arc and MIDI port. It's a way to try scripts, write them, or keep playing when your norns isn't with you. Plus its just actual fun. norns was made by [monome](https://monome.org) and its many contributors (see credits).
 
-<!-- screenshot: the face with a script running goes here, e.g. ![Grey Area playing awake](grey-area/docs/face.png) -->
+![Grey Area in a browser window: the norns face with a script on its screen, a 4-ring arc and a 128 grid, lit](grey-area/docs/face.png)
 
 **early release** - it runs scripts, engines, softcut, TAPE, maiden, grids, arcs and MIDI on the Mac, and the screen matches a real norns pixel for pixel. The one-command setup is new, so expect rough edges (see known issues). The face, its settings and the install will change.
 
@@ -53,7 +53,7 @@ The keyboard shortcuts show on the page with `?`.
 | virtual grid | click a key; shift-click latches it | |
 | virtual arc | scroll or drag a ring; Option and scroll for fine turns; click the middle to push | |
 
-The bar at the top right has a screenshot, restart, the virtual grid (64, 128 or 256) and arc (2 or 4 rings), the microphone, your folders in Finder, maiden, and the shortcuts. The norns, grid and arc fit themselves to the window. To change their order, drag the hidden spot in a device's top-right corner, or `Tab` to it and use the arrow keys.
+The bar at the top right has a screenshot, restart, the virtual grid (64, 128 or 256) and arc (2 or 4 rings), the input, your folders in Finder, maiden, and the shortcuts. The norns, grid and arc fit themselves to the window. To change their order, drag the hidden spot in a device's top-right corner, or `Tab` to it and use the arrow keys.
 
 Every control sends the same key and encoder events as the device's own, so the menus and scripts behave exactly as on a norns.
 
@@ -61,7 +61,7 @@ Every control sends the same key and encoder events as the device's own, so the 
 
 - **Grids** work over USB, as on the device. Arcs should too, but none has been tried yet (the virtual arc works). If serialosc is running, Grey Area goes through it, so other apps can share the grid.
 - **MIDI** devices show up in norns' DEVICES menu, plus a `norns virtual` port that a DAW can play.
-- **Sound** goes to your Mac's output through JACK, at 48 kHz and 128-frame blocks like the device. The microphone is off by default, so norns' inputs are silent. Turn it on from the bar. `GA_INPUT=file grey-area/run restart` loops a sound file into the inputs instead (`GA_INPUT_FILE=/path/to/file.wav` picks it).
+- **Sound** goes to your Mac's output through JACK, at 48 kHz and 128-frame blocks like the device. The input is off by default, so norns' inputs are silent. Turn Input on from the bar and norns hears whatever is picked in Sound settings > Input (or the one device `GA_JACK_DEVICE` names, see `grey-area/mac/README.md`): the Mac's microphone, an audio interface, or another app through a loopback driver such as BlackHole. For a loopback, set the app's own output to it, not the Mac's: Grey Area plays through the Mac's output as it is at each start, and turning Input on restarts it, so it would feed itself. `GA_INPUT=file grey-area/run restart` loops a sound file into the inputs instead (`GA_INPUT_FILE=/path/to/file.wav` picks it).
 
 More settings are in the header of `grey-area/phase0/run-norns-mac.sh`.
 
@@ -81,7 +81,7 @@ A few stock norns bugs that only show on the Mac are fixed here. They're listed 
 ## known issues
 
 - **Mac only, on Apple silicon.** There's no Windows or Linux version. Intel Macs and older macOS haven't been tried; it's tested on macOS 27.
-- **One Grey Area at a time.** Copies share ports, so a second start names whatever holds them and stops.
+- **One Grey Area at a time.** Copies share ports, so a second start names whatever holds them and stops. That goes for other accounts on the same Mac too: if SuperCollider fails to start (`Permission denied` in `grey-area/run logs`) after Grey Area ran in another account, restart the Mac.
 - **Lua timing is looser than on a norns.** Clocks and metros jitter several times more than on the device. Most scripts won't notice; tight rhythmic ones might.
 - **The screen's brightness and glow are approximate.** The pixels are exact, but how lit they look isn't calibrated yet.
 - **Some menu items do nothing:** WIFI, UPDATE and the password screen. SLEEP quits Grey Area, RESTART restarts it, and RESET clears norns' settings and restarts it, as on the device.
@@ -99,6 +99,7 @@ Found something else? Please open an issue with your macOS version, the script, 
 Grey Area is an early release. Next, roughly in this order:
 
 - **a settings panel** on the face: Grey Area's own options, tools (unstick a hung engine, reload, check every script) and docs, in one place
+- **choose the input on the face**: pick the audio interface, loopback or microphone (and which two channels) from the face, instead of in Sound settings
 - **closer to the device**: the screen's glow matched to photos of a real norns, a whole-pixel screen size, and tighter Lua timing
 - **easier script installs**: drop a script folder or zip onto the face, or paste a GitHub link
 - **better access**: the face, grid and arc usable from the keyboard and with a screen reader
@@ -123,11 +124,11 @@ The repository is a fork of monome/norns: `main` started as the unmodified v2.9.
 
 ## how it was made
 
-I made Grey Area with Claude, Anthropic's AI, in Claude Code. Claude wrote most of the code in Grey Area's own changes. I decided what to build, ran and played it on my Mac and my norns, and nothing went in without my say-so.
+I made Grey Area with my buddy Claude, Anthropic's AI. Claude wrote most of the code in Grey Area's own changes. I decided what to build, ran, played, tinkered and broke it on the Mac and my norns, and nothing went in without my say-so. I 
 
-How we worked: I said what was needed in plain words. Claude read norns' source, made the change, built and tested it on Linux, and opened a pull request saying what it had checked and what it couldn't. I ran it, said what I saw and heard, and merged it when it was right. It's also been how I've learned C and DSP.
+How we worked: I said what was needed in plain, (often rambling) words. Claude read norns' source, made the change, built and tested it on Linux, and opened a pull request saying what it had checked and what it couldn't. Lots of back and forth It's also been how ive been learning dsp,and pretending to learn C. I did most of the graphics and ui/ux design and code too.
 
-I'm saying all this plainly because a lot of AI-written code gets shipped without anyone checking it, and you should know how this was checked:
+I'm saying all this plainly as it seems a lot of AI-written code gets shipped without proper testing and checking, and you should know how this was checked:
 
 - **norns itself is monome's code.** matron, crone, softcut, the engines and the Lua library are theirs, and Grey Area's changes sit on top as small commits: about 3,000 lines outside `grey-area/`, most of them new files for the Mac (MIDI, grids, timing, the link to the face). Our tools and the face live in `grey-area/`.
 - **It's measured against a real norns.** The kit in `grey-area/phase0/` runs the same steps on a norns and on Grey Area and compares the screen pixel for pixel, the audio sample by sample, and note timing. A change only counts if the results still match.

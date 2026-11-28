@@ -9,6 +9,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  AudioLinesIcon,
+  AudioLinesOffIcon,
   CameraIcon,
   CircleDashedIcon,
   EllipsisIcon,
@@ -16,9 +18,7 @@ import {
   GripVerticalIcon,
   Grid3X3Icon,
   KeyboardIcon,
-  MicIcon,
-  MicOffIcon,
-  RotateCcwIcon,
+  PowerIcon,
   SquareCodeIcon,
 } from "lucide-react";
 import {
@@ -48,11 +48,12 @@ import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { screenCanvas } from "@/face";
+import { screenCanvas, screenGlass } from "@/face";
 import { onGrid, setGridSize, type GridState } from "@/grid";
 import { onArc, setArcFine, setArcPush, setArcSize, type ArcState } from "@/arc";
 import { FINE_DEFAULT, FINE_PRESETS, isFine, type Fine } from "@/wheel-accel";
 import { forPageUI } from "@/keys";
+import { onLine } from "@/live-text";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
 import { ControlsHelp } from "./controls-help";
 import { saveScreenshot } from "./screenshot";
@@ -126,12 +127,14 @@ const PUSH = [
   { value: "none", label: "None (2012-19)" },
 ];
 
-/** a restart waiting for a yes: what the dialog says, and the face server call it makes */
+/** a restart waiting for a yes: what the dialog says, and the face server call it makes.
+ * `quit` adds a Quit button beside it, which stops Grey Area instead. */
 interface Confirm {
   title: string;
   description: string;
   action: string;
   path: string;
+  quit?: boolean;
 }
 
 const HELP_STORE = "ga-controls-help";
@@ -184,6 +187,33 @@ export function ControlBar() {
   const [help, setHelp] = useHelp();
   const helpRoots = ["controls-help", "controls-help-below"].map((id) => document.getElementById(id));
 
+  // stopped (the link line says so, face.ts), or quitting: restarting and the input need a
+  // running Grey Area, so they wait. When it starts again (from the terminal), show the new
+  // run's settings, once its face server answers: it starts a moment after matron
+  const [stopped, setStopped] = useState(false);
+  useEffect(() => {
+    let was = "";
+    let live = true;
+    const off = onLine("link", async ({ state }) => {
+      setStopped(state === "off");
+      const back = was === "off" && state === "ok";
+      was = state;
+      if (!back) return;
+      for (let i = 0; i < 20 && live && was === "ok"; i++) {
+        const now = await getInfo();
+        if (now.audio) {
+          setInfo(now);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
+
   useEffect(() => {
     getInfo().then(setInfo);
     const offGrid = onGrid(setGrid);
@@ -199,7 +229,7 @@ export function ControlBar() {
   }, []);
 
   // after a restart, wait for the face server to go and come back (or 60 s), then show the
-  // new run's settings (its microphone, say) and let the buttons work again
+  // new run's settings (its input, say) and let the buttons work again
   const restart = async (path: string) => {
     if (restarting || !(await post(path))) return;
     setRestarting(true);
@@ -242,29 +272,21 @@ export function ControlBar() {
           <TooltipContent side="bottom">Drag to move</TooltipContent>
         </Tooltip>
 
-        <BarButton
-          label="Screenshot"
-          onClick={() => {
-            const c = screenCanvas();
-            if (c) saveScreenshot(c);
-          }}
-        >
-          <CameraIcon />
-        </BarButton>
         {info.restart && (
           <BarButton
-            label={restarting ? "Restarting…" : "Restart"}
-            disabled={restarting}
+            label={restarting ? "Restarting…" : "Restart or quit"}
+            disabled={restarting || stopped}
             onClick={() =>
               ask({
-                title: "Restart Grey Area?",
+                title: "Restart or quit?",
                 description: "norns saves first.",
                 action: "Restart",
                 path: "/api/restart",
+                quit: true,
               })
             }
           >
-            <RotateCcwIcon />
+            <PowerIcon />
           </BarButton>
         )}
 
@@ -314,19 +336,23 @@ export function ControlBar() {
         )}
 
         {(info.mic || info.open || info.maiden) && <Separator orientation="vertical" />}
+        {/* norns' inputs: whatever macOS has as its sound input (the built-in mic, an audio
+            interface, a loopback driver), opened only at start, so a change restarts. The
+            setting and the API keep their old name, mic (GA_MIC, /api/mic, settings/mic) */}
         {info.mic && (
           <BarMenu
-            label={restarting ? "Restarting…" : `Mic ${info.mic}`}
-            icon={info.mic === "on" ? <MicIcon /> : <MicOffIcon />}
-            disabled={restarting}
+            label={restarting ? "Restarting…" : `Input ${info.mic}`}
+            icon={info.mic === "on" ? <AudioLinesIcon /> : <AudioLinesOffIcon />}
+            disabled={restarting || stopped}
           >
-            <DropdownMenuLabel>Mic</DropdownMenuLabel>
+            <DropdownMenuLabel>Input</DropdownMenuLabel>
             <DropdownMenuRadioGroup
+              aria-describedby="input-device-note"
               value={info.mic}
               onValueChange={(v) =>
                 v !== info.mic &&
                 ask({
-                  title: `Turn mic ${v}?`,
+                  title: `Turn input ${v}?`,
                   description: "Grey Area will restart.",
                   action: "Restart",
                   path: `/api/mic?on=${v === "on" ? 1 : 0}`,
@@ -336,6 +362,11 @@ export function ControlBar() {
               <DropdownMenuRadioItem value="off">Off</DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="on">On</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            {/* not a menu item, so the radio group points at it for screen readers */}
+            <p id="input-device-note" className="px-1.5 py-1 text-xs text-muted-foreground">
+              {info.device ? `Uses ${info.device}` : "Pick the device in Sound settings"}
+            </p>
           </BarMenu>
         )}
         {info.open && (
@@ -354,6 +385,17 @@ export function ControlBar() {
         )}
 
         <Separator orientation="vertical" />
+        {/* the screenshot is used less than the rest, so it sits at the end, before the
+            shortcuts toggle and the panel (Matt, 2026-11-28) */}
+        <BarButton
+          label="Screenshot"
+          onClick={() => {
+            const c = screenCanvas();
+            if (c) saveScreenshot(c, screenGlass());
+          }}
+        >
+          <CameraIcon />
+        </BarButton>
         <Tooltip>
           <TooltipTrigger asChild>
             <Toggle size="sm" aria-label="Shortcuts" aria-keyshortcuts="?" pressed={help} onPressedChange={setHelp}>
@@ -387,6 +429,16 @@ export function ControlBar() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
+            {/* the page then says Stopped (face.ts); grey-area/run starts it again */}
+            {confirm?.quit && (
+              <AlertDialogAction
+                variant="outline"
+                // norns saves first, which takes a few seconds: nothing else to click meanwhile
+                onClick={async () => (await post("/api/quit")) && setStopped(true)}
+              >
+                Quit
+              </AlertDialogAction>
+            )}
             <AlertDialogAction onClick={() => confirm && restart(confirm.path)}>{confirm?.action}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

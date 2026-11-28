@@ -20,6 +20,7 @@
 
 import { ALT_GAIN, FINE_DEFAULT, WheelAccel, fineGain, gain, isFine, type Fine } from "./wheel-accel";
 import { wheelReadout } from "./wheel-readout";
+import { listenForEnding } from "./run-ending";
 
 const HEADERS = { "X-Grey-Area": "1" };
 const STORE = "ga-arc-size";
@@ -326,6 +327,7 @@ async function start() {
   if (!info.arc) return;
   setPush(push);
   const es = new EventSource("/api/arc/events");
+  listenForEnding(es); // why Grey Area is going, when it goes (run-ending.ts)
   es.onmessage = (e) => {
     const s = JSON.parse(e.data);
     if (!restored) {

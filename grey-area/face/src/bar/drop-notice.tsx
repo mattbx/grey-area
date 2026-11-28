@@ -4,22 +4,29 @@
 //   tinted, with "Drop to add to audio" and an upload icon at its bottom right, in the page's
 //   text colour. It is fixed to the window, so it fits however tall the page grows with the
 //   grid and arc on.
-// - how it went, as a shadcn toast (Sonner) at the bottom right, text only (no icons, no colour):
-//   a shimmering "Adding" while adding, as the link line does while it connects, then done, a
-//   warning (added, with something to check: a sample rate, a file left out) or an error
-//   (nothing added). Each goes on its own after Sonner's default time (4 s, longer while
-//   the pointer is over it or the window is hidden); there is no close button.
-//   Sonner's list is a polite live region, so screen readers hear each notice once.
+// - how it went, as shadcn's Base UI toasts at the bottom right, text only (no icons, no
+//   colour): one toast per file for a few files (files.ts PER_FILE_MAX), stacked with the
+//   earliest behind; pointing at the stack (or focusing it, F6) spreads it out into separate
+//   cards and leaving folds it back. A bigger drop gets one toast that counts through the files.
+//   Each toast says a shimmering "Adding" while adding, as the link line does while it connects,
+//   then done, a warning (added, with something to check: a sample rate, a file left out) or an
+//   error (not added). Each goes on its own after Base UI's default 5 s, which pauses while the
+//   pointer is over the stack or the window is hidden; there is no close button.
+//   The viewport is a polite live region, so screen readers hear each notice.
 // The frame fades in and out with Animate UI's fade (only the fade, so reduced motion changes
-// nothing); Sonner moves its toasts itself and honours reduced motion too.
+// nothing). The toasts move with shadcn's own CSS transitions (the ones the stack was designed
+// with), not Animate UI's: re-running the Animate UI CLI must leave toast.tsx out
+// (`animate all --exclude toast`). Under reduced motion they fade in and out without moving.
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { transition, useTempoTransition } from "@animate-ui/react/utils/motion";
 import { UploadIcon } from "lucide-react";
 import { ShimmeringText } from "@animate-ui/react/primitives/texts/shimmering";
-import { toast } from "sonner";
-import { Toaster } from "@/components/ui/sonner";
-import { onFiles } from "@/files";
+import { Toaster, toast } from "@/components/ui/toast";
+import { onFiles, PER_FILE_MAX } from "@/files";
+
+// Base UI's default, said out loud because a finished "Adding" toast has to ask for it again
+const TIMEOUT_MS = 5000;
 
 export function DropNotice() {
   const [dragging, setDragging] = useState(false);
@@ -33,19 +40,22 @@ export function DropNotice() {
           return;
         }
         const id = `drop-${e.id}`;
-        const opts = { id, description: e.detail };
-        // (the upload times out after a minute, files.ts, so "Adding" always ends). The shimmer
-        // keeps its whole text for screen readers and holds still under reduced motion.
+        const type = { wait: "loading", ok: "success", warn: "warning", error: "error" }[e.state];
+        // adding again with the same id updates that toast in place. "Adding" stays until the
+        // upload ends (it times out after a minute, files.ts); the shimmer keeps its whole text
+        // for screen readers and holds still under reduced motion. Done, the timer starts
+        // afresh at the provider's default.
         if (e.state === "wait")
-          toast.loading(
-            <ShimmeringText key={e.title} text={e.title} color="var(--muted-foreground)" shimmeringColor="var(--foreground)" />,
-            { ...opts, duration: Infinity },
-          );
-        // a notice with the same id replaces "Adding"; passing duration again restarts the
-        // timer at Sonner's default rather than keeping the endless one
-        else if (e.state === "ok") toast.success(e.title, { ...opts, duration: undefined });
-        else if (e.state === "warn") toast.warning(e.title, { ...opts, duration: undefined });
-        else toast.error(e.title, { ...opts, duration: undefined });
+          toast.add({
+            id,
+            type,
+            title: <ShimmeringText key={e.title} text={e.title} color="var(--muted-foreground)" shimmeringColor="var(--foreground)" />,
+            description: e.detail,
+            timeout: 0,
+          });
+        // a note about the file (its sample rate, why it failed) goes on a second line
+        else
+          toast.add({ id, type, title: e.title, description: e.detail, data: { note: e.note }, timeout: TIMEOUT_MS });
       }),
     [],
   );
@@ -69,7 +79,7 @@ export function DropNotice() {
           </motion.div>
         )}
       </AnimatePresence>
-      <Toaster position="bottom-right" offset={16} mobileOffset={16} />
+      <Toaster limit={PER_FILE_MAX} timeout={TIMEOUT_MS} />
     </>
   );
 }

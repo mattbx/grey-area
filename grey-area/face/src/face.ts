@@ -16,6 +16,7 @@ import { forPageUI } from "./keys";
 import { W, H, parseFrame, render, hexToLinear } from "./light";
 import { statusLine } from "./live-text";
 import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
+import { listenForEnding, onEnding, type Ending } from "./run-ending";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
@@ -103,6 +104,8 @@ interface Skin {
   art: string;
   viewBox: [number, number, number, number];
   screen: { x: number; y: number; w: number; h: number };
+  /** the glass round the screen, for the screenshot's margin (optional: no margin without it) */
+  glass?: { x: number; y: number; w: number; h: number };
   pixel?: string;
   /** a description of the skin, for whoever reads skin.json (not shown on the page) */
   note?: string;
@@ -122,6 +125,18 @@ export function screenCanvas(): HTMLCanvasElement | null {
   return screen;
 }
 
+/** how far the glass reaches past the screen, in screen pixels (each side the same: the
+ * average of left and right, and of top and bottom), so a screenshot can keep the black margin
+ * the screen has on the device. Zero until the skin has loaded, or if it gives no glass. */
+export interface GlassMargin {
+  x: number;
+  y: number;
+}
+let glass: GlassMargin = { x: 0, y: 0 };
+export function screenGlass(): GlassMargin {
+  return glass;
+}
+
 async function loadSkin(): Promise<Face> {
   const base = `skins/${SKIN}/`;
   const skin: Skin = await (await fetch(base + "skin.json")).json();
@@ -139,6 +154,14 @@ async function loadSkin(): Promise<Face> {
 
   // the screen's light round the glass: a layer between the art and the screen canvas
   const s = skin.screen;
+  if (skin.glass) {
+    const g = skin.glass;
+    const unit = s.w / W; // skin units per screen pixel
+    glass = {
+      x: (s.x - g.x + (g.x + g.w - (s.x + s.w))) / 2 / unit,
+      y: (s.y - g.y + (g.y + g.h - (s.y + s.h))) / 2 / unit,
+    };
+  }
   const spillLayer = document.createElementNS(SVGNS, "svg") as SVGSVGElement;
   spillLayer.setAttribute("viewBox", skin.viewBox.join(" "));
   spillLayer.setAttribute("class", "layer lights");
@@ -311,6 +334,47 @@ function setStatus(text: string, state: string, hover = `${text} - matron at ${U
  * the retries, rather than flipping to "Connecting" and back every second */
 let retrying = false;
 
+/** why Grey Area went, when the run script said (run-ending.ts): "stop" until the next
+ * start, "restart" while it comes back, "" when it didn't say (matron alone went) */
+let ending: "" | Ending = "";
+/** a restart that hasn't come back in this long has failed somewhere (the terminal or
+ * lifecycle.log says where): the line goes back to Reconnecting rather than shimmer forever */
+const RESTART_MS = 60000;
+let restartTimer = 0;
+
+/** the line while the link is down: Stopped and Restarting say what the run script is doing;
+ * otherwise matron went on its own, and the page keeps trying */
+function showDown() {
+  if (ending === "stop") setStatus("Stopped", "off", "Stopped - start again with grey-area/run");
+  else setStatus(ending === "restart" ? "Restarting" : "Reconnecting", "wait");
+}
+
+onEnding((why) => {
+  ending = why;
+  clearTimeout(restartTimer);
+  if (why === "restart") {
+    restartTimer = window.setTimeout(() => {
+      ending = "";
+      if (!(ws && ws.readyState === WebSocket.OPEN)) showDown();
+    }, RESTART_MS);
+  }
+  // the link may still be up for a moment: matron is stopped at the same time as the server
+  if (!(ws && ws.readyState === WebSocket.OPEN)) showDown();
+});
+
+/** the server says why it is going on the grid's and arc's streams; with no virtual grid or
+ * arc neither is open, so listen on a stream of its own (run-ending.ts). Served by any other
+ * static server /api/info doesn't answer, and the line says Reconnecting as before. */
+async function watchRun() {
+  try {
+    const r = await fetch("/api/info", { headers: { "X-Grey-Area": "1" }, cache: "no-store" });
+    if (!r.ok || (await r.json()).grid) return;
+  } catch {
+    return;
+  }
+  listenForEnding(new EventSource("/api/run/events"));
+}
+
 function connect(face: Face) {
   const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
   const img = ctx.createImageData(W, H);
@@ -320,6 +384,8 @@ function connect(face: Face) {
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     retrying = false;
+    ending = "";
+    clearTimeout(restartTimer);
     setStatus("Connected", "ok");
     // a key that was down when the link dropped never got its key up
     for (const n of stuck) send(`k ${n} 0`);
@@ -344,11 +410,12 @@ function connect(face: Face) {
       keyEls[n]?.classList.remove("down");
     }
     retrying = true;
-    setStatus("Reconnecting", "wait");
+    showDown();
     setTimeout(() => connect(face), 1000);
   };
 }
 
+watchRun();
 loadSkin()
   .then((face) => connect(face))
   .catch((err) => {
