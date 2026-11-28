@@ -68,10 +68,10 @@ ui_bar() {
   _p=$1 _w=$2
   [ "$_p" -gt 100 ] && _p=100
   _e=$((_p * _w * 8 / 100)) _j=0 _out="$UI_BAR"
-  while [ $_j -lt $((_e / 8)) ]; do _out="$_out█"; _j=$((_j + 1)); done
+  while [ $_j -lt $((_e / 8)) ]; do _out="${_out}█"; _j=$((_j + 1)); done
   if [ $_j -lt "$_w" ] && [ $((_e % 8)) -gt 0 ]; then _out="$_out${UI_EIGHTHS[$((_e % 8))]}"; _j=$((_j + 1)); fi
   _out="$_out$UI_DIM"
-  while [ $_j -lt "$_w" ]; do _out="$_out░"; _j=$((_j + 1)); done
+  while [ $_j -lt "$_w" ]; do _out="${_out}░"; _j=$((_j + 1)); done
   printf '%s%s' "$_out" "$UI_OFF"
 }
 
@@ -145,7 +145,7 @@ ui_card() {
   _w=0
   for _l in "$@"; do _v=$(ui_vis "$_l"); [ ${#_v} -gt "$_w" ] && _w=${#_v}; done
   _rule="" _j=0
-  while [ $_j -lt $((_w + 4)) ]; do _rule="$_rule─"; _j=$((_j + 1)); done
+  while [ $_j -lt $((_w + 4)) ]; do _rule="${_rule}─"; _j=$((_j + 1)); done
   printf '  %s╭%s╮%s\n' "$_c" "$_rule" "$UI_OFF"
   for _l in "$@"; do
     _v=$(ui_vis "$_l")
@@ -165,7 +165,7 @@ ui_banner() {
   # the inside: 2 spaces, 12 wave cells, 4 spaces, the name, 2 spaces, the subtitle, 2 spaces
   _inner=$((2 + 12 + 4 + 9 + 2 + ${#1} + 2))
   _rule="" _j=0
-  while [ $_j -lt "$_inner" ]; do _rule="$_rule─"; _j=$((_j + 1)); done
+  while [ $_j -lt "$_inner" ]; do _rule="${_rule}─"; _j=$((_j + 1)); done
   _frame() {
     printf '\r  %s│%s  %s%s%s    %s  %s  %s│%s' "$UI_DIM" "$UI_OFF" "$UI_LED" "$2" "$UI_OFF" \
       "$UI_LED$UI_B""Grey Area$UI_OFF" "$UI_DIM$1$UI_OFF" "$UI_DIM" "$UI_OFF"
