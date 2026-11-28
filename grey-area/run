@@ -11,7 +11,7 @@
 #   grey-area/run midi         loopback check of the "norns virtual" MIDI port
 #   grey-area/run setup        build or finish building everything (grey-area/mac/setup.sh)
 #   grey-area/run extra start <n>   another norns beside this one (1, 2, 3 = b, c, d; extra stop
-#                              <n>, extra stopall): Zero Gravitas' table, grey-area/tabletop
+#                              <n>, extra stopall): several norns at once, grey-area/tabletop
 #
 # Everything but setup and extra is grey-area/phase0/run-norns-mac.sh, which still works as it always
 # has (run-norns-mac.sh "" restart is grey-area/run restart); its header lists the settings

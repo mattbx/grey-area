@@ -1,8 +1,7 @@
 # Several norns on one JACK server
 
-For Zero Gravitas (github.com/mattbx/zero-gravitas), a modular table of norns joined by a
-hub. Can several Grey Area norns run at once, on one JACK server, each its own set of
-processes, without leaking into each other? Yes: the M0 spike below showed it, and its
+For a table of several norns joined by a mixing hub. Can several Grey Area norns run at
+once, on one JACK server, each its own set of processes, without leaking into each other? Yes: the M0 spike below showed it, and its
 patches are on main, all off by default, so a plain Grey Area is unchanged.
 
 On the Mac, with Grey Area running (norns a):
