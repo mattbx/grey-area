@@ -13,7 +13,7 @@ export interface Info {
   arc: boolean;
   /** Grey Area can be restarted from the page (started by run-norns-mac.sh) */
   restart: boolean;
-  /** this run's microphone, or null when there is no Mac audio to change */
+  /** this run's input (macOS's sound input) on or off, or null when there is no Mac audio to change */
   mic: "on" | "off" | null;
   /** maiden's URL, or null when it isn't built */
   maiden: string | null;

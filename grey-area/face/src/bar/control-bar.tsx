@@ -9,6 +9,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  AudioLinesIcon,
+  AudioLinesOffIcon,
   CameraIcon,
   CircleDashedIcon,
   EllipsisIcon,
@@ -16,8 +18,6 @@ import {
   GripVerticalIcon,
   Grid3X3Icon,
   KeyboardIcon,
-  MicIcon,
-  MicOffIcon,
   PowerIcon,
   SquareCodeIcon,
 } from "lucide-react";
@@ -187,7 +187,7 @@ export function ControlBar() {
   const [help, setHelp] = useHelp();
   const helpRoots = ["controls-help", "controls-help-below"].map((id) => document.getElementById(id));
 
-  // stopped (the link line says so, face.ts), or quitting: restarting and the mic need a
+  // stopped (the link line says so, face.ts), or quitting: restarting and the input need a
   // running Grey Area, so they wait. When it starts again (from the terminal), show the new
   // run's settings, once its face server answers: it starts a moment after matron
   const [stopped, setStopped] = useState(false);
@@ -229,7 +229,7 @@ export function ControlBar() {
   }, []);
 
   // after a restart, wait for the face server to go and come back (or 60 s), then show the
-  // new run's settings (its microphone, say) and let the buttons work again
+  // new run's settings (its input, say) and let the buttons work again
   const restart = async (path: string) => {
     if (restarting || !(await post(path))) return;
     setRestarting(true);
@@ -336,19 +336,22 @@ export function ControlBar() {
         )}
 
         {(info.mic || info.open || info.maiden) && <Separator orientation="vertical" />}
+        {/* norns' inputs: whatever macOS has as its sound input (the built-in mic, an audio
+            interface, a loopback driver), opened only at start, so a change restarts. The
+            setting and the API keep their old name, mic (GA_MIC, /api/mic, settings/mic) */}
         {info.mic && (
           <BarMenu
-            label={restarting ? "Restarting…" : `Mic ${info.mic}`}
-            icon={info.mic === "on" ? <MicIcon /> : <MicOffIcon />}
+            label={restarting ? "Restarting…" : `Input ${info.mic}`}
+            icon={info.mic === "on" ? <AudioLinesIcon /> : <AudioLinesOffIcon />}
             disabled={restarting || stopped}
           >
-            <DropdownMenuLabel>Mic</DropdownMenuLabel>
+            <DropdownMenuLabel>Input</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={info.mic}
               onValueChange={(v) =>
                 v !== info.mic &&
                 ask({
-                  title: `Turn mic ${v}?`,
+                  title: `Turn input ${v}?`,
                   description: "Grey Area will restart.",
                   action: "Restart",
                   path: `/api/mic?on=${v === "on" ? 1 : 0}`,
@@ -358,6 +361,8 @@ export function ControlBar() {
               <DropdownMenuRadioItem value="off">Off</DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="on">On</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <p className="px-1.5 py-1 text-xs text-muted-foreground">Pick the device in Sound settings</p>
           </BarMenu>
         )}
         {info.open && (

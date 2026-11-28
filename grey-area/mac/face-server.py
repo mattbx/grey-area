@@ -38,7 +38,8 @@ and for the control bar (grey-area/face/src/bar/):
                               server too; only when the run script started it (GA_RUN, GA_WE)
   POST /api/quit              stops Grey Area as run-norns-mac.sh stop does (saving norns'
                               state first), detached in the same way
-  POST /api/mic?on=1|0        saves the microphone setting in <work dir>/settings/mic, which
+  POST /api/mic?on=1|0        saves the input setting (the bar's Input: macOS's sound input,
+                              not only the microphone) in <work dir>/settings/mic, which
                               the run script reads at start, then restarts Grey Area with it
                               (a plain restart keeps the run's GA_MIC)
 

@@ -588,8 +588,9 @@ rm -f "$WE/pids"
 
 # audio: GA_AUDIO=mac (default) plays through the Mac's own audio with JACK's CoreAudio driver,
 # output only: norns' inputs stay silent and the microphone is never opened (it picks up typing
-# and touches on the Mac). GA_MIC=on opens the default input too (macOS may then ask to let
-# Terminal use the microphone). GA_JACK_DEVICE names another output device, by its name in
+# and touches on the Mac). GA_MIC=on opens the default input too: whatever Sound settings >
+# Input names, the microphone, an audio interface or a loopback driver (the face bar calls it
+# Input; macOS may then ask to let Terminal use the microphone). GA_JACK_DEVICE names another output device, by its name in
 # Sound settings or the UID `jackd -d coreaudio -l` shows (with GA_MIC=on it is used for both).
 # GA_AUDIO=dummy is the silent dummy driver the parity runs use. All run 48 kHz, 128 frames, as
 # the device does.
@@ -598,7 +599,7 @@ rm -f "$WE/pids"
 # speakers) it builds an aggregate of both, opening the microphone after all, and quits as soon
 # as either half changes its sample rate. grey-area/mac/audio-device.c (a small CoreAudio tool,
 # built here into <work dir>/bin) finds the UID.
-# the microphone setting the face's control bar saves (face-server.py, /api/mic) in
+# the input setting the face's control bar saves (face-server.py, /api/mic) in
 # <work dir>/settings/mic; GA_MIC on the command line wins over it (a mic change from the bar
 # restarts without GA_MIC, so the new setting applies). Exported, so the face server
 # can show it.
