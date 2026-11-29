@@ -428,6 +428,12 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   clear an empty test script first.** A running norns keeps menu state between runs, and
   `_menu.locked` is only true on a fresh boot.
 - **Screens are 0 px only with Cairo 1.16.0 and FreeType 2.10.4**, the device's versions.
+- **When a launcher makes a norns home, copy `grey-area/version.txt` into it, and bump that
+  file when the tree moves to a newer norns release.** norns reads `norns.version.update` from
+  `~/version.txt`, which the device gets from each update tarball, not from git. Without it the
+  version is "000000", so any script that sets `norns.version.required` (mlre: 231114) stops
+  with "version 231114 required, try SYSTEM > UPDATE". The file holds the release number only:
+  norns reads its first line. The home screen's stats view (K2) shows it too, as on the device.
 
 - **When a check script cables or loads things on a shared JACK server, put them back at its
   end, because the next script's null case assumes a clean start.** `m0-test.py` left norns a

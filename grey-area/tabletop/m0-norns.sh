@@ -39,6 +39,7 @@ start)
   ln -sfn "$N/grey-area/scripts/hello" "$WE/dust/code/hello"
   cp "$N/grey-area/tabletop/m0_cut.lua" "$WE/dust/code/m0/"
   cp "$N/sc/norns-config.sc" "$WE/.local/share/SuperCollider/Extensions/"
+  cp "$N/grey-area/version.txt" "$WE/version.txt"   # norns.version.update, as run-norns-mac.sh
   # the include paths norns-config.sc would add on a first boot (it then needs a restart);
   # written up front so one boot is enough
   printf 'includePaths:\n  - %s/norns/sc/core\n  - %s/norns/sc/engines\n  - %s/dust\nexcludePaths: []\npostInlineWarnings: false\n' \
