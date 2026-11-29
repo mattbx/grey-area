@@ -606,6 +606,10 @@ cp -R "$N/grey-area/scripts/hello" "$U/code/grey-area-hello"
 # frames and sends keys through matron's face link instead, and screenshots read matron's own
 # Cairo surface.
 printf -- "-- Grey Area boot (run-norns-mac.sh): no screen or input io, see grey-area/face\n" > "$WE/matronrc.lua"
+# norns.version.update, which scripts check with norns.version.required, is read from ~/version.txt.
+# The device gets that file from each update; grey-area/version.txt holds this tree's release
+# number, without which every script that sets a minimum refuses to start
+cp "$N/grey-area/version.txt" "$WE/version.txt"
 # for mac/bin/sudo, whose SLEEP and RESTART call this script back once HOME is the work dir
 export GA_RUN="$N/grey-area/phase0/run-norns-mac.sh" GA_WE="$WE" GA_USER_DIR="$U" GA_PREFIX="$P" NORNS_BUILD="$B"
 export HOME="$WE" FONTCONFIG_FILE="$P/etc/fonts/fonts.conf"
