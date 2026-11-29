@@ -1,23 +1,40 @@
-/* silver - the norns as it was first made (2018-2021): a light aluminium body with dark keys
-   and knobs, after the maintainer's own drawing of it (the earlier silver skin: body #E2E2E2,
-   controls #252525 with #C0C0C0 rims). The grid and arc follow it: light bodies, dark keys, so
-   their LEDs still stand out. The page itself, the screen and the LED colour stay black's.
-   Colours picked by eye from that drawing, not measured on a device.
+/* silver - the norns as it was first made (2018-2021), in aluminium, with the grid and arc
+   to match. Picked by eye against photos of the real devices, not measured.
+
+   How it is built, so a light theme can be changed without losing its lights:
+   - Greys only. Every grey has equal red, green and blue (no hue), so the LED colour is the
+     only colour on the devices. The steps are even in OKLCH lightness (L below).
+   - A mid grey body, not a light one. A lit LED has to be brighter than what is round it,
+     and --led is the brightest it gets, so the body sits well below it to leave room.
+   - Unlit keys and LEDs a step lighter than the body, like the frosted keys and LED ring on
+     the real grid and arc. A lit one mixes from there up to --led.
+   - A warmer --led than black's. Between an unlit key this light and full white there is
+     little brightness left, so the dim levels (2 to 5) show by colour instead: on neutral
+     greys even a slight warmth reads. Black's cream would be almost invisible here.
+   - The norns keeps its dark keys, knobs and jacks, as on the real one; the arc's push tops
+     are a step darker than its body, with an edge a step darker again.
 
    A theme sets any of the tokens in src/theme.css, on :root; the rest stay black's. */
 :root {
-  /* the base, which the norns, the grid and the arc share */
-  --shade-1: #3A3A3D; /* the gap round each key and knob: dark, a shadowed recess, so the
-                        key and knob lights show in it as on black */
-  --shade-2: #E2E2E2; /* bodies */
-  --shade-3: #C6C7C9; /* body edges, jacks */
-  --shade-4: #252527; /* key and knob tops, the middle of each arc ring */
-  --shade-5: #2E2E31; /* unlit grid keys and arc LEDs */
+  /* ---- the base, shared by the norns, the grid and the arc ---- */
+  --shade-1: #8A8A8A; /* L 0.63  the recess round each norns key and knob */
+  --shade-2: #A7A7A7; /* L 0.73  device bodies */
+  --shade-3: #B7B7B7; /* L 0.78  body edges: a light chamfer against the black page */
+  --shade-4: #262626; /* L 0.27  the norns' key and knob tops */
+  --shade-5: #BEBEBE; /* L 0.80  unlit grid keys and arc LEDs, and the norns' rims */
+  --led: #FFE8B6; /*      oklch(0.94 0.07 85): warm, see above */
 
-  /* the roles where silver parts ways with the base */
-  --norns-rim: #C0C0C0; /* the light line round each gap */
-  --norns-bevel: #38383B; /* the line round each dark top */
-  --norns-glass-edge: #B4B5B8;
-  --arc-cap-edge: #38383B;
-  --arc-cap-down: #38383B;
+  /* ---- the norns ---- */
+  --norns-jack: #2E2E2E; /* L 0.30  dark, as the real sockets */
+  --norns-bevel: #353535; /* L 0.33  the line round each dark top */
+  --norns-glass-edge: #8C8C8C; /* L 0.64 */
+
+  /* ---- the virtual grid ---- */
+  --grid-key-down: #717171; /* L 0.55  the outline round a pressed key, dark on the light keys */
+
+  /* ---- the virtual arc ---- */
+  --arc-cap: #8E8E8E; /* L 0.65  each ring's push top, a step darker than the body */
+  --arc-cap-edge: #7F7F7F; /* L 0.59 */
+  --arc-cap-down: #838383; /* L 0.61  pushed */
+  --arc-cap-down-edge: #717171; /* L 0.55 */
 }

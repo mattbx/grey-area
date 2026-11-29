@@ -393,6 +393,17 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   (the stacking, expand-on-hover and swipe transforms) for Animate UI's springs, so the drop
   toasts keep their design only with `animate all --exclude toast`. (drop toasts PR)
 
+- **When you make a light theme, keep the bodies mid grey, put unlit keys and LEDs a step
+  above the body, and give the LEDs a little hue.** A lit key mixes from its unlit colour up
+  to `--led`, and nothing is brighter than `--led`. The first silver had light bodies
+  (#E2E2E2) and dark unlit keys, so a mid level crossed the body's brightness and vanished.
+  The rework has a #A7A7A7 body and #BEBEBE unlit keys, which leaves only about 0.14 OKLCH
+  lightness between unlit and full. With black's cream LED (#f4ecd8, chroma about 0.025), a
+  level 4 row of grid keys was barely visible in a 2x screenshot. With a warmer `#FFE8B6`
+  (chroma 0.07), the same row read clearly, because on neutral greys a small hue change is
+  easier to see than a small brightness change. Make the greys exactly neutral (R = G = B), so
+  the LED is the only colour. (themes PR)
+
 ## Terminal (setup.sh, grey-area/run)
 
 - **When a step needs a progress bar, draw it yourself: gum 0.17 has none, and `gum spin`'s
