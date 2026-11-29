@@ -22,7 +22,7 @@
   --shade-3: #b0b0b0; /* L 0.78  body edges: a light chamfer against the black page */
   --shade-4: #262626; /* L 0.27  the norns' key and knob tops */
   --shade-5: #adadad; /* L 0.80  unlit grid keys and arc LEDs, and the norns' rims */
-  --led: #f7f7ff; /*      oklch(0.94 0.07 85): warm, see above */
+  --led: #f2eec5; /*      oklch(0.94 0.07 85): warm, see above */
 
   /* ---- the norns ---- */
   --norns-jack: #2E2E2E; /* L 0.30  dark, as the real sockets */
