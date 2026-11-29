@@ -37,6 +37,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `src/style.css` | the page's own styles |
 | `src/theme.css` | the default theme, black: every colour the page's own parts draw with, as tokens (see "Colours") |
 | `src/themes.ts`, `public/themes/` | picking and loading another theme (see "Themes") |
+| `src/textures.ts` | a theme's surface texture on the device bodies (see "Themes") |
 | `src/bar/` | the React parts: the floating control bar and the keyboard and mouse controls (see "The control bar") |
 | `src/components/ui/`, `src/lib/utils.ts`, `src/ui.css`, `components.json` | shadcn/ui: its components, theme and settings |
 | `public/skins/` | the skins, copied into `dist/skins/` as they are |
@@ -175,7 +176,9 @@ A theme is one CSS file in `public/themes/`, setting any of the tokens in `src/t
 | Theme | What |
 | --- | --- |
 | `black` (default, `src/theme.css`) | the black norns sold from 2022, with the grid and arc in the same dark greys |
-| `silver` | the norns as first made (2018-2021), in aluminium with dark keys, knobs and jacks, and the grid and arc to match: mid-grey bodies, frosted light keys and LEDs, and a warmer LED colour so dim levels still show. Greys only; picked by eye against photos, not measured |
+| `silver` | the norns as first made (2018-2021), in brushed aluminium with dark keys, knobs and jacks, and the grid and arc to match: mid-grey bodies with a light brushed texture, frosted light keys and LEDs, and a pale yellow LED colour so dim levels still show. Greys only; picked by eye against photos, not measured |
+
+**Textures.** A theme can lay a surface texture over the device bodies, never over their keys, LEDs or screen (`src/textures.ts`): `--texture: brushed` (fine horizontal lines, as on brushed aluminium) or `grain` (an even fine grain), `--texture-strength` from 0 to 1, and `--texture-scale` above 1 for coarser grain or below for finer. A texture has no colour: it is a grey pattern laid over each body in soft-light, so it only lightens and darkens the theme's colours and suits any theme. It is made in the page from SVG noise, so it needs no image file, and it scales with each device. `--norns-texture` and `--norns-texture-strength`, and the same for `grid` and `arc`, let one device differ. The default is `none`, which draws nothing extra.
 
 **Making a theme.** Copy `public/themes/silver.css` to `public/themes/<name>.css` (lower case letters, digits and dashes) and change its values, then run `pnpm dev` and open `?theme=<name>`; a reload picks up each change (on the Mac, rebuild with `run-norns-mac.sh build-face` instead). Start with the base: the five greys and `--led` recolour the norns, the grid and the arc together. Then set a role where a part should part ways with the base, as silver does for the light rims round its dark keys. Keep the gap round the keys and knobs (`--norns-well`, which is `--shade-1`) dark enough for the key and knob lights to show in it, and `--screen-pixel` opaque and near grey (see "Colours"). For a light theme, keep the bodies mid grey rather than light, since a lit LED has to be brighter than what is round it; put the unlit keys and LEDs a step above the body; and expect the dim levels to need a warmer `--led` than black's, as `silver.css` explains. A light theme might also set `--norns-cap-shade`, which darkens each key's and knob's top at 30%, and the shadcn tokens in `src/ui.css`, if the page round the devices should change too.
 

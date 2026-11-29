@@ -26,6 +26,10 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 .norns-art .rim { fill: none; stroke: var(--norns-rim); }
 .norns-art .cap { fill: var(--norns-cap); }
 .norns-art .bevel { fill: none; stroke: var(--norns-bevel); }
+/* the theme's texture over the bodies (textures.ts): grey, so soft-light only lightens and
+   darkens the body's colour; under the keys, LEDs and screen, and absent when none. The grid
+   and arc take it as a second background, blended into their body colour */
+.norns-art .texture { mix-blend-mode: soft-light; pointer-events: none; }
 .screen { position: absolute; image-rendering: pixelated; background: var(--screen-off); }
 .controls .hit { fill: transparent; cursor: pointer; }
 .controls .enc .hit { cursor: grab; }
@@ -61,7 +65,8 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 [hidden] { display: none !important; }
 #grid-wrap { container-type: inline-size; }
 #grid { display: grid; grid-template-columns: repeat(var(--cols, 16), 1fr); gap: 1.1cqw;
-  padding: 2.4cqw; border-radius: 1.6cqw; background: var(--grid-body); border: 1.5px solid var(--grid-edge); box-sizing: border-box;
+  padding: 2.4cqw; border-radius: 1.6cqw; background-color: var(--grid-body); border: 1.5px solid var(--grid-edge); box-sizing: border-box;
+  background-image: var(--grid-texture-image, none); background-size: var(--grid-texture-tile, auto); background-blend-mode: soft-light;
   aspect-ratio: var(--aspect, 2 / 1); user-select: none; -webkit-user-select: none; touch-action: none; }
 /* a soft glow round each lit LED, strength by the square of its light (--l, 0.12-1), so dim
    levels barely glow and full ones do, subtly; kept inside the gaps between keys, since a
@@ -73,7 +78,8 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 #grid .cell.down { box-shadow: inset 0 0 0 2px var(--grid-key-down), var(--glow); }
 /* the frame is a margin round the SVG, so the SVG's box is exactly its viewBox (arc.ts reads
    it); in cqw, as the grid's, so the arc keeps its shape at any width (devices.ts scales it) */
-#arc-wrap { container-type: inline-size; border: 1.5px solid var(--arc-edge); border-radius: 10px; background: var(--arc-body); }
+#arc-wrap { container-type: inline-size; border: 1.5px solid var(--arc-edge); border-radius: 10px; background-color: var(--arc-body);
+  background-image: var(--arc-texture-image, none); background-size: var(--arc-texture-tile, auto); background-blend-mode: soft-light; }
 #arc { display: block; margin: 2.4cqw; width: calc(100% - 4.8cqw); height: auto; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; }
 #arc.turning { cursor: grabbing; }
 #arc .led { fill: color-mix(in srgb, var(--led) calc(var(--l, 0) * 100%), var(--arc-led));

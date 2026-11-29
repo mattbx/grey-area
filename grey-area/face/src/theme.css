@@ -21,6 +21,19 @@
   /* the LED colour: the virtual grid and arc, and the lights on the norns face's keys and knobs */
   --led: #f4ecd8;
 
+  /* a surface texture on the device bodies (textures.ts): none, brushed or grain. It has no
+     colour: soft-light over each body's colour, at this strength (0-1); a larger scale makes
+     the grain coarser. The per-device ones let a device differ. */
+  --texture: none;
+  --texture-strength: 0.5;
+  --texture-scale: 1;
+  --norns-texture: var(--texture);
+  --grid-texture: var(--texture);
+  --arc-texture: var(--texture);
+  --norns-texture-strength: var(--texture-strength);
+  --grid-texture-strength: var(--texture-strength);
+  --arc-texture-strength: var(--texture-strength);
+
   /* ---- the page ---- */
   --page-bg: #050506;
   --page-fg: #c9c9cc;
