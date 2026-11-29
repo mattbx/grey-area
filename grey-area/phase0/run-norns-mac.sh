@@ -351,8 +351,12 @@ report() {
 # know about each other (the lock and pids file are per work dir), and a second matron or crone
 # can't open its OSC port and dies ("liblo error 9904 cannot find free port"). So start checks
 # first and names what holds them. TCP: the matron and SuperCollider REPLs, the face page and
-# its link, maiden; UDP: matron's OSC, crone and the remote port. Holders with this work dir on
-# their command line are this copy, which start stops itself.
+# its link, maiden; UDP: matron's OSC, crone and the remote port, and sclang's and scsynth's
+# (57120, 57110). Holders with this work dir on their command line are this copy, which start
+# stops itself; so are the sclang and scsynth our_pids finds, which don't have it on theirs.
+# sclang never fails on a taken port: SuperCollider.app's own sclang on 57120 moves ours to
+# 57121, but matron sends to sclang on a hardcoded 57120 (matron/src/osc.c), so the boot timed
+# out 40 s later with SUPERCOLLIDER FAIL and nothing saying why.
 port_holders() {
   command -v lsof > /dev/null 2>&1 || return 0
   tcp="" udp=""
@@ -360,11 +364,19 @@ port_holders() {
     case "$p" in none) ;; *) tcp="$tcp -iTCP:$p" ;; esac
   done
   for p in 8888 9999 10111; do udp="$udp -iUDP:$p"; done
+  ours=""
+  if [ "$SCLANG" != none ]; then
+    udp="$udp -iUDP:57120 -iUDP:57110"
+    ours=" $(our_pids | tr '\n' ' ') "
+  fi
   # (two calls: lsof's -sTCP:LISTEN leaves UDP sockets out of the same call)
   # shellcheck disable=SC2086
   { lsof -nP -sTCP:LISTEN $tcp 2>/dev/null; lsof -nP $udp 2>/dev/null; } |
     awk '$1 != "COMMAND" { split($9, a, ":"); print a[length(a)], $2 }' | sort -un -k1,1 |
     while read -r port pid; do
+      # our sclang and scsynth (only for their ports: our_pids' prefix matches would hide
+      # another copy's maiden too)
+      case "$port" in 57120|57110) case "$ours" in *" $pid "*) continue ;; esac ;; esac
       # this work dir's own processes all have it on their command line
       case "$(ps -ww -o args= -p "$pid" 2>/dev/null)" in *"$WE/"*|*"$REAL_WE/"*) ;; *) echo "$port $pid" ;; esac
     done
@@ -377,7 +389,17 @@ ports_in_use() {
   printf '%s\n' "$held" | while read -r port pid; do
     ui_note "port $port: pid $pid, $(ps -ww -o args= -p "$pid" 2>/dev/null | cut -c1-110)"
   done
-  ui_note "Stop that first (a Grey Area with another work dir: run-norns-mac.sh <its work dir> stop)."
+  # the SuperCollider app's own sclang or scsynth gets its own hint (ours, from the deps prefix,
+  # are in our_pids and never listed); anything else, the usual one
+  app=0 other=0
+  for pid in $(printf '%s\n' "$held" | awk '{ print $2 }'); do
+    case "$(ps -ww -o args= -p "$pid" 2>/dev/null)" in
+      *SuperCollider.app/*) app=1 ;;
+      *) other=1 ;;
+    esac
+  done
+  [ "$app" = 0 ] || ui_note "That's the SuperCollider app: quit it first."
+  [ "$other" = 0 ] || ui_note "Stop that first (a Grey Area with another work dir: run-norns-mac.sh <its work dir> stop)."
   return 1
 }
 # start waits for matron to say how its startup went (SuperCollider answered, or the timeout),
