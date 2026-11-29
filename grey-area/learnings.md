@@ -56,12 +56,12 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
 - **Check sclang's and scsynth's ports (57120, 57110) before starting too: sclang never fails
   on a taken port, it just takes the next one.** With the SuperCollider app open, its own sclang
   held 57120, so ours quietly took 57121 (sclang.log: "OSC rx port: 57121"). matron sends to
-  sclang on a hardcoded 57120, so its hello went to the app's interpreter, and the boot ended
+  sclang on 57120 (its -e default), so its hello went to the app's interpreter, and the boot ended
   40 s later in SUPERCOLLIDER FAIL with nothing in any log saying why. The "Class extension for
   nonexistent class 'EnvelopeView'" error in sclang.log is a red herring: sc3-plugins extends a
   Qt class our GUI-less sclang doesn't have, and it shows on every boot. Start now names the
   SuperCollider app when it holds either port. Our own sclang and scsynth don't have the work
-  dir on their command line, so that check skips them by our_pids instead.
+  dir on their command line, so that check skips our_pids' sclang and its child scsynth instead.
 - **When you write shell for the Mac, run it under bash 3.2 as well.** macOS ships bash 3.2:
   no associative arrays, no `${var,,}`, no `mapfile`, and `set -u` rejects an empty array. In
   the cloud, bash-3.2.57 from ftp.gnu.org builds in a minute with
