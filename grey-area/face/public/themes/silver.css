@@ -18,23 +18,24 @@
 :root {
   /* ---- the base, shared by the norns, the grid and the arc ---- */
   --shade-1: #8A8A8A; /* L 0.63  the recess round each norns key and knob */
-  --shade-2: #A7A7A7; /* L 0.73  device bodies */
-  --shade-3: #B7B7B7; /* L 0.78  body edges: a light chamfer against the black page */
+  --shade-2: #999999; /* L 0.73  device bodies */
+  --shade-3: #b0b0b0; /* L 0.78  body edges: a light chamfer against the black page */
   --shade-4: #262626; /* L 0.27  the norns' key and knob tops */
-  --shade-5: #BEBEBE; /* L 0.80  unlit grid keys and arc LEDs, and the norns' rims */
-  --led: #FFE8B6; /*      oklch(0.94 0.07 85): warm, see above */
+  --shade-5: #adadad; /* L 0.80  unlit grid keys and arc LEDs, and the norns' rims */
+  --led: #f7f7ff; /*      oklch(0.94 0.07 85): warm, see above */
 
   /* ---- the norns ---- */
   --norns-jack: #2E2E2E; /* L 0.30  dark, as the real sockets */
   --norns-bevel: #353535; /* L 0.33  the line round each dark top */
-  --norns-glass-edge: #8C8C8C; /* L 0.64 */
+  --norns-glass-edge: #848484; /* L 0.64 */
+  --norns-rim: var(--shade-1); /* the line round the gap's outer edge */
 
   /* ---- the virtual grid ---- */
   --grid-key-down: #717171; /* L 0.55  the outline round a pressed key, dark on the light keys */
 
   /* ---- the virtual arc ---- */
-  --arc-cap: #8E8E8E; /* L 0.65  each ring's push top, a step darker than the body */
-  --arc-cap-edge: #7F7F7F; /* L 0.59 */
+  --arc-cap: #949494; /* L 0.65  each ring's push top, a step darker than the body */
+  --arc-cap-edge: #8e8d8d; /* L 0.59 */
   --arc-cap-down: #838383; /* L 0.61  pushed */
   --arc-cap-down-edge: #717171; /* L 0.55 */
 }

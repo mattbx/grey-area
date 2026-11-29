@@ -47,7 +47,7 @@
   --norns-glass: var(--screen-off); /* the same as an unlit pixel, so screen and glass read as one */
   --norns-glass-edge: var(--shade-4);
   --norns-well: var(--shade-1); /* the dark gap in the shell round each key and knob */
-  --norns-rim: var(--shade-5); /* the line round the gap's outer edge */
+  --norns-rim: var(--shade-4); /* the line round the gap's outer edge */
   --norns-cap: var(--shade-4); /* each key's and knob's top */
   --norns-bevel: var(--shade-5); /* the line round the top's edge */
   /* drawn by the page over the art: */
