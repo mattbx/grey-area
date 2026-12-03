@@ -1,7 +1,7 @@
 // controls-help.tsx - the keyboard and mouse controls, as text drawn with shadcn's Kbd: pinned
 // to the bottom left on wide windows, under the face on narrower ones (both drawn, CSS shows
 // one). The control bar's keyboard button (or ?) shows and hides them. The norns keys come
-// from face.ts's own maps, so they can't drift from what the keys do; the grid and arc show
+// from keys.ts's own maps, so they can't drift from what the keys do; the grid and arc show
 // only while they are on.
 //
 // Each device is a block, in the order the devices are on the page (devices.ts: norns, grid,
@@ -21,10 +21,10 @@ import {
   useTempoTransition,
 } from "@animate-ui/react/utils/motion";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { ENCMAP, KEYMAP } from "@/face";
+import { ENCMAP, KEYMAP, SPACE_K1 } from "@/keys";
 import { useDevices } from "./device-handles";
 
-/** "Digit1" -> "1", "KeyQ" -> "Q" */
+/** "Digit1" -> "1", "KeyQ" -> "Q", "Space" stays "Space" */
 const label = (code: string) => code.replace(/^(Digit|Key)/, "");
 
 function Keys({ codes }: { codes: string[] }) {
@@ -124,6 +124,7 @@ export function ControlsHelp({
     title: "norns",
     rows: [
       [<Keys codes={keys} />, "K1-K3"],
+      [<Keys codes={[SPACE_K1]} />, "K1"],
       ...[1, 2, 3].map((n): Row => [<Keys codes={enc(n)} />, `Turn E${n}`]),
       ["Scroll or drag", "Turn a knob"],
       [<ShiftClick />, "Latch a key"],

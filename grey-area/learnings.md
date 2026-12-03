@@ -401,6 +401,12 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   `button.tsx`. A dry run of `animate all` then showed it would strip the toast's CSS stack
   (the stacking, expand-on-hover and swipe transforms) for Animate UI's springs, so the drop
   toasts keep their design only with `animate all --exclude toast`. (drop toasts PR)
+- **When a window-wide shortcut uses Space, stop its key up too, not just its key down.** A
+  button presses itself on Space's key up, and a bar button clicked with the mouse keeps the
+  focus, so Space would press it again; the key down is what scrolls the page. `face.ts`
+  stops the down, and the up while Space was holding K1. Checked in Chromium
+  (Playwright): Space with the Shortcuts button focused sent `k 1 1`, `k 1 0` and clicked
+  nothing; Enter still clicked it. (Space as K1 PR)
 
 ## Terminal (setup.sh, grey-area/run)
 

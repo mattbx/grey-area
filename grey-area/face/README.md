@@ -29,7 +29,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `src/main.ts` | the one entry: the styles, then each part below, one at a time in this order, so one that fails doesn't stop the rest |
 | `src/face.ts` | the skin, the screen canvas, the keys and encoders, the link to matron |
 | `src/norns-art.ts` | draws the norns from its skin's numbers (see "Skins") |
-| `src/keys.ts` | whether a key press is for the page's own menus and fields rather than the norns |
+| `src/keys.ts` | the keyboard shortcuts' maps, and whether a key press is for the page's own menus and fields rather than the norns |
 | `src/light.ts` | levels to light (see "Light") |
 | `src/files.ts`, `src/status.ts` | dropping sound files in, and the sound-stopped banner |
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
@@ -75,7 +75,7 @@ Two other bits of the page use shadcn's look too. At the top left, the Grey Area
 
 The link line is two elements, through `src/live-text.ts`: a visually hidden live region (`role="status"`) that screen readers announce once per change, and the text you see, `aria-hidden`, which `src/bar/live-text.tsx` draws, shimmering while something is in progress. Until the bar's React code has loaded (or if it never does) the visible text is written as plain text, so the line never depends on React. The file drop's frame and toasts are React (`src/bar/drop-notice.tsx`), from what `src/files.ts` reports through `onFiles`; without the bar, dropping still adds the files, silently.
 
-Pinned to the bottom left, the keyboard and mouse controls (`src/bar/controls-help.tsx`), as text on the background drawn with shadcn's `Kbd`: the norns' always, and the grid's and arc's while they are on. Each device is a block, in the same order as the devices on the page (see "Layout"), top to bottom, and the blocks stack up from the bottom, so a block coming in pushes the ones above it up. The keys come from `face.ts`'s own key maps, so the list can't drift from what the keys do. Windows narrower than 1280 px have no room beside the face, so there the list sits under the face instead (both places are drawn; CSS shows one).
+Pinned to the bottom left, the keyboard and mouse controls (`src/bar/controls-help.tsx`), as text on the background drawn with shadcn's `Kbd`: the norns' always, and the grid's and arc's while they are on. Each device is a block, in the same order as the devices on the page (see "Layout"), top to bottom, and the blocks stack up from the bottom, so a block coming in pushes the ones above it up. The keys come from `src/keys.ts`'s own key maps, so the list can't drift from what the keys do. Windows narrower than 1280 px have no room beside the face, so there the list sits under the face instead (both places are drawn; CSS shows one).
 
 ### Animation
 
@@ -104,10 +104,10 @@ Moves glide on Animate UI's `spring.reflow` (Motion's `animate`, run on the plai
 
 | | Mouse or trackpad | Keyboard |
 | --- | --- | --- |
-| K1-K3 | press and hold; shift-click latches a key down (click again to let go), so two keys can be held with one mouse | hold `1` `2` `3` |
+| K1-K3 | press and hold; shift-click latches a key down (click again to let go), so two keys can be held with one mouse | hold `1` `2` `3`; `Space` is a second K1, so you can hold it and tap `2` or `3` |
 | E1-E3 | scroll over a knob (up is clockwise), or drag up or right; each detent is its own event, as on the device | `Q`/`W`, `A`/`S`, `Z`/`X` (left key turns anticlockwise; hold to keep turning) |
 
-The real knobs have no marker, so each encoder shows only a short rounded line on its top (5 by 15 units in the skin, in the LED colour), to show it turning. Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. The keyboard shortcuts (and `?`) are ignored while a bar menu, the panel or a text field has the focus (`src/keys.ts`), so typing there never plays the norns; a key let go there still reaches it. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
+The real knobs have no marker, so each encoder shows only a short rounded line on its top (5 by 15 units in the skin, in the LED colour), to show it turning. Every control sends the same key and encoder events as the device's own, so the menu and scripts behave exactly as on the norns. `Space` holds K1 wherever the shortcuts work, so it never scrolls the page or presses a focused bar button (`Enter` still does). The keyboard shortcuts (and `?`) are ignored while a bar menu, the panel or a text field has the focus (`src/keys.ts`), so typing there never plays the norns; a key let go there still reaches it. If the window loses focus, held keys are let go; if the link drops, the page sends their key up when it reconnects.
 
 **Lights** (`src/face-lights.ts`). The real norns has no lights on its keys and knobs; these are cues for the mouse and keyboard, in the LED colour of the virtual grid and arc (`--norns-light`, which is `--led`, in `src/theme.css`), drawn in the dark gap round each control, with the tops shaded a little darker. Nothing is lit at rest. A key's ring lights while it is held down, pressed or latched. A knob's ring lights softly while it turns, brighter the faster it turns, with a short bright trail behind the marker on the side it came from; it holds for a quarter of a second after the last detent, then fades out over about a second. While the page waits for matron, every ring breathes faintly. The screen's light spills faintly onto the glass round the canvas, by how lit the screen is (a blurred rectangle behind the canvas, so the screen's own pixels are never touched). With reduced motion on, the knob ring is simply on while turning and off a moment after, and nothing breathes or fades. The brightness numbers are guesses picked by eye, not taken from anything.
 
