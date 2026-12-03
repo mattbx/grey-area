@@ -14,7 +14,7 @@
 // colours. A skin can bring its own SVG instead (`art`). Swap skins with
 // ?skin=name (a folder in skins/).
 
-import { forPageUI } from "./keys";
+import { ENCMAP, forPageUI, hold, keyFor } from "./keys";
 import { W, H, parseFrame, render, hexToLinear } from "./light";
 import { statusLine } from "./live-text";
 import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
@@ -34,15 +34,6 @@ const DEG_PER_DETENT = 15; // only for the marker on the knob
 // a rounded line, 5 wide by 15 tall, in the LED colour (--norns-light)
 const MARKER_W = 5;
 const MARKER_H = 15;
-
-/** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right. Exported for
- * the controls help (src/bar/controls-help.tsx), so they always match. */
-export const KEYMAP: Record<string, number> = { Digit1: 1, Digit2: 2, Digit3: 3 };
-export const ENCMAP: Record<string, [number, number]> = {
-  KeyQ: [1, -1], KeyW: [1, 1],
-  KeyA: [2, -1], KeyS: [2, 1],
-  KeyZ: [3, -1], KeyX: [3, 1],
-};
 
 const link = document.getElementById("link") as HTMLElement;
 const linkText = statusLine(
@@ -68,12 +59,8 @@ const held: Record<number, Set<string>> = { 1: new Set(), 2: new Set(), 3: new S
 const keyEls: Record<number, SVGElement> = {};
 
 function press(n: number, source: string, down: boolean) {
-  const set = held[n];
-  const was = set.size > 0;
-  if (down) set.add(source);
-  else set.delete(source);
-  const now = set.size > 0;
-  if (now !== was) {
+  if (hold(held[n], source, down)) {
+    const now = held[n].size > 0;
     send(`k ${n} ${now ? 1 : 0}`);
     keyEls[n]?.classList.toggle("down", now);
   }
@@ -330,10 +317,12 @@ function wireEncoder(el: SVGElement, n: number) {
 window.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (forPageUI(e)) return; // typed into a menu, the panel or a field (keys.ts)
-  const k = KEYMAP[e.code];
+  const k = keyFor(e.code);
   if (k) {
+    // also keeps Space from scrolling the page or pressing a focused button (Enter still does)
     e.preventDefault();
-    if (!e.repeat) press(k, "kbd", true);
+    // each key is its own source, so Space and 1 both down keep K1 held until both are up
+    if (!e.repeat) press(k, e.code, true);
     return;
   }
   const enc = ENCMAP[e.code];
@@ -343,8 +332,12 @@ window.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("keyup", (e) => {
-  const k = KEYMAP[e.code];
-  if (k) press(k, "kbd", false);
+  const k = keyFor(e.code);
+  if (!k) return;
+  // a button presses itself on Space's key up, so the up needs stopping too, while Space was
+  // holding K1 (it wasn't if it went down in a menu or a field)
+  if (held[k].has(e.code)) e.preventDefault();
+  press(k, e.code, false);
 });
 // a key held while the window loses focus would otherwise stay down in matron
 window.addEventListener("blur", releaseAll);
