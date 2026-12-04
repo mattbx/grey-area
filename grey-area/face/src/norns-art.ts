@@ -89,11 +89,14 @@ export function nornsShapes(
 
 const SVGNS = "http://www.w3.org/2000/svg";
 
-/** the norns as an SVG element filling its box, in the skin's viewBox */
+/** the norns as an SVG element filling its box, in the skin's viewBox; with a texture
+ * (textures.ts), a copy of the body's shape filled with it is drawn just over the body, under
+ * the glass and the controls */
 export function drawNorns(
   art: NornsArtSpec,
   controls: Record<string, { cx: number; cy: number }>,
   viewBox: [number, number, number, number],
+  texture?: { href: string; tile: number } | null,
 ): SVGSVGElement {
   const svg = document.createElementNS(SVGNS, "svg");
   svg.setAttribute("viewBox", viewBox.join(" "));
@@ -106,6 +109,33 @@ export function drawNorns(
     e.setAttribute("class", s.part);
     for (const [k, v] of Object.entries(s.attrs)) e.setAttribute(k, String(v));
     svg.appendChild(e);
+    if (s.part === "body" && texture) svg.appendChild(textureLayer(svg, art.body, texture, viewBox[2]));
   }
   return svg;
+}
+
+/** the body's shape, filled with a texture tiled from the body's corner; the tile is square,
+ * `tile` of the norns' width across */
+function textureLayer(
+  svg: SVGSVGElement,
+  b: RectSpec,
+  texture: { href: string; tile: number },
+  width: number,
+): SVGElement {
+  const size = texture.tile * width;
+  const defs = document.createElementNS(SVGNS, "defs");
+  const pattern = document.createElementNS(SVGNS, "pattern");
+  const id = "norns-texture";
+  const set = (e: Element, a: Record<string, string | number>) => {
+    for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v));
+  };
+  set(pattern, { id, patternUnits: "userSpaceOnUse", x: b.x, y: b.y, width: size, height: size });
+  const image = document.createElementNS(SVGNS, "image");
+  set(image, { href: texture.href, width: size, height: size, preserveAspectRatio: "none" });
+  pattern.appendChild(image);
+  defs.appendChild(pattern);
+  svg.appendChild(defs);
+  const rect = document.createElementNS(SVGNS, "rect");
+  set(rect, { class: "texture", x: b.x, y: b.y, width: b.w, height: b.h, rx: b.r, fill: `url(#${id})` });
+  return rect;
 }
