@@ -1,6 +1,7 @@
 /* Paper - the Tonalist preset of that name, as a flat theme: colours only, no texture,
    no outlines on the devices. Mono. Warm grey, the dark end turns warm. After Warm grey.
-   A light theme: the devices are light, an unlit key or LED is the Off step, and a lit one goes to the accent (or the strongest text) which is darker.
+   A light theme with no accent on the face: the norns is light, but the grid and arc have mid-grey bodies and
+   pale unlit keys and LEDs, as silver's do, so a lit one can go up to a cool white. Their greys are silver's.
    Made from Tonalist's roles (README, "Themes from Tonalist"), then written out as plain values.
    Not judged by eye yet. */
 :root {
@@ -9,8 +10,8 @@
   --shade-2: #f1f0ed; /* surface: device bodies */
   --shade-3: #fdfcf9; /* raised: jacks */
   --shade-4: #f3f2ef; /* hover: key and knob tops, arc ring middles */
-  --shade-5: #a9a8a4; /* off: unlit grid keys and arc LEDs */
-  --led: #24221a; /* text strong, lit */
+  --shade-5: #adaca8; /* unlit grid keys and arc LEDs: silver's #adadad, a touch warmer in paper */
+  --led: #eef3fa; /* cool white: the lit keys and LEDs, no accent */
 
   /* ---- the page ---- */
   --page-bg: #e5e4e2;
@@ -28,10 +29,15 @@
   --norns-glass-edge: var(--norns-glass);
   --grid-edge: var(--grid-body);
   --arc-edge: var(--arc-body);
-  --arc-cap-edge: var(--arc-cap);
-  --arc-cap-down-edge: var(--arc-cap-down);
-  --arc-cap-down: var(--shade-5);
   --norns-jack: var(--shade-3);
+  /* ---- light themes: the grid and arc, as silver's ---- */
+  --grid-body: #9a9995; /* mid grey, so a lit key can be brighter than what is round it */
+  --arc-body: #9a9995;
+  --arc-cap: #949494; /* each ring's push top, just darker than the body */
+  --arc-cap-edge: #949494;
+  --arc-cap-down: #838383;
+  --arc-cap-down-edge: #838383;
+  --norns-light: #24221a; /* the norns' cues on a light body: dark, since a white ring wouldn't show */
   --grid-key-down: rgba(0, 0, 0, 0.45);
 }
 
