@@ -58,3 +58,17 @@ describe("the flat Tonalist themes", () => {
     expect(css).not.toMatch(/--texture/);
   });
 });
+
+describe("the arc's ring tokens", () => {
+  const css = readFileSync(new URL("./theme.css", import.meta.url), "utf8");
+  test.each(["--arc-well", "--arc-well-drop", "--arc-well-edge", "--led-core", "--led-rim", "--led-glow-near", "--led-glow-far"])(
+    "theme.css defines %s, so every theme has one",
+    (t) => expect(css).toMatch(new RegExp(`${t}:`)),
+  );
+  test("the light themes make the lit LED white and the unlit one a step darker than the well", () => {
+    for (const n of ["paper", "chalk"]) {
+      expect(sheets[n]).toMatch(/--led-core: #fff;/);
+      expect(sheets[n]).toMatch(/--arc-led: hsl\(from var\(--arc-well\)/);
+    }
+  });
+});

@@ -32,6 +32,8 @@
   --arc-cap-edge: var(--arc-cap);
   --arc-cap-down-edge: var(--arc-cap-down);
   --arc-cap-down: var(--shade-5);
+  --arc-led: hsl(from var(--arc-well) h calc(s * 0.5) calc(l - 6)); /* unlit: a step darker than the well */
+  --led-core: #fff; /* a lit arc LED: white, with the cool glow round it */
   --norns-jack: var(--shade-3);
   /* ---- light themes: LEDs ---- */
   --norns-light: #24221a; /* the norns' cues on a light body: dark, since a white ring wouldn't show */

@@ -35,13 +35,17 @@ const R_LED_IN = 29; // each LED is a thin rounded bar pointing out from the mid
 const R_LED_OUT = 39; // from this radius to this one, as on a real arc
 const LED_W = 1.6; // its width
 const R_CAP = 22; // the middle: click here to push
+const R_WELL = 44.3; // the dark ring the LEDs sit in, as on a real arc
 const NS = "http://www.w3.org/2000/svg";
 
 const wrap = document.getElementById("arc-wrap") as HTMLElement;
 const svg = document.getElementById("arc") as unknown as SVGSVGElement;
 
 let rings = 0;
+// per LED, three copies in one draw order: the far glow, the near glow, the LED itself (see
+// build()); all three take the same --l, and the glows only show above a third of full
 let leds: SVGElement[] = [];
+let glows: SVGElement[][] = [[], []];
 let caps: SVGElement[] = [];
 let shown: number[] = [];
 let restored = false;
@@ -235,22 +239,36 @@ function build(n: number) {
   wrap.dataset.w = String(WIDTH[n] ?? 760); // devices.ts places and scales it
   svg.setAttribute("viewBox", `0 0 ${n * CELL} ${CELL}`);
   leds = [];
+  glows = [[], []];
   caps = [];
   shown = [];
   const frag = document.createDocumentFragment();
   for (let r = 0; r < n; r++) {
     const cx = (r + 0.5) * CELL, cy = CELL / 2;
+    frag.appendChild(el("circle", { class: "well", cx, cy, r: R_WELL }));
+    // the glows are copies of the LEDs, blurred a ring at a time (one filter per group, not
+    // per LED, which is what keeps 256 lit LEDs cheap), under the LEDs
+    const groups = ["far", "near"].map((k) => {
+      const g = el("g", { class: `glow ${k}` });
+      frag.appendChild(g);
+      return g;
+    });
     // LED 0 at the top, counting clockwise, as on the hardware
     for (let i = 0; i < 64; i++) {
-      const dot = el("rect", {
-        class: "led",
+      const attrs = {
         x: cx - LED_W / 2,
         y: cy - R_LED_OUT,
         width: LED_W,
         height: R_LED_OUT - R_LED_IN,
         rx: LED_W / 2,
         transform: `rotate(${(i * 360) / 64} ${cx} ${cy})`,
+      };
+      groups.forEach((g, k) => {
+        const copy = el("rect", attrs);
+        g.appendChild(copy);
+        glows[k].push(copy);
       });
+      const dot = el("rect", { class: "led", ...attrs });
       frag.appendChild(dot);
       leds.push(dot);
       shown.push(-1);
@@ -298,7 +316,7 @@ function draw(s: ArcState) {
   tell();
   if (!s.size || !s.rings || !s.levels) {
     wrap.hidden = true;
-    if (rings) { releaseAll(); rings = 0; leds = []; caps = []; svg.replaceChildren(); }
+    if (rings) { releaseAll(); rings = 0; leds = []; glows = [[], []]; caps = []; svg.replaceChildren(); }
     return;
   }
   wrap.hidden = false;
@@ -308,7 +326,10 @@ function draw(s: ArcState) {
     const v = Math.round(light(parseInt(s.levels[i], 16) || 0, inten) * 1000);
     if (v !== shown[i]) {
       shown[i] = v;
-      leds[i].style.setProperty("--l", String(v / 1000));
+      const l = String(v / 1000);
+      leds[i].style.setProperty("--l", l);
+      glows[0][i].style.setProperty("--l", l);
+      glows[1][i].style.setProperty("--l", l);
     }
   }
 }
