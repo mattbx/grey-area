@@ -31,6 +31,7 @@ CI (`.github/workflows/grey-area.yml`, "face page") runs typecheck, test and bui
 | `src/norns-art.ts` | draws the norns from its skin's numbers (see "Skins") |
 | `src/keys.ts` | the keyboard shortcuts' maps, and whether a key press is for the page's own menus and fields rather than the norns |
 | `src/light.ts` | levels to light (see "Light") |
+| `src/tv-off.ts` | the screen switching off like an old TV when Grey Area stops (see "Switching off") |
 | `src/files.ts`, `src/status.ts` | dropping sound files in, and the sound-stopped banner |
 | `src/grid.ts`, `src/arc.ts` | the virtual grid and arc |
 | `src/devices.ts`, `src/layout.ts` | where the norns, grid and arc sit and how big, and their order (see "Layout") |
@@ -76,6 +77,10 @@ Two other bits of the page use shadcn's look too. At the top left, the Grey Area
 The link line is two elements, through `src/live-text.ts`: a visually hidden live region (`role="status"`) that screen readers announce once per change, and the text you see, `aria-hidden`, which `src/bar/live-text.tsx` draws, shimmering while something is in progress. Until the bar's React code has loaded (or if it never does) the visible text is written as plain text, so the line never depends on React. The file drop's frame and toasts are React (`src/bar/drop-notice.tsx`), from what `src/files.ts` reports through `onFiles`; without the bar, dropping still adds the files, silently.
 
 Pinned to the bottom left, the keyboard and mouse controls (`src/bar/controls-help.tsx`), as text on the background drawn with shadcn's `Kbd`: the norns' always, and the grid's and arc's while they are on. Each device is a block, in the same order as the devices on the page (see "Layout"), top to bottom, and the blocks stack up from the bottom, so a block coming in pushes the ones above it up. The keys come from `src/keys.ts`'s own key maps, so the list can't drift from what the keys do. Windows narrower than 1280 px have no room beside the face, so there the list sits under the face instead (both places are drawn; CSS shows one).
+
+### Switching off
+
+When Grey Area stops (Quit, `grey-area/run stop`, or norns' SYSTEM > SLEEP), the screen goes off like an old TV, from the last frame matron sent: static takes over (160 ms), squashes into a bright line across the middle (to 420 ms), the line shrinks to a dot (to 560 ms), and the dot fades out (to 800 ms), leaving the screen dark (`src/tv-off.ts`, tested in `tv-off.test.ts`). It is drawn through the light model in 16 greys, like matron's own frames, and the screen's light on the panel follows it. It starts when the face server says the run is stopping (`src/run-ending.ts`), so it plays on the page alone and never holds up the stop. A restart doesn't play it. It makes no sound. Under reduced motion the last frame only fades to dark over 300 ms, without the static.
 
 ### Animation
 
