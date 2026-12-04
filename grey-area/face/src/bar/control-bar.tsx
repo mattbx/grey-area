@@ -510,7 +510,13 @@ export function ControlBar() {
         (root) =>
           root &&
           createPortal(
-            <ControlsHelp show={help} grid={grid.size > 0} arc={arc.size > 0} push={push} />,
+            <ControlsHelp
+              show={help}
+              grid={grid.size > 0}
+              arc={arc.size > 0}
+              push={push}
+              below={root.id === "controls-help-below"}
+            />,
             root,
             root.id,
           ),
