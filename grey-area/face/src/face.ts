@@ -20,7 +20,6 @@ import { statusLine } from "./live-text";
 import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
 import { listenForEnding, onEnding, type Ending } from "./run-ending";
 import { drawNorns, type NornsArtSpec, type RectSpec } from "./norns-art";
-import { nornsTexture } from "./textures";
 import { FADE_MS, TV_OFF_MS, fadeFrame, seeded, shownLevels, tvOffFrame } from "./tv-off";
 
 const params = new URLSearchParams(location.search);
@@ -194,7 +193,7 @@ async function loadSkin(): Promise<Face> {
     svg?.setAttribute("height", "100%");
     if (!skin.art) console.error(`grey-area face: skin ${SKIN} has neither art nor all its parts`);
   } else {
-    artBox.appendChild(drawNorns(parts, skin.controls, skin.viewBox, nornsTexture()));
+    artBox.appendChild(drawNorns(parts, skin.controls, skin.viewBox));
   }
   device.appendChild(artBox);
   const artSvg = artBox.querySelector("svg");

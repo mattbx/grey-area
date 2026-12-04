@@ -19,10 +19,9 @@ export const DEFAULT_THEME = "black";
 /** The themes the control bar's Theme menu offers: black (src/theme.css), then each file in
  * public/themes/ (themes.test.ts keeps this list and the folder the same). A theme in the
  * folder that isn't listed still loads with ?theme=name. `group` splits the menu: our own
- * (black, silver) and the flat ones made from Tonalist presets. */
+ * (black) and the flat ones made from Tonalist presets. */
 export const THEMES: { name: string; label: string; group: "grey-area" | "tonalist" }[] = [
   { name: "black", label: "Black", group: "grey-area" },
-  { name: "silver", label: "Silver", group: "grey-area" },
   { name: "ash-violet", label: "Ash violet", group: "tonalist" },
   { name: "warm-grey", label: "Warm grey", group: "tonalist" },
   { name: "ember", label: "Ember", group: "tonalist" },
@@ -122,7 +121,7 @@ export function currentTheme(): string {
 }
 
 /** switches theme: reloads the page with ?theme=name, which picks it and remembers it (black
- * forgets it). A reload rather than a swap, because the screen's colour, the textures and
+ * forgets it). A reload rather than a swap, because the screen's colour and
  * the norns drawing are read once as the page starts. The page reconnects to matron and
  * norns carries on. */
 export function chooseTheme(name: string) {

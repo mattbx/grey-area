@@ -11,8 +11,6 @@ import "./style.css";
 const parts: [string, () => Promise<unknown>][] = [
   // the theme's colours (themes.ts), before anything draws: the face reads them as it starts
   ["theme", () => import("./themes").then((t) => t.loadTheme())],
-  // the theme's surface texture on the device bodies, if it has one (textures.ts)
-  ["textures", () => import("./textures").then((t) => t.applyTextures())],
   // where the norns, grid and arc sit, so the page is laid out before anything draws
   ["layout", () => import("./devices")],
   ["face", () => import("./face")],
