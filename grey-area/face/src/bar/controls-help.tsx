@@ -1,6 +1,7 @@
 // controls-help.tsx - the keyboard and mouse controls, as text drawn with shadcn's Kbd: pinned
 // to the bottom left on wide windows, under the face on narrower ones (both drawn, CSS shows
-// one). The control bar's keyboard button (or ?) shows and hides them. The norns keys come
+// one). Under the face the blocks sit side by side, in columns, and wrap when the window is too
+// narrow for all of them; at the bottom left they stack. The control bar's keyboard button (or ?) shows and hides them. The norns keys come
 // from keys.ts's own maps, so they can't drift from what the keys do; the grid and arc show
 // only while they are on.
 //
@@ -21,6 +22,7 @@ import {
   useTempoTransition,
 } from "@animate-ui/react/utils/motion";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
 import { ENCMAP, KEYMAP, SPACE_K1 } from "@/keys";
 import { useDevices } from "./device-handles";
 
@@ -103,11 +105,14 @@ export function ControlsHelp({
   grid,
   arc,
   push,
+  below = false,
 }: {
   show: boolean;
   grid: boolean;
   arc: boolean;
   push: string;
+  /** drawn under the face: blocks in columns, not stacked */
+  below?: boolean;
 }) {
   const keys = Object.entries(KEYMAP)
     .sort(([, a], [, b]) => a - b)
@@ -160,11 +165,24 @@ export function ControlsHelp({
   const sections = show ? order.filter((id) => on[id]).map((id) => byDevice[id]) : [];
 
   // gap, not margins, between blocks: a block leaving is taken out of the flow at once
-  // (popLayout), and anchored to the bottom, so the ones above close the gap downwards
+  // (popLayout), and anchored to the bottom, so the ones above close the gap downwards.
+  // Under the face the blocks are columns of one width (14rem fits the widest entry, "Click
+  // the middle" or "Latch the push", with room; three fit a 768px window), centred and
+  // wrapping to the next row when the window is too narrow. items-start: else a short block
+  // stretches to the tallest and spreads its rows. A block leaving or coming in moves the
+  // others sideways, and the anchor is the top, where they all start. The slot in index.html
+  // is w-full: shrink-wrapped in main, auto-fit would fit one column in it.
   return (
     <ReducedMotionConfig>
-      <div className="flex flex-col gap-6 font-sans text-xs text-muted-foreground">
-        <AnimatePresence mode="popLayout" initial={false} anchorY="bottom">
+      <div
+        className={cn(
+          "font-sans text-xs text-muted-foreground",
+          below
+            ? "grid grid-cols-[repeat(auto-fit,14rem)] content-start items-start justify-center gap-x-6 gap-y-6"
+            : "flex flex-col gap-6",
+        )}
+      >
+        <AnimatePresence mode="popLayout" initial={false} anchorY={below ? "top" : "bottom"}>
           {sections.map((section) => (
             <Block key={section.id} section={section} />
           ))}
