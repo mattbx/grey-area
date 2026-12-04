@@ -9,6 +9,9 @@ mkdir -p $WE/dust/code $WE/dust/audio $WE/dust/data $WE/.local/share/SuperCollid
 ln -sfn $W/norns $WE/norns
 mkdir -p $WE/home && ln -sfn .. $WE/home/we   # some mods open "home/we/dust/..." relative to /, as on the device
 cp $W/norns/sc/norns-config.sc $WE/.local/share/SuperCollider/Extensions/
+# norns.version.update (checked against a script's norns.version.required) comes from ~/version.txt,
+# which the device gets from each update: this tree's release number
+cp $W/norns/grey-area/version.txt $WE/version.txt
 # a --desktop build gets the SDL screen; without it, screen_update feeds the ssd1322 driver,
 # which the face window (grey-area/face, ws://127.0.0.1:5558) shows
 if grep -q "NORNS_DESKTOP = True" $WE/norns/$B/c4che/_cache.py 2>/dev/null; then

@@ -76,6 +76,7 @@ start_one() {
   ln -sfn "$GA_USER_DIR/code" "$WE/dust/code"
   ln -sfn "$GA_USER_DIR/audio" "$WE/dust/audio"
   printf -- "-- m0-mac.sh: no screen or input io\n" > "$WE/matronrc.lua"
+  cp "$N/grey-area/version.txt" "$WE/version.txt"   # norns.version.update, as run-norns-mac.sh
   # SuperCollider's config, written up front so one boot is enough (run-norns-mac.sh boots
   # twice the first time, letting norns-config.sc write it)
   SCCONF="$WE/Library/Application Support/SuperCollider"; SCEXT="$SCCONF/Extensions"
