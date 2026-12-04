@@ -15,11 +15,12 @@
 // ?skin=name (a folder in skins/).
 
 import { ENCMAP, forPageUI, hold, keyFor } from "./keys";
-import { W, H, parseFrame, render, hexToLinear } from "./light";
+import { W, H, MODE, parseFrame, render, hexToLinear, type Frame } from "./light";
 import { statusLine } from "./live-text";
 import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
 import { listenForEnding, onEnding, type Ending } from "./run-ending";
 import { drawNorns, type NornsArtSpec, type RectSpec } from "./norns-art";
+import { FADE_MS, TV_OFF_MS, fadeFrame, seeded, shownLevels, staticHiss, tvOffFrame } from "./tv-off";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
@@ -378,6 +379,7 @@ function showDown() {
 onEnding((why) => {
   ending = why;
   clearTimeout(restartTimer);
+  if (why === "stop") switchOff();
   if (why === "restart") {
     restartTimer = window.setTimeout(() => {
       ending = "";
@@ -401,7 +403,46 @@ async function watchRun() {
   listenForEnding(new EventSource("/api/run/events"));
 }
 
+// ---- switching off ----------------------------------------------------
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let onScreen: Face | null = null;
+/** the last frame matron sent, which the switch-off starts from */
+let lastFrame: Frame | null = null;
+/** the switch-off's animation frame while it plays: matron's own frames are ignored meanwhile */
+let offRaf = 0;
+let switchingOff = false;
+
+/** the screen goes off like an old TV (tv-off.ts), or fades under reduced motion. Page only:
+ * the run script is already stopping Grey Area, so this never holds it up. */
+function switchOff() {
+  const face = onScreen;
+  if (!face || !lastFrame || switchingOff) return;
+  switchingOff = true;
+  const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
+  const img = ctx.createImageData(W, H);
+  const from = shownLevels(lastFrame);
+  // drawn with the last frame's panel settings, so the greys match what was showing
+  const f: Frame = { ...lastFrame, on: true, mode: MODE.NORMAL, pixels: new Uint8Array(W * H) };
+  const fade = reducedMotion.matches;
+  const length = fade ? FADE_MS : TV_OFF_MS;
+  const rand = seeded(Date.now());
+  if (!fade) staticHiss();
+  const start = performance.now();
+  const step = () => {
+    const t = performance.now() - start;
+    if (fade) fadeFrame(t, from, f.pixels);
+    else tvOffFrame(t, from, rand, f.pixels);
+    render(f, face.tint, img.data, GLOW_);
+    ctx.putImageData(img, 0, 0);
+    face.spill(img.data);
+    offRaf = t < length ? requestAnimationFrame(step) : 0;
+  };
+  offRaf = requestAnimationFrame(step);
+}
+
 function connect(face: Face) {
+  onScreen = face;
   const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
   const img = ctx.createImageData(W, H);
   if (!retrying) setStatus("Connecting", "wait");
@@ -411,6 +452,9 @@ function connect(face: Face) {
   ws.onopen = () => {
     retrying = false;
     ending = "";
+    // back on: matron's frames draw again, over whatever the switch-off left
+    cancelAnimationFrame(offRaf);
+    switchingOff = false;
     clearTimeout(restartTimer);
     setStatus("Connected", "ok");
     // a key that was down when the link dropped never got its key up
@@ -422,6 +466,8 @@ function connect(face: Face) {
     if (!(ev.data instanceof ArrayBuffer)) return;
     const f = parseFrame(ev.data);
     if (!f) return;
+    lastFrame = f;
+    if (switchingOff) return;
     render(f, face.tint, img.data, GLOW_);
     ctx.putImageData(img, 0, 0);
     face.spill(img.data);
