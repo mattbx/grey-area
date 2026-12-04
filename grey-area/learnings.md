@@ -453,7 +453,12 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   than the one the page had. `box-shadow` does not apply to SVG shapes, and `drop-shadow`
   has no spread: a stroke twice the spread wide on the copies grows them before the blur.
   Each glow's strength is `color-mix(colour calc(var(--g) * N%), transparent)` on the copy,
-  with `--g` worked out in CSS from the LED's own `--l`. (Arc ring PR)
+  with `--g` worked out in CSS from the LED's own `--l`. Blur the groups with an SVG
+  `<filter>` (`filter="url(#id)"`, `feGaussianBlur`), not CSS `filter: blur()`: the first
+  version used the CSS one, which looked right in Chromium, but the maintainer's page showed
+  the glows as sharp, scalloped blobs, so that browser took no blur from it (probably Safari,
+  which ignores CSS filter functions on SVG shapes; not reproduced, since only Chromium is
+  here). The two renders agree to within 4 of 255 in Chromium. (Arc ring PR)
 
 ## Terminal (setup.sh, grey-area/run)
 

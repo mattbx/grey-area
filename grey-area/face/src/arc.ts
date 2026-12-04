@@ -231,6 +231,20 @@ function el(name: string, attrs: Record<string, string | number>) {
   return e;
 }
 
+/** the two blurs the glows use, as SVG filters (in SVG units, a ring is 100 across). Not CSS
+ * `filter: blur()`: Safari ignores that on SVG shapes and groups, which left the glows as sharp
+ * blobs. The region is wider than the group's box, so a blur is never clipped. */
+const GLOW_BLUR = { near: 2.2, far: 4 };
+function glowFilters() {
+  const defs = el("defs", {});
+  for (const [k, sd] of Object.entries(GLOW_BLUR)) {
+    const f = el("filter", { id: `arc-glow-${k}`, x: "-25%", y: "-25%", width: "150%", height: "150%" });
+    f.appendChild(el("feGaussianBlur", { stdDeviation: sd }));
+    defs.appendChild(f);
+  }
+  return defs;
+}
+
 function build(n: number) {
   releaseAll();
   held.clear();
@@ -243,13 +257,14 @@ function build(n: number) {
   caps = [];
   shown = [];
   const frag = document.createDocumentFragment();
+  frag.appendChild(glowFilters());
   for (let r = 0; r < n; r++) {
     const cx = (r + 0.5) * CELL, cy = CELL / 2;
     frag.appendChild(el("circle", { class: "well", cx, cy, r: R_WELL }));
     // the glows are copies of the LEDs, blurred a ring at a time (one filter per group, not
     // per LED, which is what keeps 256 lit LEDs cheap), under the LEDs
     const groups = ["far", "near"].map((k) => {
-      const g = el("g", { class: `glow ${k}` });
+      const g = el("g", { class: `glow ${k}`, filter: `url(#arc-glow-${k})` });
       frag.appendChild(g);
       return g;
     });
