@@ -18,8 +18,10 @@ import {
   GripVerticalIcon,
   Grid3X3Icon,
   KeyboardIcon,
+  LoaderCircleIcon,
   PowerIcon,
   SquareCodeIcon,
+  SquareIcon,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -48,7 +50,6 @@ import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { screenCanvas, screenGlass } from "@/face";
 import { onGrid, setGridSize, type GridState } from "@/grid";
 import { onArc, setArcFine, setArcPush, setArcSize, type ArcState } from "@/arc";
 import { FINE_DEFAULT, FINE_PRESETS, isFine, type Fine } from "@/wheel-accel";
@@ -57,6 +58,8 @@ import { onLine } from "@/live-text";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
 import { ControlsHelp } from "./controls-help";
 import { saveScreenshot } from "./screenshot";
+import { MAX_MS, startRecording, videoType, type RecordFormat, type Recording } from "./record";
+import type { FrameKind } from "./frame";
 import { usePosition } from "./use-position";
 
 /** an icon button with a tooltip; `asChild` lets a dropdown trigger or a link wrap it */
@@ -116,6 +119,106 @@ function BarMenu({
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** 0:07 */
+const clock = (ms: number) => {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+const FRAME_STORE = "ga-capture-frame";
+
+/** Capture: a screenshot or a recording, of the screen or the whole norns (remembered in this
+ * browser). While recording, the button stops it and shows the time so far; it stops by itself
+ * at MAX_MS, then saves (a GIF takes a moment to make: Saving). */
+function CaptureControl() {
+  const [rec, setRec] = useState<Recording | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const stopRef = useRef<HTMLButtonElement>(null);
+  const video = useState(videoType)[0];
+  const [kind, setKind] = useState<FrameKind>(() => {
+    try {
+      return localStorage.getItem(FRAME_STORE) === "device" ? "device" : "screen";
+    } catch {
+      return "screen"; // private window
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(FRAME_STORE, kind);
+    } catch {
+      /* private window */
+    }
+  }, [kind]);
+
+  const stop = async (r: Recording) => {
+    setRec(null);
+    setSaving(true);
+    try {
+      await r.stop();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!rec) return;
+    const tick = setInterval(() => {
+      const t = performance.now() - rec.started;
+      setElapsed(t);
+      if (t >= MAX_MS) {
+        clearInterval(tick);
+        stop(rec);
+      }
+    }, 250);
+    return () => clearInterval(tick);
+  }, [rec]);
+
+  const start = async (format: RecordFormat) => {
+    const r = await startRecording(format, kind);
+    if (!r) return;
+    setElapsed(0);
+    setRec(r);
+    // the menu's button is gone: keep focus on the bar, on the button that stops it
+    requestAnimationFrame(() => stopRef.current?.focus());
+  };
+
+  if (saving)
+    return (
+      <BarButton label="Saving" disabled>
+        <LoaderCircleIcon className="motion-safe:animate-spin" />
+      </BarButton>
+    );
+  if (rec)
+    return (
+      <BarButton ref={stopRef} label="Stop recording" size="sm" onClick={() => stop(rec)}>
+        <SquareIcon className="fill-current motion-safe:animate-pulse" />
+        <span className="tabular-nums">{clock(elapsed)}</span>
+      </BarButton>
+    );
+  return (
+    <BarMenu label="Capture" icon={<CameraIcon />}>
+      <DropdownMenuItem onSelect={() => saveScreenshot(kind)}>Screenshot</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => start("gif")}>Record GIF</DropdownMenuItem>
+      {video && <DropdownMenuItem onSelect={() => start("video")}>Record {video.label}</DropdownMenuItem>}
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel>Frame</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        aria-describedby="capture-note"
+        value={kind}
+        onValueChange={(v) => setKind(v === "device" ? "device" : "screen")}
+      >
+        <DropdownMenuRadioItem value="screen">Screen</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="device">Whole norns</DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+      <DropdownMenuSeparator />
+      <p id="capture-note" className="px-1.5 py-1 text-xs text-muted-foreground">
+        Recordings stop at {MAX_MS / 1000} s
+      </p>
+    </BarMenu>
   );
 }
 
@@ -385,17 +488,9 @@ export function ControlBar() {
         )}
 
         <Separator orientation="vertical" />
-        {/* the screenshot is used less than the rest, so it sits at the end, before the
-            shortcuts toggle and the panel (Matt, 2026-11-28) */}
-        <BarButton
-          label="Screenshot"
-          onClick={() => {
-            const c = screenCanvas();
-            if (c) saveScreenshot(c, screenGlass());
-          }}
-        >
-          <CameraIcon />
-        </BarButton>
+        {/* the screenshot and recording are used less than the rest, so they sit at the end,
+            before the shortcuts toggle and the panel (Matt, 2026-11-28) */}
+        <CaptureControl />
         <Tooltip>
           <TooltipTrigger asChild>
             <Toggle size="sm" aria-label="Shortcuts" aria-keyshortcuts="?" pressed={help} onPressedChange={setHelp}>
