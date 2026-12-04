@@ -53,6 +53,15 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   to the terminal width (79 columns when piped) and the face server's work dir comes later than
   that, so plain `ps -o args=` would name this copy's own face page as another copy. Found on
   the test Mac with ~/GreyAreaTest/we beside the default. (setup PR)
+- **Check sclang's and scsynth's ports (57120, 57110) before starting too: sclang never fails
+  on a taken port, it just takes the next one.** With the SuperCollider app open, its own sclang
+  held 57120, so ours quietly took 57121 (sclang.log: "OSC rx port: 57121"). matron sends to
+  sclang on 57120 (its -e default), so its hello went to the app's interpreter, and the boot ended
+  40 s later in SUPERCOLLIDER FAIL with nothing in any log saying why. The "Class extension for
+  nonexistent class 'EnvelopeView'" error in sclang.log is a red herring: sc3-plugins extends a
+  Qt class our GUI-less sclang doesn't have, and it shows on every boot. Start now names the
+  SuperCollider app when it holds either port. Our own sclang and scsynth don't have the work
+  dir on their command line, so that check skips our_pids' sclang and its child scsynth instead.
 - **When you write shell for the Mac, run it under bash 3.2 as well.** macOS ships bash 3.2:
   no associative arrays, no `${var,,}`, no `mapfile`, and `set -u` rejects an empty array. In
   the cloud, bash-3.2.57 from ftp.gnu.org builds in a minute with
@@ -392,6 +401,22 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   `button.tsx`. A dry run of `animate all` then showed it would strip the toast's CSS stack
   (the stacking, expand-on-hover and swipe transforms) for Animate UI's springs, so the drop
   toasts keep their design only with `animate all --exclude toast`. (drop toasts PR)
+- **When a window-wide shortcut uses Space, stop its key up too, not just its key down.** A
+  button presses itself on Space's key up, and a bar button clicked with the mouse keeps the
+  focus, so Space would press it again; the key down is what scrolls the page. `face.ts`
+  stops the down, and the up while Space was holding K1. Checked in Chromium
+  (Playwright): Space with the Shortcuts button focused sent `k 1 1`, `k 1 0` and clicked
+  nothing; Enter still clicked it. (Space as K1 PR)
+- **When you write GIF frame delays, never go under 2/100 s.** Browsers (Chrome, Safari,
+  Firefox) play a delay of 0 or 1 hundredth as 10 hundredths, so a 60 fps capture written frame
+  for frame plays at a tenth of its speed. `gif.ts` merges frames closer than 20 ms and rounds
+  each frame's time on the recording's own clock, so the GIF still lasts as long as the
+  recording. (Capture menu PR)
+- **When you draw the norns' SVG art into a canvas, write its colours into the copy first.** An
+  SVG drawn as an image doesn't see the page's stylesheet, and the drawn art takes every colour
+  from style.css classes, so it comes out black (measured in Chromium: rgb(0, 0, 0) where the
+  page draws the body rgb(12, 12, 13)). `frame.ts` copies each shape's computed
+  fill, stroke and opacity into its style before serializing. (Capture menu PR)
 
 - **When you make a light theme, keep the bodies mid grey, put unlit keys and LEDs a step
   above the body, and give the LEDs a little hue.** A lit key mixes from its unlit colour up
@@ -454,6 +479,12 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   clear an empty test script first.** A running norns keeps menu state between runs, and
   `_menu.locked` is only true on a fresh boot.
 - **Screens are 0 px only with Cairo 1.16.0 and FreeType 2.10.4**, the device's versions.
+- **When a launcher makes a norns home, copy `grey-area/version.txt` into it, and bump that
+  file when the tree moves to a newer norns release.** norns reads `norns.version.update` from
+  `~/version.txt`, which the device gets from each update tarball, not from git. Without it the
+  version is "000000", so any script that sets `norns.version.required` (mlre: 231114) stops
+  with "version 231114 required, try SYSTEM > UPDATE". The file holds the release number only:
+  norns reads its first line. The home screen's stats view (K2) shows it too, as on the device.
 
 - **When a check script cables or loads things on a shared JACK server, put them back at its
   end, because the next script's null case assumes a clean start.** `m0-test.py` left norns a
