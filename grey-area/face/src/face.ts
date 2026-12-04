@@ -151,6 +151,32 @@ export function screenGlass(): GlassMargin {
   return glass;
 }
 
+/** the norns' art and where the screen sits on it, in the skin's units, for a screenshot or
+ * recording of the whole device (null until the skin has loaded, or if it has no art) */
+export interface DeviceArt {
+  svg: SVGSVGElement;
+  viewBox: [number, number, number, number];
+  screen: { x: number; y: number; w: number; h: number };
+}
+let art: DeviceArt | null = null;
+export function deviceArt(): DeviceArt | null {
+  return art;
+}
+
+/** each frame the screen draws, as the canvas's own RGBA (128 x 64 x 4), for the control bar's
+ * recording. Only drawn frames: a still screen sends none, so a listener holds the last one. */
+type FrameListener = (rgba: Uint8ClampedArray) => void;
+const frameListeners = new Set<FrameListener>();
+let lastFrame: Uint8ClampedArray | null = null;
+export function onScreenFrame(fn: FrameListener): () => void {
+  frameListeners.add(fn);
+  return () => frameListeners.delete(fn);
+}
+/** what the screen shows now (null before the first frame); the listener's array is reused */
+export function screenPixels(): Uint8ClampedArray | null {
+  return lastFrame;
+}
+
 async function loadSkin(): Promise<Face> {
   const base = `skins/${SKIN}/`;
   const skin: Skin = await (await fetch(base + "skin.json")).json();
@@ -170,6 +196,8 @@ async function loadSkin(): Promise<Face> {
     artBox.appendChild(drawNorns(parts, skin.controls, skin.viewBox));
   }
   device.appendChild(artBox);
+  const artSvg = artBox.querySelector("svg");
+  if (artSvg) art = { svg: artSvg, viewBox: skin.viewBox, screen: skin.screen };
 
   // the screen's light round the glass: a layer between the art and the screen canvas
   const s = skin.screen;
@@ -471,6 +499,8 @@ function connect(face: Face) {
     ctx.putImageData(img, 0, 0);
     face.spill(img.data);
     frames++;
+    lastFrame = img.data;
+    for (const fn of frameListeners) fn(img.data);
   };
   ws.onclose = () => {
     // keys held here are gone with the link: clear our side, and send their

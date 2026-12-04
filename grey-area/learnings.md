@@ -407,6 +407,16 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   stops the down, and the up while Space was holding K1. Checked in Chromium
   (Playwright): Space with the Shortcuts button focused sent `k 1 1`, `k 1 0` and clicked
   nothing; Enter still clicked it. (Space as K1 PR)
+- **When you write GIF frame delays, never go under 2/100 s.** Browsers (Chrome, Safari,
+  Firefox) play a delay of 0 or 1 hundredth as 10 hundredths, so a 60 fps capture written frame
+  for frame plays at a tenth of its speed. `gif.ts` merges frames closer than 20 ms and rounds
+  each frame's time on the recording's own clock, so the GIF still lasts as long as the
+  recording. (Capture menu PR)
+- **When you draw the norns' SVG art into a canvas, write its colours into the copy first.** An
+  SVG drawn as an image doesn't see the page's stylesheet, and the drawn art takes every colour
+  from style.css classes, so it comes out black (measured in Chromium: rgb(0, 0, 0) where the
+  page draws the body rgb(12, 12, 13)). `frame.ts` copies each shape's computed
+  fill, stroke and opacity into its style before serializing. (Capture menu PR)
 
 ## Terminal (setup.sh, grey-area/run)
 
