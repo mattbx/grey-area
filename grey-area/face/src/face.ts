@@ -20,7 +20,7 @@ import { statusLine } from "./live-text";
 import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
 import { listenForEnding, onEnding, type Ending } from "./run-ending";
 import { drawNorns, type NornsArtSpec, type RectSpec } from "./norns-art";
-import { FADE_MS, TV_OFF_MS, fadeFrame, seeded, shownLevels, staticHiss, tvOffFrame } from "./tv-off";
+import { FADE_MS, TV_OFF_MS, fadeFrame, seeded, shownLevels, tvOffFrame } from "./tv-off";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
@@ -427,7 +427,6 @@ function switchOff() {
   const fade = reducedMotion.matches;
   const length = fade ? FADE_MS : TV_OFF_MS;
   const rand = seeded(Date.now());
-  if (!fade) staticHiss();
   const start = performance.now();
   const step = () => {
     const t = performance.now() - start;

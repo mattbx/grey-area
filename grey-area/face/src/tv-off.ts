@@ -10,7 +10,7 @@
 //   420-560 ms  the line shrinks to a 2 x 2 dot in the middle
 //   560-800 ms  the dot fades out, then the screen is dark
 //
-// Under reduced motion the last frame only fades to dark (FADE_MS), with no static or sound.
+// Under reduced motion the last frame only fades to dark (FADE_MS), with no static. Silent.
 
 import { W, H, MODE, type Frame } from "./light";
 
@@ -114,41 +114,4 @@ export function tvOffFrame(t: number, last: Uint8Array, rand: () => number, out:
 export function fadeFrame(t: number, last: Uint8Array, out: Uint8Array): void {
   const k = Math.max(0, 1 - Math.max(0, t) / FADE_MS);
   for (let i = 0; i < W * H; i++) out[i] = clamp(last[i] * k);
-}
-
-/**
- * A short, quiet burst of static from the browser (not norns' sound), played with the full
- * effect only. Browsers let a page make sound only once it has been clicked or typed in, so
- * on a page nobody has touched it stays silent.
- */
-export function staticHiss(): void {
-  const nav = navigator as Navigator & { userActivation?: { hasBeenActive: boolean } };
-  if (nav.userActivation && !nav.userActivation.hasBeenActive) return;
-  try {
-    const ac = new AudioContext();
-    const len = Math.round(ac.sampleRate * 0.4);
-    const buf = ac.createBuffer(1, len, ac.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    const src = ac.createBufferSource();
-    src.buffer = buf;
-    // a band of hiss, no rumble and no fizz
-    const band = ac.createBiquadFilter();
-    band.type = "bandpass";
-    band.frequency.value = 3500;
-    band.Q.value = 0.7;
-    const gain = ac.createGain();
-    const now = ac.currentTime;
-    // quiet: about -30 dB, in at once, out over the static and the squash
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.03, now + 0.01);
-    gain.gain.setValueAtTime(0.03, now + STATIC_END / 1000);
-    gain.gain.linearRampToValueAtTime(0, now + SQUASH_END / 1000);
-    src.connect(band).connect(gain).connect(ac.destination);
-    src.onended = () => void ac.close();
-    src.start(now);
-    src.stop(now + 0.4);
-  } catch {
-    /* no sound, the picture still goes */
-  }
 }
