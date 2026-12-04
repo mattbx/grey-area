@@ -516,3 +516,8 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   (their layout glide has only started), so for its first ~100 ms its text sat over theirs in
   mid-animation screenshots. A 0.1 s wait on the entrance (about 80% of `spring.reflow`'s way)
   cleared it. (Face polish PR)
+- **When two face PRs merge one after the other, run `pnpm typecheck` on main (or on a branch
+  after merging main in), not only the tests.** Git merged capture (#58) and the TV switch-off
+  (#59) without a conflict, but each had added a top-level `lastFrame` to `face.ts`: the
+  duplicate declaration broke the "face page" check on main, while the tests still passed.
+  Capture's is now `lastPixels`. (Tonalist themes PR)

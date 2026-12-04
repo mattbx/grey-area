@@ -168,14 +168,14 @@ export function deviceArt(): DeviceArt | null {
  * recording. Only drawn frames: a still screen sends none, so a listener holds the last one. */
 type FrameListener = (rgba: Uint8ClampedArray) => void;
 const frameListeners = new Set<FrameListener>();
-let lastFrame: Uint8ClampedArray | null = null;
+let lastPixels: Uint8ClampedArray | null = null;
 export function onScreenFrame(fn: FrameListener): () => void {
   frameListeners.add(fn);
   return () => frameListeners.delete(fn);
 }
 /** what the screen shows now (null before the first frame); the listener's array is reused */
 export function screenPixels(): Uint8ClampedArray | null {
-  return lastFrame;
+  return lastPixels;
 }
 
 async function loadSkin(): Promise<Face> {
@@ -500,7 +500,7 @@ function connect(face: Face) {
     ctx.putImageData(img, 0, 0);
     face.spill(img.data);
     frames++;
-    lastFrame = img.data;
+    lastPixels = img.data;
     for (const fn of frameListeners) fn(img.data);
   };
   ws.onclose = () => {
