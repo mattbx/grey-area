@@ -436,7 +436,7 @@ async function watchRun() {
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let onScreen: Face | null = null;
 /** the last frame matron sent, which the switch-off starts from */
-let lastFrame: Frame | null = null;
+let lastMatronFrame: Frame | null = null;
 /** the switch-off's animation frame while it plays: matron's own frames are ignored meanwhile */
 let offRaf = 0;
 let switchingOff = false;
@@ -445,13 +445,13 @@ let switchingOff = false;
  * the run script is already stopping Grey Area, so this never holds it up. */
 function switchOff() {
   const face = onScreen;
-  if (!face || !lastFrame || switchingOff) return;
+  if (!face || !lastMatronFrame || switchingOff) return;
   switchingOff = true;
   const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
   const img = ctx.createImageData(W, H);
-  const from = shownLevels(lastFrame);
+  const from = shownLevels(lastMatronFrame);
   // drawn with the last frame's panel settings, so the greys match what was showing
-  const f: Frame = { ...lastFrame, on: true, mode: MODE.NORMAL, pixels: new Uint8Array(W * H) };
+  const f: Frame = { ...lastMatronFrame, on: true, mode: MODE.NORMAL, pixels: new Uint8Array(W * H) };
   const fade = reducedMotion.matches;
   const length = fade ? FADE_MS : TV_OFF_MS;
   const rand = seeded(Date.now());
@@ -493,7 +493,7 @@ function connect(face: Face) {
     if (!(ev.data instanceof ArrayBuffer)) return;
     const f = parseFrame(ev.data);
     if (!f) return;
-    lastFrame = f;
+    lastMatronFrame = f;
     if (switchingOff) return;
     render(f, face.tint, img.data, GLOW_);
     ctx.putImageData(img, 0, 0);
