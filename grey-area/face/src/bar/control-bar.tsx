@@ -18,6 +18,7 @@ import {
   GripVerticalIcon,
   Grid3X3Icon,
   KeyboardIcon,
+  PaletteIcon,
   LoaderCircleIcon,
   PowerIcon,
   SquareCodeIcon,
@@ -55,6 +56,7 @@ import { onArc, setArcFine, setArcPush, setArcSize, type ArcState } from "@/arc"
 import { FINE_DEFAULT, FINE_PRESETS, isFine, type Fine } from "@/wheel-accel";
 import { forPageUI } from "@/keys";
 import { onLine } from "@/live-text";
+import { THEMES, chooseTheme, currentTheme } from "@/themes";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
 import { ControlsHelp } from "./controls-help";
 import { saveScreenshot } from "./screenshot";
@@ -129,6 +131,30 @@ const clock = (ms: number) => {
 };
 
 const FRAME_STORE = "ga-capture-frame";
+
+/** Theme: the page's colours. Picking one reloads the page in it, and this browser remembers
+ * the choice (themes.ts). */
+function ThemeControl() {
+  const groups = [
+    { label: "Grey Area", themes: THEMES.filter((t) => t.group === "grey-area") },
+    { label: "Tonalist", themes: THEMES.filter((t) => t.group === "tonalist") },
+  ];
+  return (
+    <BarMenu label="Theme" icon={<PaletteIcon />}>
+      {groups.map((g, i) => (
+        <DropdownMenuRadioGroup key={g.label} value={currentTheme()} onValueChange={chooseTheme}>
+          {i > 0 && <DropdownMenuSeparator />}
+          <DropdownMenuLabel>{g.label}</DropdownMenuLabel>
+          {g.themes.map((t) => (
+            <DropdownMenuRadioItem key={t.name} value={t.name}>
+              {t.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      ))}
+    </BarMenu>
+  );
+}
 
 /** Capture: a screenshot or a recording, of the screen or the whole norns (remembered in this
  * browser). While recording, the button stops it and shows the time so far; it stops by itself
@@ -490,6 +516,7 @@ export function ControlBar() {
         <Separator orientation="vertical" />
         {/* the screenshot and recording are used less than the rest, so they sit at the end,
             before the shortcuts toggle and the panel (Matt, 2026-11-28) */}
+        <ThemeControl />
         <CaptureControl />
         <Tooltip>
           <TooltipTrigger asChild>

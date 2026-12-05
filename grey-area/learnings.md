@@ -418,6 +418,32 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   page draws the body rgb(12, 12, 13)). `frame.ts` copies each shape's computed
   fill, stroke and opacity into its style before serializing. (Capture menu PR)
 
+- **When you make a light theme, keep the bodies mid grey, put unlit keys and LEDs a step
+  above the body, and give the LEDs a little hue.** A lit key mixes from its unlit colour up
+  to `--led`, and nothing is brighter than `--led`. The first silver had light bodies
+  (#E2E2E2) and dark unlit keys, so a mid level crossed the body's brightness and vanished.
+  In the rework, a #A7A7A7 body with #BEBEBE unlit keys left only about 0.14 OKLCH lightness
+  between unlit and full. With black's cream LED (#f4ecd8, chroma about 0.025), a level 4 row
+  of grid keys was barely visible in a 2x screenshot. With a warmer `#FFE8B6` (chroma 0.07),
+  the same row read clearly, because on neutral greys a small hue change is easier to see than
+  a small brightness change. The maintainer's final pick, `#f2eec5` (chroma 0.05), sits between
+  the two. Make the greys exactly neutral (R = G = B), so the LED is the only colour. (themes PR)
+
+- **When you size a background in `cqw` on the element that is itself the container, use `%`
+  instead.** An element's own properties resolve container units against its nearest ancestor
+  container, not itself, and the arc's wrapper has no container above it. So `45cqw` there
+  measured the window (about 650 px), and the arc's brushed grain came out half again as
+  coarse as the grid's, whose background sits inside its container. `45% auto` is a share of
+  the element's own box, which is what was meant. (textures PR)
+
+- **When you put a layer behind an element's children, don't reach for `isolation: isolate`
+  plus a `z-index: -1` pseudo-element if the null case has to stay exact.** That route moved
+  120 px of the arc's LED glows by up to 2 levels against main, even with the layer empty,
+  because the glows then composite inside a new group. A second background layer on the same
+  element (`background-image` with `background-blend-mode`) is 0 px when it is `none`. It has
+  no opacity of its own, so the texture builds its strength into its own contrast instead.
+  (textures PR)
+
 ## Terminal (setup.sh, grey-area/run)
 
 - **When a step needs a progress bar, draw it yourself: gum 0.17 has none, and `gum spin`'s
@@ -490,3 +516,8 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   (their layout glide has only started), so for its first ~100 ms its text sat over theirs in
   mid-animation screenshots. A 0.1 s wait on the entrance (about 80% of `spring.reflow`'s way)
   cleared it. (Face polish PR)
+- **When two face PRs merge one after the other, run `pnpm typecheck` on main (or on a branch
+  after merging main in), not only the tests.** Git merged capture (#58) and the TV switch-off
+  (#59) without a conflict, but each had added a top-level `lastFrame` to `face.ts`: the
+  duplicate declaration broke the "face page" check on main, while the tests still passed.
+  Capture's is now `lastPixels`. (Tonalist themes PR)
