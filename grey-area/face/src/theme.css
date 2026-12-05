@@ -65,10 +65,10 @@
   --arc-edge: var(--shade-3);
   /* the dark ring each set of LEDs sits in, as on a real arc: the body's own hue and
      saturation, a step darker (HSL lightness points taken off, never below black), so every
-     theme gets one without its own colour. A theme tunes --arc-well-drop. */
-  --arc-well-drop: 10;
+     theme gets one without its own colour. A theme tunes --arc-well-drop (its default is in
+     the glow sets at the end of this file). */
   --arc-well: hsl(from var(--arc-body) h s clamp(0, calc(l - var(--arc-well-drop)), 100));
-  --arc-well-edge: color-mix(in oklab, var(--arc-body), white 6%); /* a thin highlight round the well */
+  --arc-well-edge: color-mix(in oklab, var(--arc-body), white var(--arc-well-edge-mix)); /* a thin highlight round the well */
   --arc-led: var(--shade-5); /* an unlit LED; lit ones mix towards --led. In a light theme, a step
                                 darker than the well, so it shows but doesn't push (see paper.css) */
   --arc-cap: var(--shade-4); /* the middle of a ring, its push key */
@@ -76,10 +76,48 @@
   --arc-cap-down: var(--shade-5);
   --arc-cap-down-edge: rgba(255, 255, 255, 0.4);
   /* a lit LED glows in three layers, each scaled by how lit it is (nothing below a third of
-     full, so dim tails stay clean and only the bright head blooms). Colours; the strengths
-     (0.45, 0.7, 0.3) and sizes are in style.css. */
+     full, so dim tails stay clean and only the bright head blooms). These are the colours,
+     which a theme sets; the strengths and sizes are the glow sets at the end of this file. */
   --led-core: var(--led); /* the lit LED's own colour: a light theme makes it white, brighter than its glow */
   --led-rim: var(--led); /* a thin ring round the LED, 0.45 at full */
   --led-glow-near: var(--led); /* the small glow, in the LED's own hue */
-  --led-glow-far: color-mix(in oklab, var(--led) 30%, white); /* the larger, purer one */
+  --led-glow-far: color-mix(in oklab, var(--led) var(--arc-glow-far-tint), white); /* the larger, purer one */
+}
+
+/* ---- the arc's ring and glow numbers: one set for dark themes, one for light ----
+   Dark and light need different strengths and sizes (a glow shows on a dark well by adding
+   light, on a light one by lifting it from the well's grey), so each has its own set. A theme
+   gets the light one when it is `light` in THEMES (themes.ts), which sets data-mode on <html>;
+   any other theme, and black, gets the dark one. The dark set is what every theme had before
+   the split. :where() gives each set no specificity, so a theme file's own :root can still
+   change any one of these for itself. */
+:where(:root) {
+  --arc-well-drop: 10; /* how much darker than the body the well is, in HSL lightness points */
+  --arc-well-edge-mix: 6%; /* the well's highlight edge: this much white mixed into the body */
+  --arc-well-edge-width: 0.6; /* ... and its width, in SVG units (a ring is 100 across) */
+  --arc-glow-from: 0.33; /* how lit an LED must be (0-1) before it glows at all; full at 1 */
+  --arc-rim-strength: 45%; /* the ring round a lit LED, at full light */
+  --arc-rim-width: 0.4;
+  --arc-near-strength: 85%; /* the small glow */
+  --arc-near-spread: 1.1; /* how much it grows the LED before blurring: twice the spread */
+  --arc-near-blur: 2.2; /* its softness (blur radius, SVG units) */
+  --arc-far-strength: 40%; /* the larger glow */
+  --arc-far-spread: 5.6;
+  --arc-far-blur: 4;
+  --arc-glow-far-tint: 30%; /* the larger glow's colour: --led, this much of it, the rest white */
+}
+:where(:root[data-mode="light"]) {
+  --arc-well-drop: 10;
+  --arc-well-edge-mix: 6%;
+  --arc-well-edge-width: 0.6;
+  --arc-glow-from: 0.33;
+  --arc-rim-strength: 45%;
+  --arc-rim-width: 0.4;
+  --arc-near-strength: 85%;
+  --arc-near-spread: 1.1;
+  --arc-near-blur: 2.2;
+  --arc-far-strength: 40%;
+  --arc-far-spread: 5.6;
+  --arc-far-blur: 4;
+  --arc-glow-far-tint: 30%;
 }

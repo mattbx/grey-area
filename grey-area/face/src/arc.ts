@@ -234,10 +234,15 @@ function el(name: string, attrs: Record<string, string | number>) {
 /** the two blurs the glows use, as SVG filters (in SVG units, a ring is 100 across). Not CSS
  * `filter: blur()`: Safari ignores that on SVG shapes and groups, which left the glows as sharp
  * blobs. The region is wider than the group's box, so a blur is never clipped. */
-const GLOW_BLUR = { near: 2.2, far: 4 };
+function cssNumber(name: string, fallback: number) {
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+  return Number.isFinite(v) ? v : fallback;
+}
 function glowFilters() {
+  // the sizes are theme.css's --arc-near-blur and --arc-far-blur (a dark set and a light one)
+  const blur = { near: cssNumber("--arc-near-blur", 2.2), far: cssNumber("--arc-far-blur", 4) };
   const defs = el("defs", {});
-  for (const [k, sd] of Object.entries(GLOW_BLUR)) {
+  for (const [k, sd] of Object.entries(blur)) {
     const f = el("filter", { id: `arc-glow-${k}`, x: "-25%", y: "-25%", width: "150%", height: "150%" });
     f.appendChild(el("feGaussianBlur", { stdDeviation: sd }));
     defs.appendChild(f);

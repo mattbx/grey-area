@@ -16,21 +16,25 @@
 
 export const DEFAULT_THEME = "black";
 
+/** whether a theme is light or dark: it picks the arc's light or dark set of ring and glow
+ * numbers (the end of src/theme.css). Set on <html> as data-mode. A theme not in THEMES is dark. */
+export type Mode = "dark" | "light";
+
 /** The themes the control bar's Theme menu offers: black (src/theme.css), then each file in
  * public/themes/ (themes.test.ts keeps this list and the folder the same). A theme in the
  * folder that isn't listed still loads with ?theme=name. `group` splits the menu: our own
  * (black) and the flat ones made from Tonalist presets. */
-export const THEMES: { name: string; label: string; group: "grey-area" | "tonalist" }[] = [
-  { name: "black", label: "Black", group: "grey-area" },
-  { name: "ash-violet", label: "Ash violet", group: "tonalist" },
-  { name: "warm-grey", label: "Warm grey", group: "tonalist" },
-  { name: "ember", label: "Ember", group: "tonalist" },
-  { name: "night-blue", label: "Night blue", group: "tonalist" },
-  { name: "prism", label: "Prism", group: "tonalist" },
-  { name: "amber-fm", label: "Amber FM", group: "tonalist" },
-  { name: "moss", label: "Moss", group: "tonalist" },
-  { name: "paper", label: "Paper", group: "tonalist" },
-  { name: "chalk", label: "Chalk", group: "tonalist" },
+export const THEMES: { name: string; label: string; group: "grey-area" | "tonalist"; mode: Mode }[] = [
+  { name: "black", label: "Black", group: "grey-area", mode: "dark" },
+  { name: "ash-violet", label: "Ash violet", group: "tonalist", mode: "dark" },
+  { name: "warm-grey", label: "Warm grey", group: "tonalist", mode: "dark" },
+  { name: "ember", label: "Ember", group: "tonalist", mode: "dark" },
+  { name: "night-blue", label: "Night blue", group: "tonalist", mode: "dark" },
+  { name: "prism", label: "Prism", group: "tonalist", mode: "dark" },
+  { name: "amber-fm", label: "Amber FM", group: "tonalist", mode: "dark" },
+  { name: "moss", label: "Moss", group: "tonalist", mode: "dark" },
+  { name: "paper", label: "Paper", group: "tonalist", mode: "light" },
+  { name: "chalk", label: "Chalk", group: "tonalist", mode: "light" },
 ];
 const KEY = "ga-theme";
 /** a theme's name is its file's name: lower case letters, digits and dashes, starting with
@@ -91,10 +95,12 @@ export async function loadTheme(): Promise<string> {
   if (remember !== undefined) store(remember);
   const root = document.documentElement;
   root.dataset.theme = DEFAULT_THEME;
+  root.dataset.mode = "dark";
   if (name === DEFAULT_THEME) return name;
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = `themes/${name}.css`;
+  root.dataset.mode = modeOf(name); // before the file lands, so its light numbers come with its colours
   await new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, 3000);
     const done = (ok: boolean) => {
@@ -103,6 +109,7 @@ export async function loadTheme(): Promise<string> {
         root.dataset.theme = name;
       } else {
         link.remove();
+        root.dataset.mode = "dark";
         store(null);
         console.error(`grey-area face: theme ${name} didn't load (themes/${name}.css); using ${DEFAULT_THEME}`);
       }
@@ -113,6 +120,11 @@ export async function loadTheme(): Promise<string> {
     document.head.appendChild(link);
   });
   return root.dataset.theme;
+}
+
+/** a theme's mode: from THEMES, dark for any name that isn't there */
+export function modeOf(name: string): Mode {
+  return THEMES.find((t) => t.name === name)?.mode ?? "dark";
 }
 
 /** the theme in use now (black if none loaded) */
