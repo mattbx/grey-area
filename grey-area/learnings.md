@@ -444,6 +444,22 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   no opacity of its own, so the texture builds its strength into its own contrast instead.
   (textures PR)
 
+- **When many SVG elements each need a glow, blur a copy of them in a group, not a
+  drop-shadow on each.** The arc's 4 rings of 64 LEDs, every LED changing every frame,
+  measured in headless Chromium (software rendering, 2x, so the figures only compare the
+  methods): 14.2 ms a frame with no glow, 20.9 ms with copies of the LEDs in two groups per
+  ring each blurred once (near and far), 23.4 ms with the old single `drop-shadow` per LED,
+  and 49.5 ms with two `drop-shadow`s per LED. The group gives the three layers for less
+  than the one the page had. `box-shadow` does not apply to SVG shapes, and `drop-shadow`
+  has no spread: a stroke twice the spread wide on the copies grows them before the blur.
+  Each glow's strength is `color-mix(colour calc(var(--g) * N%), transparent)` on the copy,
+  with `--g` worked out in CSS from the LED's own `--l`. Blur the groups with an SVG
+  `<filter>` (`filter="url(#id)"`, `feGaussianBlur`), not CSS `filter: blur()`: the first
+  version used the CSS one, which looked right in Chromium, but the maintainer's page showed
+  the glows as sharp, scalloped blobs, so that browser took no blur from it (probably Safari,
+  which ignores CSS filter functions on SVG shapes; not reproduced, since only Chromium is
+  here). The two renders agree to within 4 of 255 in Chromium. (Arc ring PR)
+
 ## Terminal (setup.sh, grey-area/run)
 
 - **When a step needs a progress bar, draw it yourself: gum 0.17 has none, and `gum spin`'s

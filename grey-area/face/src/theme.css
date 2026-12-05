@@ -63,9 +63,23 @@
   /* ---- the virtual arc ---- */
   --arc-body: var(--shade-2);
   --arc-edge: var(--shade-3);
-  --arc-led: var(--shade-5); /* an unlit LED; lit ones mix towards --led */
+  /* the dark ring each set of LEDs sits in, as on a real arc: the body's own hue and
+     saturation, a step darker (HSL lightness points taken off, never below black), so every
+     theme gets one without its own colour. A theme tunes --arc-well-drop. */
+  --arc-well-drop: 10;
+  --arc-well: hsl(from var(--arc-body) h s clamp(0, calc(l - var(--arc-well-drop)), 100));
+  --arc-well-edge: color-mix(in oklab, var(--arc-body), white 6%); /* a thin highlight round the well */
+  --arc-led: var(--shade-5); /* an unlit LED; lit ones mix towards --led. In a light theme, a step
+                                darker than the well, so it shows but doesn't push (see paper.css) */
   --arc-cap: var(--shade-4); /* the middle of a ring, its push key */
   --arc-cap-edge: var(--shade-5);
   --arc-cap-down: var(--shade-5);
   --arc-cap-down-edge: rgba(255, 255, 255, 0.4);
+  /* a lit LED glows in three layers, each scaled by how lit it is (nothing below a third of
+     full, so dim tails stay clean and only the bright head blooms). Colours; the strengths
+     (0.45, 0.7, 0.3) and sizes are in style.css. */
+  --led-core: var(--led); /* the lit LED's own colour: a light theme makes it white, brighter than its glow */
+  --led-rim: var(--led); /* a thin ring round the LED, 0.45 at full */
+  --led-glow-near: var(--led); /* the small glow, in the LED's own hue */
+  --led-glow-far: color-mix(in oklab, var(--led) 30%, white); /* the larger, purer one */
 }
