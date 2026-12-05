@@ -460,6 +460,13 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   which ignores CSS filter functions on SVG shapes; not reproduced, since only Chromium is
   here). The two renders agree to within 4 of 255 in Chromium. (Arc ring PR)
 
+- **When tokens have a default set for dark and one for light, wrap both sets in `:where()`.**
+  `:root[data-mode="light"]` has more specificity than a theme file's plain `:root`, so a
+  theme's own override of a token would lose to the light set, but only in light mode, which is
+  easy to miss. `:where(:root)` and `:where(:root[data-mode="light"])` both count as zero, the
+  light one wins by coming later, and any theme `:root` beats both. Checked in the page: with a
+  light-set rule injected, Paper and Chalk took it and the dark themes did not. (Arc modes PR)
+
 ## Terminal (setup.sh, grey-area/run)
 
 - **When a step needs a progress bar, draw it yourself: gum 0.17 has none, and `gum spin`'s

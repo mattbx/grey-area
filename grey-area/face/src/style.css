@@ -76,17 +76,18 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 #arc-wrap { container-type: inline-size; border: 1.5px solid var(--arc-edge); border-radius: 10px; background: var(--arc-body); }
 #arc { display: block; margin: 2.4cqw; width: calc(100% - 4.8cqw); height: auto; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; }
 #arc.turning { cursor: grabbing; }
-#arc .well { fill: var(--arc-well); stroke: var(--arc-well-edge); stroke-width: 0.6; pointer-events: none; }
+#arc .well { fill: var(--arc-well); stroke: var(--arc-well-edge); stroke-width: var(--arc-well-edge-width); pointer-events: none; }
 #arc .led { fill: color-mix(in srgb, var(--led-core) calc(var(--l, 0) * 100%), var(--arc-led));
-  --g: clamp(0, calc((var(--l, 0) - 0.33) / 0.67), 1); /* the glow: 0 up to a third lit, 1 at full */
-  stroke: color-mix(in srgb, var(--led-rim) calc(var(--g) * 45%), transparent); stroke-width: 0.4; }
+  --g: clamp(0, calc((var(--l, 0) - var(--arc-glow-from)) / (1 - var(--arc-glow-from))), 1); /* the glow: 0 up to --arc-glow-from, 1 at full */
+  stroke: color-mix(in srgb, var(--led-rim) calc(var(--g) * var(--arc-rim-strength)), transparent); stroke-width: var(--arc-rim-width); }
 /* the glows: copies of the LEDs in the colour of the glow (arc.ts), each group blurred once by
-   an SVG filter (the sizes are in arc.ts) */
-#arc .glow rect { --g: clamp(0, calc((var(--l, 0) - 0.33) / 0.67), 1); }
+   an SVG filter (arc.ts reads its blur from --arc-near-blur and --arc-far-blur). The numbers are in
+   theme.css, a dark set and a light one */
+#arc .glow rect { --g: clamp(0, calc((var(--l, 0) - var(--arc-glow-from)) / (1 - var(--arc-glow-from))), 1); }
 /* a stroke as wide as twice the spread grows each copy before it is blurred, so the far glow
    runs together into a band round the lit head, as a box-shadow's spread does */
-#arc .glow.near rect { --c: color-mix(in srgb, var(--led-glow-near) calc(var(--g) * 85%), transparent); fill: var(--c); stroke: var(--c); stroke-width: 1.1; }
-#arc .glow.far rect { --c: color-mix(in srgb, var(--led-glow-far) calc(var(--g) * 40%), transparent); fill: var(--c); stroke: var(--c); stroke-width: 5.6; }
+#arc .glow.near rect { --c: color-mix(in srgb, var(--led-glow-near) calc(var(--g) * var(--arc-near-strength)), transparent); fill: var(--c); stroke: var(--c); stroke-width: var(--arc-near-spread); }
+#arc .glow.far rect { --c: color-mix(in srgb, var(--led-glow-far) calc(var(--g) * var(--arc-far-strength)), transparent); fill: var(--c); stroke: var(--c); stroke-width: var(--arc-far-spread); }
 #arc .cap { fill: var(--arc-cap); stroke: var(--arc-cap-edge); stroke-width: 1; cursor: pointer; }
 #arc .cap.down { fill: var(--arc-cap-down); stroke: var(--arc-cap-down-edge); }
 #arc.nokey .cap { cursor: inherit; pointer-events: none; }

@@ -3,7 +3,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { DEFAULT_THEME, THEMES, pickTheme } from "./themes";
+import { DEFAULT_THEME, THEMES, modeOf, pickTheme } from "./themes";
 
 describe("pickTheme", () => {
   test("nothing asked, nothing remembered: black, and nothing to store", () => {
@@ -70,5 +70,29 @@ describe("the arc's ring tokens", () => {
       expect(sheets[n]).toMatch(/--led-core: #fff;/);
       expect(sheets[n]).toMatch(/--arc-led: hsl\(from var\(--arc-well\)/);
     }
+  });
+});
+
+describe("light and dark", () => {
+  const css = readFileSync(new URL("./theme.css", import.meta.url), "utf8");
+  /** the custom properties a block sets */
+  const props = (selector: string) => {
+    const block = css.split(selector)[1]?.split("}")[0] ?? "";
+    return [...block.matchAll(/(--[a-z-]+):/g)].map((m) => m[1]).sort();
+  };
+  test("the dark and light sets of arc numbers set the same tokens", () => {
+    const dark = props(":where(:root) {");
+    const light = props(':where(:root[data-mode="light"]) {');
+    expect(dark.length).toBeGreaterThan(10);
+    expect(light).toEqual(dark);
+  });
+  test("a theme is light in THEMES exactly when its file says color-scheme: light", () => {
+    for (const t of THEMES.filter((t) => t.name !== DEFAULT_THEME))
+      expect([t.name, t.mode]).toEqual([t.name, /color-scheme: light/.test(sheets[t.name]!) ? "light" : "dark"]);
+  });
+  test("modeOf: black and unlisted names are dark", () => {
+    expect(modeOf("black")).toBe("dark");
+    expect(modeOf("paper")).toBe("light");
+    expect(modeOf("my-new-theme")).toBe("dark");
   });
 });
