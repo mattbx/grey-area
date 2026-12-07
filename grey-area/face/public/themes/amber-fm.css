@@ -10,7 +10,7 @@
   --shade-3: #2a2a2a; /* raised: jacks */
   --shade-4: #313131; /* hover: key and knob tops, arc ring middles */
   --shade-5: #4e4e4e; /* off: unlit grid keys and arc LEDs */
-  --led: #ec9e42; /* accent */
+  --led: #dca566; /* accent */
 
   /* ---- the page ---- */
   --page-bg: #141414;
@@ -28,9 +28,11 @@
   --norns-glass-edge: var(--norns-glass);
   --grid-edge: var(--grid-body);
   --arc-edge: var(--arc-body);
+  --arc-cap: var(--shade-3);
+  --arc-well-drop: 4;
   --arc-cap-edge: var(--arc-cap);
   --arc-cap-down-edge: var(--arc-cap-down);
-  --arc-cap-down: var(--shade-5);
+  --arc-cap-down: var(--shade-4);
   --norns-jack: var(--shade-3);
   --grid-key-down: rgba(255, 255, 255, 0.4);
 }

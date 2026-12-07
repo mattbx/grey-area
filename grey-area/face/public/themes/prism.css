@@ -24,15 +24,19 @@
   /* ---- flat: no outlines on the devices ---- */
   --norns-edge: var(--norns-body);
   --norns-rim: var(--norns-well);
+  --norns-cap: var(--shade-3);
   --norns-bevel: var(--norns-cap);
   --norns-glass-edge: var(--norns-glass);
   --grid-edge: var(--grid-body);
+  --grid-key: var(--shade-3);
   --arc-edge: var(--arc-body);
+  --arc-cap: var(--shade-3);
   --arc-cap-edge: var(--arc-cap);
   --arc-cap-down-edge: var(--arc-cap-down);
   --arc-cap-down: var(--shade-5);
   --norns-jack: var(--shade-3);
-  --grid-key-down: rgba(255, 255, 255, 0.4);
+  --grid-key-down: color-mix(in oklab, var(--led), white 40%);
+  --arc-well-drop: 3;
 }
 
 /* ---- the control bar, menus, dialogs and toasts: Tonalist's shadcn export ---- */
