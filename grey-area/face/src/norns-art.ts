@@ -44,6 +44,16 @@ export interface NornsArtSpec {
   enc: ControlSpec;
 }
 
+/** a few lines of small text printed on the body (the shield's name plate): x and y are the
+ * first line's baseline start, size the text's height, leading the step between lines */
+export interface LabelSpec {
+  x: number;
+  y: number;
+  size: number;
+  leading: number;
+  lines: string[];
+}
+
 export interface Shape {
   tag: "rect" | "circle";
   /** the part it draws, which is also its class, so style.css can colour it */
@@ -94,6 +104,7 @@ export function drawNorns(
   art: NornsArtSpec,
   controls: Record<string, { cx: number; cy: number }>,
   viewBox: [number, number, number, number],
+  label?: LabelSpec,
 ): SVGSVGElement {
   const svg = document.createElementNS(SVGNS, "svg");
   svg.setAttribute("viewBox", viewBox.join(" "));
@@ -106,6 +117,19 @@ export function drawNorns(
     e.setAttribute("class", s.part);
     for (const [k, v] of Object.entries(s.attrs)) e.setAttribute(k, String(v));
     svg.appendChild(e);
+  }
+  if (label) {
+    const t = document.createElementNS(SVGNS, "text");
+    t.setAttribute("class", "label");
+    t.setAttribute("font-size", String(label.size));
+    label.lines.forEach((line, i) => {
+      const span = document.createElementNS(SVGNS, "tspan");
+      span.setAttribute("x", String(label.x));
+      span.setAttribute("y", String(label.y + i * label.leading));
+      span.textContent = line;
+      t.appendChild(span);
+    });
+    svg.appendChild(t);
   }
   return svg;
 }

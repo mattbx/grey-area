@@ -26,6 +26,8 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 .norns-art .rim { fill: none; stroke: var(--norns-rim); }
 .norns-art .cap { fill: var(--norns-cap); }
 .norns-art .bevel { fill: none; stroke: var(--norns-bevel); }
+/* a skin's name plate (the shield's): the page's own quiet text colour, in a mono face */
+.norns-art .label { fill: var(--muted-foreground); font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.02em; }
 .screen { position: absolute; image-rendering: pixelated; background: var(--screen-off); }
 .controls .hit { fill: transparent; cursor: pointer; }
 .controls .enc .hit { cursor: grab; }

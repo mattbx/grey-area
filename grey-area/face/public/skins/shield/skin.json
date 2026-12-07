@@ -1,0 +1,94 @@
+{
+  "name": "shield",
+  "note": "norns shield face: the black norns' keys, knobs, glass and screen, placed as in the shield mock in the Figma design base (frame 394 x 383 px on the face page, read at 1575/760 units per px, the black norns' own scale)",
+  "width": 394,
+  "viewBox": [
+    0,
+    0,
+    816.5,
+    793.7
+  ],
+  "body": {
+    "x": 1.5,
+    "y": 1.5,
+    "w": 813.5,
+    "h": 790.7,
+    "r": 33.2,
+    "edge": 3.10855
+  },
+  "jacks": {
+    "x": [],
+    "y": 0,
+    "w": 81,
+    "h": 26,
+    "r": 6
+  },
+  "glass": {
+    "x": 64.8,
+    "y": 219.4,
+    "w": 687,
+    "h": 355,
+    "r": 6,
+    "edge": 4.14474
+  },
+  "screen": {
+    "x": 88.8,
+    "y": 237.4,
+    "w": 640,
+    "h": 320
+  },
+  "key": {
+    "well": 48,
+    "rim": 2.90132,
+    "cap": 38.526,
+    "bevel": 6.2171
+  },
+  "enc": {
+    "well": 76,
+    "rim": 2.90132,
+    "cap": 64.5,
+    "bevel": 6.2171
+  },
+  "label": {
+    "x": 66.3,
+    "y": 60.1,
+    "size": 19.7,
+    "leading": 29.0,
+    "lines": [
+      "SHIELD",
+      "{name}"
+    ]
+  },
+  "controls": {
+    "k1": {
+      "cx": 526.4,
+      "cy": 111.9,
+      "r": 48
+    },
+    "e1": {
+      "cx": 677.7,
+      "cy": 111.9,
+      "r": 72
+    },
+    "e2": {
+      "cx": 497.4,
+      "cy": 681.8,
+      "r": 72
+    },
+    "e3": {
+      "cx": 677.7,
+      "cy": 681.8,
+      "r": 72
+    },
+    "k2": {
+      "cx": 109.8,
+      "cy": 681.8,
+      "r": 48
+    },
+    "k3": {
+      "cx": 238.3,
+      "cy": 681.8,
+      "r": 48
+    }
+  }
+}
