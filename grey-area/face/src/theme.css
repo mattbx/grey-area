@@ -69,8 +69,11 @@
      the glow sets at the end of this file). */
   --arc-well: hsl(from var(--arc-body) h s clamp(0, calc(l - var(--arc-well-drop)), 100));
   --arc-well-edge: color-mix(in oklab, var(--arc-body), white var(--arc-well-edge-mix)); /* a thin highlight round the well */
-  --arc-led: var(--shade-5); /* an unlit LED; lit ones mix towards --led. In a light theme, a step
-                                darker than the well, so it shows but doesn't push (see paper.css) */
+  /* an unlit LED; lit ones mix towards --led. The theme's off grey (--shade-5) blended into the
+     well by --arc-led-strength (in the sets at the end of this file), so one number softens the
+     unlit ring in every dark theme. A light theme sets its own: a step darker than the well
+     (see paper.css). Grid keys keep the full --shade-5. */
+  --arc-led: color-mix(in oklab, var(--shade-5) var(--arc-led-strength), var(--arc-well));
   --arc-cap: var(--shade-4); /* the middle of a ring, its push key */
   --arc-cap-edge: var(--shade-5);
   --arc-cap-down: var(--shade-5);
@@ -95,6 +98,7 @@
   --arc-well-drop: 10; /* how much darker than the body the well is, in HSL lightness points */
   --arc-well-edge-mix: 6%; /* the well's highlight edge: this much white mixed into the body */
   --arc-well-edge-width: 0.6; /* ... and its width, in SVG units (a ring is 100 across) */
+  --arc-led-strength: 45%; /* unlit LEDs: this much of the off grey, the rest the well's colour */
   --arc-glow-from: 0.33; /* how lit an LED must be (0-1) before it glows at all; full at 1 */
   --arc-rim-strength: 45%; /* the ring round a lit LED, at full light */
   --arc-rim-width: 0.4;
@@ -110,6 +114,7 @@
   --arc-well-drop: 10;
   --arc-well-edge-mix: 6%;
   --arc-well-edge-width: 0.6;
+  --arc-led-strength: 100%; /* paper and chalk set their own --arc-led, so this only reaches a new light theme */
   --arc-glow-from: 0.33;
   --arc-rim-strength: 45%;
   --arc-rim-width: 0.4;
