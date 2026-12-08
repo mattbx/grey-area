@@ -98,3 +98,63 @@ describe("the black skin", () => {
     expect(21.277 / black.key.cap).toBeCloseTo(0.5523, 3);
   });
 });
+
+import shieldJson from "../public/skins/shield/skin.json?raw";
+
+describe("the shield skin", () => {
+  const shield = JSON.parse(shieldJson) as typeof black & { width: number; label: { lines: string[] } };
+
+  test("reuses the black norns' keys, knobs, glass and screen, size for size", () => {
+    expect(shield.key).toEqual(black.key);
+    expect(shield.enc).toEqual(black.enc);
+    for (const k of ["w", "h", "r", "edge"] as const) expect(shield.glass[k]).toBe(black.glass[k]);
+    expect([shield.screen.w, shield.screen.h]).toEqual([black.screen.w, black.screen.h]);
+    expect(shield.screen.x - shield.glass.x).toBe(24);
+    expect(shield.screen.y - shield.glass.y).toBe(18);
+    for (const [id, c] of Object.entries(shield.controls)) expect(c.r).toBe(black.controls[id].r);
+  });
+
+  test("is drawn at the black norns' scale: 760 px for 1575 units", () => {
+    expect(shield.width).toBeCloseTo((shield.viewBox[2] * 760) / 1575, 0);
+  });
+
+  test("no jacks, the body, the glass, then the same 6 controls", () => {
+    const shapes = nornsShapes(shield, shield.controls);
+    expect(shapes.slice(0, 2).map((s) => s.part)).toEqual(["body", "glass"]);
+    expect(Object.keys(shield.controls).sort()).toEqual(Object.keys(black.controls).sort());
+    expect(shapes).toHaveLength(2 + 6 * 4);
+  });
+
+  test("every shape is inside the viewBox, and no two controls' gaps touch the glass or each other", () => {
+    const [vx, vy, vw, vh] = shield.viewBox;
+    for (const s of nornsShapes(shield, shield.controls)) {
+      const a = s.attrs;
+      const half = (a["stroke-width"] ?? 0) / 2;
+      const [x0, y0, x1, y1] =
+        s.tag === "rect"
+          ? [a.x, a.y, a.x + a.width, a.y + a.height]
+          : [a.cx - a.r - half, a.cy - a.r - half, a.cx + a.r + half, a.cy + a.r + half];
+      expect(x0).toBeGreaterThanOrEqual(vx);
+      expect(y0).toBeGreaterThanOrEqual(vy);
+      expect(x1).toBeLessThanOrEqual(vx + vw);
+      expect(y1).toBeLessThanOrEqual(vy + vh);
+    }
+    const well = (id: string) => (id[0] === "k" ? shield.key.well : shield.enc.well);
+    const ids = Object.keys(shield.controls);
+    const g = shield.glass;
+    for (const [i, a] of ids.entries()) {
+      const c = shield.controls[a];
+      // nearest point of the glass to the control's centre is further than its gap
+      const nx = Math.max(g.x, Math.min(c.cx, g.x + g.w)), ny = Math.max(g.y, Math.min(c.cy, g.y + g.h));
+      expect(Math.hypot(c.cx - nx, c.cy - ny)).toBeGreaterThan(well(a));
+      for (const b of ids.slice(i + 1)) {
+        const d = shield.controls[b];
+        expect(Math.hypot(c.cx - d.cx, c.cy - d.cy)).toBeGreaterThan(well(a) + well(b));
+      }
+    }
+  });
+
+  test("the label names the norns through {name}", () => {
+    expect(shield.label.lines).toContain("{name}");
+  });
+});

@@ -19,12 +19,14 @@ import { W, H, MODE, parseFrame, render, hexToLinear, type Frame } from "./light
 import { statusLine } from "./live-text";
 import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
 import { listenForEnding, onEnding, type Ending } from "./run-ending";
-import { drawNorns, type NornsArtSpec, type RectSpec } from "./norns-art";
+import { drawNorns, type LabelSpec, type NornsArtSpec, type RectSpec } from "./norns-art";
 import { FADE_MS, TV_OFF_MS, fadeFrame, seeded, shownLevels, tvOffFrame } from "./tv-off";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
 const URL_ = params.get("matron") || "ws://127.0.0.1:5558";
+/** which norns this face is, for a skin's label ({name} in its lines): A unless ?name= says */
+const NAME = params.get("name") || "A";
 // level 1's glow, to match the device by eye (light.ts GLOW until photos calibrate it)
 const glowParam = parseFloat(params.get("glow") ?? "");
 const GLOW_ = Number.isFinite(glowParam) ? glowParam : undefined;
@@ -104,6 +106,11 @@ interface Skin extends Partial<Omit<NornsArtSpec, "glass">> {
   /** a description of the skin, for whoever reads skin.json (not shown on the page) */
   note?: string;
   controls: Record<string, { cx: number; cy: number; r: number }>;
+  /** the widest the face is drawn, in page px (the black norns is 760); the shield is narrower,
+   * so both are drawn at one scale beside the grid and arc */
+  width?: number;
+  /** small text printed on the body, {name} standing for the norns' name (optional) */
+  label?: LabelSpec;
 }
 
 /** the parts to draw, or null when the skin doesn't give them all */
@@ -182,6 +189,7 @@ async function loadSkin(): Promise<Face> {
   const skin: Skin = await (await fetch(base + "skin.json")).json();
   const [vx, vy, vw, vh] = skin.viewBox;
   device.style.aspectRatio = `${vw} / ${vh}`;
+  if (skin.width) device.dataset.w = String(skin.width);
 
   const artBox = document.createElement("div");
   artBox.className = "layer";
@@ -193,7 +201,8 @@ async function loadSkin(): Promise<Face> {
     svg?.setAttribute("height", "100%");
     if (!skin.art) console.error(`grey-area face: skin ${SKIN} has neither art nor all its parts`);
   } else {
-    artBox.appendChild(drawNorns(parts, skin.controls, skin.viewBox));
+    const label = skin.label && { ...skin.label, lines: skin.label.lines.map((l) => l.replaceAll("{name}", NAME)) };
+    artBox.appendChild(drawNorns(parts, skin.controls, skin.viewBox, label));
   }
   device.appendChild(artBox);
   const artSvg = artBox.querySelector("svg");
