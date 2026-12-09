@@ -24,7 +24,7 @@
   /* ---- flat: no outlines on the devices ---- */
   --norns-edge: var(--norns-body);
   --norns-rim: var(--norns-well);
-  --norns-cap: var(--shade-3);
+  --norns-cap: var(--shade-4);
   --norns-bevel: var(--norns-cap);
   --norns-glass-edge: var(--norns-glass);
   --grid-edge: var(--grid-body);

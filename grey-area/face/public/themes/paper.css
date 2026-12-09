@@ -25,7 +25,6 @@
   /* ---- flat: no outlines on the devices ---- */
   --norns-edge: var(--norns-body);
   --norns-rim: var(--norns-well);
-  --norns-bevel: var(--norns-cap);
   --norns-glass-edge: var(--norns-glass);
   --norns-cap-shade: var(--shade-4);
   --norns-bevel: color-mix(in oklab, var(--shade-5), white 50%);
@@ -38,7 +37,7 @@
   --led-core: #fff; /* a lit arc LED: white, with the cool glow round it */
   --norns-jack: var(--shade-3);
   /* ---- light themes: LEDs ---- */
-  --norns-light: var(--shade-5); /* the norns' cues on a light body: dark, since a white ring wouldn't show */
+  --norns-light: color-mix(in oklab, var(--shade-5), black 55%); /* the norns' cues on a light body: dark, since a white ring wouldn't show */
   --grid-key-down: rgba(0, 0, 0, 0.45);
 }
 

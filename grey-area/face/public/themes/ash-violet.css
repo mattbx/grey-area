@@ -36,7 +36,7 @@
   --arc-well-drop: 7;
   --norns-jack: var(--shade-3);
   --grid-key: var(--shade-4);
-  --grid-key-down: var(--led);
+  --grid-key-down: color-mix(in oklab, var(--led), white 40%);
 }
 
 /* ---- the control bar, menus, dialogs and toasts: Tonalist's shadcn export ---- */

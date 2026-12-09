@@ -49,7 +49,7 @@
   --norns-well: var(--shade-1); /* the dark gap in the shell round each key and knob */
   --norns-rim: var(--shade-5); /* the line round the gap's outer edge */
   --norns-cap: var(--shade-4); /* each key's and knob's top */
-  --norns-bevel: color-mix(in oklab, var(--shade-1), black 30%); /* the line round the top's edge */
+  --norns-bevel: var(--shade-5); /* the line round the top's edge */
   /* drawn by the page over the art: */
   --norns-light: var(--led); /* the rings round the keys and knobs, and the turn marker */
   --norns-cap-shade: #000; /* darkens each key's and knob's top, at 30% */
@@ -69,7 +69,12 @@
      the glow sets at the end of this file). */
   --arc-well: hsl(from var(--arc-body) h s clamp(0, calc(l - var(--arc-well-drop)), 100));
   --arc-well-edge: color-mix(in oklab, var(--arc-body), white var(--arc-well-edge-mix)); /* a thin highlight round the well */
-  --arc-led: color-mix(in oklab, var(--shade-5) var(--arc-led-strength), var(--arc-well));
+  /* an unlit LED; lit ones mix towards --led. The theme's off grey (--shade-5) at
+     --arc-led-strength opacity (in the sets at the end of this file). See-through, not mixed
+     with the well: over the plain well it looks the same, but a lit neighbour's glow shows
+     through it instead of being blocked by a dark bar. A light theme sets its own: a step
+     darker than the well (see paper.css). Grid keys keep the full --shade-5. */
+  --arc-led: color-mix(in srgb, var(--shade-5) var(--arc-led-strength), transparent);
   --arc-cap: var(--shade-4); /* the middle of a ring, its push key */
   --arc-cap-edge: var(--shade-5);
   --arc-cap-down: var(--shade-5);
@@ -91,7 +96,7 @@
    the split. :where() gives each set no specificity, so a theme file's own :root can still
    change any one of these for itself. */
 :where(:root) {
-  --arc-led-strength: 25%;
+  --arc-led-strength: 25%; /* unlit LEDs: the off grey at this opacity, so the well and any glow show through */
   --arc-well-drop: 4; /* how much darker than the body the well is, in HSL lightness points */
   --arc-well-edge-mix: 2%; /* the well's highlight edge: this much white mixed into the body */
   --arc-well-edge-width: 0.8; /* ... and its width, in SVG units (a ring is 100 across) */
@@ -107,7 +112,7 @@
   --arc-glow-far-tint: 30%; /* the larger glow's colour: --led, this much of it, the rest white */
 }
 :where(:root[data-mode="light"]) {
-  --arc-led-strength: 100%;
+  --arc-led-strength: 100%; /* paper and chalk set their own --arc-led, so this only reaches a new light theme */
   --arc-well-drop: 6;
   --arc-well-edge-mix: 6%;
   --arc-well-edge-width: 0.6;

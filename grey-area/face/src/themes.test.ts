@@ -52,7 +52,7 @@ describe("the flat Tonalist themes", () => {
   test.each(flat)("%s sets the six base colours, the page and the control bar's, and no texture", (name) => {
     const css = sheets[name]!;
     for (const t of ["--shade-1", "--shade-2", "--shade-3", "--shade-4", "--shade-5", "--led", "--page-bg", "--page-fg"])
-      expect(css).toMatch(new RegExp(`${t}: #[0-9a-f]{6};`));
+      expect(css).toMatch(new RegExp(`${t}: (#[0-9a-f]{6}|hsl\\(\\d+(\\.\\d+)?,? \\d+(\\.\\d+)?%,? \\d+(\\.\\d+)?%\\));`)); // hex, or hsl() for quick tweaking
     for (const t of ["--background", "--foreground", "--primary", "--border", "--ring", "--popover"])
       expect(css).toMatch(new RegExp(`${t}: oklch\\(`));
     expect(css).not.toMatch(/--texture/);
