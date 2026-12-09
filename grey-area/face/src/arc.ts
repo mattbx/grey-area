@@ -48,6 +48,9 @@ let leds: SVGElement[] = [];
 let glows: SVGElement[][] = [[], []];
 let caps: SVGElement[] = [];
 let shown: number[] = [];
+/** the blurs' feGaussianBlur elements and their sizes, so draw() can nudge them (see repaintGlows) */
+let blurs: { el: SVGElement; sd: number }[] = [];
+let nudge = false;
 let restored = false;
 let push = "each";
 let fine: Fine = FINE_DEFAULT;
@@ -242,12 +245,26 @@ function glowFilters() {
   // the sizes are theme.css's --arc-near-blur and --arc-far-blur (a dark set and a light one)
   const blur = { near: cssNumber("--arc-near-blur", 2.2), far: cssNumber("--arc-far-blur", 4) };
   const defs = el("defs", {});
+  blurs = [];
   for (const [k, sd] of Object.entries(blur)) {
     const f = el("filter", { id: `arc-glow-${k}`, x: "-25%", y: "-25%", width: "150%", height: "150%" });
-    f.appendChild(el("feGaussianBlur", { stdDeviation: sd }));
+    const g = el("feGaussianBlur", { stdDeviation: sd });
+    f.appendChild(g);
     defs.appendChild(f);
+    blurs.push({ el: g, sd });
   }
   return defs;
+}
+
+/** after the glows change, make the browser redraw the blurred groups whole. A change to a
+ * copy inside a filtered group only repaints that copy's own small box, and a browser may
+ * fill that box from the blur it drew before (stale), which showed as smeared rectangles
+ * of old LEDs while a ring turned fast, until something redrew the whole arc. Changing the
+ * filter itself (by a thousandth of an SVG unit, which can't be seen) throws the old blur
+ * away. Costs one full blur per group per changed frame, as a fresh draw does anyway. */
+function repaintGlows() {
+  nudge = !nudge;
+  for (const b of blurs) b.el.setAttribute("stdDeviation", String(nudge ? b.sd + 0.001 : b.sd));
 }
 
 function build(n: number) {
@@ -342,6 +359,7 @@ function draw(s: ArcState) {
   wrap.hidden = false;
   if (s.rings !== rings || leds.length !== s.rings * 64) build(s.rings);
   const inten = s.intensity ?? 15;
+  let changed = false;
   for (let i = 0; i < leds.length; i++) {
     const v = Math.round(light(parseInt(s.levels[i], 16) || 0, inten) * 1000);
     if (v !== shown[i]) {
@@ -350,8 +368,10 @@ function draw(s: ArcState) {
       leds[i].style.setProperty("--l", l);
       glows[0][i].style.setProperty("--l", l);
       glows[1][i].style.setProperty("--l", l);
+      changed = true;
     }
   }
+  if (changed) repaintGlows();
 }
 
 // ---- start: only with face-server.py, which says whether it has an arc ----
