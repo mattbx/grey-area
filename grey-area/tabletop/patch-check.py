@@ -137,7 +137,7 @@ class Stand:
             for i in (0, 1):
                 x = np.concatenate(self.buf[i]) if self.buf[i] else np.zeros(1)
                 spec = np.abs(np.fft.rfft(x * np.hanning(len(x))))
-                hz.append(round(np.argmax(spec) * self.c.samplerate / len(x)))
+                hz.append(int(round(np.argmax(spec) * self.c.samplerate / len(x))))
         return rms, hz
 
 
@@ -194,7 +194,7 @@ for name in ("a-into-b", "b-into-a", "a-into-b-dry", "separate", "a-into-b"):
         d = [db(r, RMS) for r in rms]
         check("a-into-b: b's input is a's output, left and right in place",
               all(abs(x) < 0.01 for x in d) and abs(hz[0] - 440) <= 2 and abs(hz[1] - 660) <= 2,
-              "within 0.01 dB of 0.35355 on both, 440 and 660 Hz (+-2 Hz: FFT bins)", f"{[round(x, 4) for x in d]} dB, {hz} Hz")
+              "within 0.01 dB of 0.35355 on both, 440 and 660 Hz (+-2 Hz: FFT bins)", f"{[float(round(x, 4)) for x in d]} dB, {hz} Hz")
 
 # restart norns a: its crone wires itself to the Mac again, then apply (as m0-mac.sh and
 # grey-area/run do)
