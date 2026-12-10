@@ -640,7 +640,9 @@ printf -- "-- Grey Area boot (run-norns-mac.sh): no screen or input io, see grey
 # number, without which every script that sets a minimum refuses to start
 cp "$N/grey-area/version.txt" "$WE/version.txt"
 # for mac/bin/sudo, whose SLEEP and RESTART call this script back once HOME is the work dir
-export GA_RUN="$N/grey-area/phase0/run-norns-mac.sh" GA_WE="$WE" GA_USER_DIR="$U" GA_PREFIX="$P" NORNS_BUILD="$B"
+# (and for the extra norns' script, which a restart runs after this: GA_HOME too, or paths.sh would
+# take it from HOME, and start norns b in a fresh home inside this work dir)
+export GA_RUN="$N/grey-area/phase0/run-norns-mac.sh" GA_WE="$WE" GA_USER_DIR="$U" GA_PREFIX="$P" NORNS_BUILD="$B" GA_HOME="$GA_HOME"
 export HOME="$WE" FONTCONFIG_FILE="$P/etc/fonts/fonts.conf"
 # norns' Lua shells out to GNU find (-printf) and uniq (--all-repeated), which macOS's BSD
 # versions reject: put Homebrew's GNU findutils and coreutils first on PATH (brew install

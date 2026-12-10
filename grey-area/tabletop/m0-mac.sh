@@ -143,7 +143,13 @@ save_one() {
 
 stop_one() {
   n=$1; o=$((100 * n)); l=$(letter_of "$n"); W=$(home_of "$n")
-  [ -f "$W/pids" ] || pgrep -f "$W/we/norns/" > /dev/null 2>&1 || return 0
+  if [ ! -f "$W/pids" ] && ! pgrep -f "$W/we/norns/" > /dev/null 2>&1; then
+    # on JACK, but not from this home: started with another GA_HOME, so this can't stop it
+    if jack_lsp 2>/dev/null | grep -q "^$l-crone:output_1$"; then
+      say "norns $l is running, but not from $W (ps -axo command | grep norns/ shows where)"; return 1
+    fi
+    return 0
+  fi
   save_one "$n"
   [ -f "$W/pids" ] && kill $(cat "$W/pids") 2>/dev/null
   pkill -f "$W/we/norns/" 2>/dev/null

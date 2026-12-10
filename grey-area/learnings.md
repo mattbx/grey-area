@@ -7,6 +7,13 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
 
 ## Processes, start and stop
 
+- **When run-norns-mac.sh starts anything after `export HOME="$WE"`, make sure it gets the real
+  GA_HOME.** paths.sh takes GA_HOME from HOME when it isn't set, so a script run after that
+  line (or from the sudo stand-in, the face server's restart) finds `$WE/Library/GreyArea`
+  instead of `~/Library/GreyArea`. A restart started norns b in a fresh home there: its last
+  script was gone, and `grey-area/run b stop` looked in the real home and found nothing to stop.
+  GA_HOME is exported beside GA_WE now.
+
 - **When you check whether a process has ended on Linux, use `kill -0`, not ps's state.** A
   process whose main thread has returned shows as a zombie (Z) while its other threads still
   run; jackd does that while it closes its server. A restart that trusted Z started a new
