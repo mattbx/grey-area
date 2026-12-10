@@ -8,13 +8,24 @@
 #   m0-mac.sh start <n>                        norns n beside it (1, 2, 3 = b, c, d)
 #   m0-mac.sh dropouts <min> busy|idle         count xruns for <min> minutes with every norns
 #                                              running hello (busy: its tune on; idle: nothing)
-#   m0-mac.sh stop <n> | stopall               stop one extra norns, or all of them (a stays)
+#   m0-mac.sh stop <n> | stopall               stop one extra norns, or all of them (a stays),
+#                                              saving each one's state first, as grey-area/run stop
+#                                              does for norns a
+#   m0-mac.sh restart <n>                      the same stop, then start
+#   m0-mac.sh status [n]                       one line per extra norns: up, and its ports
+#   m0-mac.sh up                               the letters of the extra norns that are up
 #
-# Needs a build with the multi-instance patches (this branch): crone, matron and Crone.sc read
-# GA_JACK_PREFIX and the GA_*_PORT variables. Norns n gets its own home in
-# ~/Library/GreyArea/m0/<letter>/we, ports +100 n (REPL 5655, 5755, 5855) and JACK names with a
-# letter in front ("b-crone"). Its dust shares your code and audio folders with norns a. Each
-# extra norns plays to the Mac's output too, so you can hear them all.
+# grey-area/run b start|stop|restart|status is the same for norns b (n = 1).
+#
+# crone, matron and Crone.sc read GA_JACK_PREFIX and the GA_*_PORT variables (on main). Norns n
+# gets its own home in ~/Library/GreyArea/norns-<letter>/we (an older one in .../m0/<letter> is
+# moved there), ports +100 n (REPL 5655, 5755, 5855) and JACK names with a letter in front
+# ("b-crone"). Its dust shares your code and audio folders with norns a, so both see the same
+# scripts and tapes, but keeps its own data (psets, settings, its last script). Each extra norns
+# plays to the Mac's output too, so you can hear them all.
+#
+# They share norns a's JACK server, so they can't outlive it: grey-area/run stop and restart
+# save and stop them first, and restart brings back the ones that were up.
 #
 # Dropouts are counted by xrun-count, a tiny JACK client built here on first use: jackd doesn't
 # log every xrun unless started with -v.
@@ -31,9 +42,10 @@ R=$GA_HOME/m0
 HERE=$N/grey-area/tabletop
 mkdir -p "$R/bin"
 
-say() { printf '%s\n' "m0: $*"; }
+say() { printf '%s\n' "grey-area: $*"; }
 die() { say "$*" >&2; exit 1; }
 letter_of() { printf "\\$(printf '%03o' $((97 + $1)))"; }
+home_of() { printf '%s' "$GA_HOME/norns-$(letter_of "$1")"; }
 
 # the same PATH run-norns-mac.sh gives norns: GNU find and uniq first, jack_connect from the
 # prefix, Grey Area's sudo stand-in
@@ -66,7 +78,9 @@ EOF
 
 start_one() {
   n=$1; o=$((100 * n)); l=$(letter_of "$n")
-  W=$R/$l; WE=$W/we
+  W=$(home_of "$n"); WE=$W/we
+  # a home made before norns-<letter> existed: move it, data and all
+  if [ ! -e "$W" ] && [ -d "$R/$l/we" ]; then mv "$R/$l" "$W" && say "moved norns $l's home to $W"; fi
   if jack_lsp 2>/dev/null | grep -q "^$l-crone:output_1$"; then say "norns $l is already running"; return 0; fi
   # a pids file with no ports on JACK is a leftover (a start that died, or JACK restarted
   # under it): clear it away instead of calling it running
@@ -113,8 +127,30 @@ start_one() {
   fi
 }
 
+# what grey-area/run stop does for norns a (run-norns-mac.sh save_state): matron saves its
+# state only on SLEEP or RESTART, so ask it to, minus the shutdown
+save_one() {
+  n=$1; o=$((100 * n)); l=$(letter_of "$n"); W=$(home_of "$n")
+  pgrep -f "$W/we/norns/$B/matron/matron" > /dev/null 2>&1 || return 0
+  if python3 "$N/grey-area/mac/norns-lua.py" --url "ws://127.0.0.1:$((5555 + o))" --until "grey-area: state saved" --timeout 5 \
+      "pcall(require('core/hook').system_pre_shutdown) norns.state.clean_shutdown = true norns.state.save() pcall(cleanup) audio.level_dac(0) print('grey-area: state saved')" \
+      > /dev/null; then
+    say "saved norns $l's state"
+  else
+    say "couldn't save norns $l's state (matron didn't answer); stopping anyway"
+  fi
+}
+
 stop_one() {
-  n=$1; o=$((100 * n)); l=$(letter_of "$n"); W=$R/$l
+  n=$1; o=$((100 * n)); l=$(letter_of "$n"); W=$(home_of "$n")
+  if [ ! -f "$W/pids" ] && ! pgrep -f "$W/we/norns/" > /dev/null 2>&1; then
+    # on JACK, but not from this home: started with another GA_HOME, so this can't stop it
+    if jack_lsp 2>/dev/null | grep -q "^$l-crone:output_1$"; then
+      say "norns $l is running, but not from $W (ps -axo command | grep norns/ shows where)"; return 1
+    fi
+    return 0
+  fi
+  save_one "$n"
   [ -f "$W/pids" ] && kill $(cat "$W/pids") 2>/dev/null
   pkill -f "$W/we/norns/" 2>/dev/null
   pkill -f "sclang -i maiden -u $((57120 + o))" 2>/dev/null
@@ -125,6 +161,24 @@ stop_one() {
   pkill -9 -f "scsynth -u $((57110 + o))" 2>/dev/null
   rm -f "$W/pids"
   say "norns $l stopped"
+}
+
+up() {   # n of every extra norns on JACK, one a line
+  for n in 1 2 3; do
+    jack_lsp 2>/dev/null | grep -q "^$(letter_of "$n")-crone:output_1$" && printf '%s\n' "$n"
+  done
+  return 0
+}
+
+status_one() {
+  n=$1; o=$((100 * n)); l=$(letter_of "$n")
+  if jack_lsp 2>/dev/null | grep -q "^$l-crone:output_1$"; then
+    say "norns $l up: REPL ws://127.0.0.1:$((5555 + o)), face link ws://127.0.0.1:$((5558 + o)), home $(home_of "$n")"
+  elif pgrep -f "$(home_of "$n")/we/norns/" > /dev/null 2>&1; then
+    say "norns $l has processes running but isn't on JACK (m0-mac.sh stop $n clears them)"; return 1
+  else
+    say "norns $l off"
+  fi
 }
 
 running() {   # REPL ports of every norns that is up, a first
@@ -164,6 +218,9 @@ case "${1:-}" in
 start) preflight; start_one "${2:?1, 2 or 3}" ;;
 stop) stop_one "${2:?1, 2 or 3}" ;;
 stopall) for n in 1 2 3; do stop_one "$n"; done ;;
+restart) stop_one "${2:?1, 2 or 3}"; preflight; start_one "$2" ;;
+status) if [ -n "${2:-}" ]; then status_one "$2"; else for n in 1 2 3; do status_one "$n"; done; fi ;;
+up) up ;;
 dropouts) preflight; dropouts "${2:-10}" "${3:-busy}" ;;
 run)
   preflight

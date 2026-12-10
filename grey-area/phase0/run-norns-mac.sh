@@ -469,14 +469,43 @@ take_lock() {
   echo $$ > "$LOCK/pid"
   trap 'rm -rf "$LOCK"' EXIT
 }
+# the extra norns (grey-area/run b, grey-area/tabletop/m0-mac.sh) run on this copy's JACK server,
+# so they can't outlive it: stop and restart save and stop them first, and a restart (or a start
+# over a running copy) brings back the ones that were up, once norns a is up again. Only for the
+# default work dir, whose JACK server they join.
+EXTRAS="$N/grey-area/tabletop/m0-mac.sh"
+extra_letter() { printf "\\$(printf '%03o' $((97 + $1)))"; }   # 1 -> b, as m0-mac.sh names them
+extras_stop() {
+  [ "$WE_DEFAULT" = 1 ] || return 0
+  up=$(bash "$EXTRAS" up 2>/dev/null | tr '\n' ' ')
+  case "$CMD" in stop|stop-nosave) rm -f "$WE/extras-up" ;; *) [ -n "$up" ] && echo "$up" > "$WE/extras-up" ;; esac
+  for n in $up; do
+    if bash "$EXTRAS" stop "$n" > /dev/null 2>&1; then ui_ok "Stopped norns $(extra_letter "$n")"
+    else ui_warn "Couldn't stop norns $(extra_letter "$n") cleanly"; fi
+  done
+  return 0
+}
+extras_restart() {
+  [ "$WE_DEFAULT" = 1 ] && [ -f "$WE/extras-up" ] || return 0
+  up=$(cat "$WE/extras-up"); rm -f "$WE/extras-up"
+  for n in $up; do
+    l=$(extra_letter "$n")
+    if bash "$EXTRAS" start "$n" > /dev/null 2>&1; then ui_ok "norns $l" "back up"
+    else ui_fail "norns $l" "didn't come back (grey-area/run b start)"; fi
+  done
+}
+
 if [ "$CMD" = status ]; then
   if ! running_here; then
     ports_in_use "Not running here" || exit 3
     echo "Grey Area isn't running. Start it with: grey-area/run"
     exit 3
   fi
-  report
-  exit $?
+  report; st=$?
+  [ "$WE_DEFAULT" = 1 ] && for n in $(bash "$EXTRAS" up 2>/dev/null); do
+    ui_ok "norns $(extra_letter "$n")" "REPL ws://127.0.0.1:$((5555 + 100 * n)), face link ws://127.0.0.1:$((5558 + 100 * n))"
+  done
+  exit $st
 fi
 # setup.sh builds the page ahead of the first start. No lock: it touches only grey-area/face
 if [ "$CMD" = build-face ]; then
@@ -529,12 +558,12 @@ case "$CMD" in
     # already running: stop that copy first (saving its state), rather than start a second one
     if running; then
       ui_note "Grey Area is already running; stopping it first"
-      save_state; stop
+      extras_stop; save_state; stop
     fi ;;
-  stop) save_state; stop; exit 0 ;;
-  stop-nosave) stop; exit 0 ;;
-  restart) save_state; stop ;;
-  restart-nosave) stop ;;
+  stop) extras_stop; save_state; stop; exit 0 ;;
+  stop-nosave) extras_stop; stop; exit 0 ;;
+  restart) extras_stop; save_state; stop ;;
+  restart-nosave) extras_stop; stop ;;
   *) echo "run-norns-mac.sh: the command is start, stop, restart, status, logs, sweep, devices or midi" >&2; exit 1 ;;
 esac
 
@@ -611,7 +640,9 @@ printf -- "-- Grey Area boot (run-norns-mac.sh): no screen or input io, see grey
 # number, without which every script that sets a minimum refuses to start
 cp "$N/grey-area/version.txt" "$WE/version.txt"
 # for mac/bin/sudo, whose SLEEP and RESTART call this script back once HOME is the work dir
-export GA_RUN="$N/grey-area/phase0/run-norns-mac.sh" GA_WE="$WE" GA_USER_DIR="$U" GA_PREFIX="$P" NORNS_BUILD="$B"
+# (and for the extra norns' script, which a restart runs after this: GA_HOME too, or paths.sh would
+# take it from HOME, and start norns b in a fresh home inside this work dir)
+export GA_RUN="$N/grey-area/phase0/run-norns-mac.sh" GA_WE="$WE" GA_USER_DIR="$U" GA_PREFIX="$P" NORNS_BUILD="$B" GA_HOME="$GA_HOME"
 export HOME="$WE" FONTCONFIG_FILE="$P/etc/fonts/fonts.conf"
 # norns' Lua shells out to GNU find (-printf) and uniq (--all-repeated), which macOS's BSD
 # versions reject: put Homebrew's GNU findutils and coreutils first on PATH (brew install
@@ -841,5 +872,6 @@ fi
 ui_run "Starting Grey Area" /dev/null boot_wait
 echo
 # 1 when a part didn't come up, for scripts that start it
-report card
-exit $?
+report card; st=$?
+extras_restart
+exit $st

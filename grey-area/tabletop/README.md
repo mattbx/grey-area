@@ -7,16 +7,25 @@ patches are on main, all off by default, so a plain Grey Area is unchanged.
 On the Mac, with Grey Area running (norns a):
 
 ```
-grey-area/run extra start 1        # norns b beside it: REPL ws://127.0.0.1:5655, face link 5658
-open "http://127.0.0.1:5557/?matron=ws://127.0.0.1:5658"   # norns b's face, on a's face page
-grey-area/run extra stop 1         # or: extra stopall
+grey-area/run b start              # norns b beside it: REPL ws://127.0.0.1:5655, face link 5658
+open "http://127.0.0.1:5557/?matron=ws://127.0.0.1:5658&skin=shield&name=B"   # norns b's face
+grey-area/run b status             # b stop, b restart; extra start|stop <n> for c and d
 ```
 
-Norns n gets its own home in `~/Library/GreyArea/m0/<letter>/we`, every port moved up by
-100 n and a letter in front of its JACK names. It shares your code and audio folders with
-norns a, and plays to the Mac's output too, unless `GA_CRONE_NO_SYSTEM=1` keeps it off
-the system ports (a hub then wires it). The face page's bar buttons (restart, input,
-folders) still act on norns a.
+Norns n gets its own home in `~/Library/GreyArea/norns-<letter>/we` (an older one in
+`m0/<letter>` moves there on its next start), every port moved up by 100 n and a letter in
+front of its JACK names. It shares your code and audio folders with norns a, so both see the
+same scripts and tapes, but keeps its own `dust/data`: psets, settings and its last script.
+It plays to the Mac's output too, unless `GA_CRONE_NO_SYSTEM=1` keeps it off the system ports.
+The face page's bar buttons (restart, input, folders) still act on norns a.
+
+The extra norns run on norns a's JACK server, so they can't outlive it. `grey-area/run stop`
+saves each one's state and stops it before norns a; `grey-area/run restart` (and the bar's
+restart) does the same, then starts the ones that were up again once norns a is back.
+`grey-area/run b stop` saves b's state too, the way `grey-area/run stop` does for a.
+
+Tapes: both norns number new tapes by looking at the shared tape folder, so two recordings
+started in the same second could pick the same number. Start them a moment apart.
 
 ## What changed in norns (all default off: no env var, stock behaviour)
 
