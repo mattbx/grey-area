@@ -468,13 +468,14 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   light-set rule injected, Paper and Chalk took it and the dark themes did not. (Arc modes PR)
 
 - **When you change shapes inside an SVG group that has a `filter`, change the filter too.**
-  Each change repaints only the changed shape's own box, and the maintainer's browser filled
-  that box from the blur it had drawn before: while a ring turned fast, smeared rectangles of
+  Each change repaints only the changed shape's own box, and a terminal app's built-in browser
+  (where the maintainer had the page open) filled that box from the blur it had drawn before: while a ring turned fast, smeared rectangles of
   old LEDs showed until something redrew the whole arc (letting go of the drag). Opaque unlit
   LEDs had hidden most of it; see-through ones showed it. `arc.ts` now nudges each
   `feGaussianBlur`'s `stdDeviation` by 0.001 on every frame where an LED changed, which throws
   the old blur away. No cost in Chromium (median frame 38 ms vs 41 ms, software raster). Not
-  reproduced here: Chromium in the cloud repaints correctly. (Arc and theme tweaks PR)
+  reproduced in Chromium, which repaints correctly; kept as a cheap guard for embedded
+  browsers. (Arc and theme tweaks PR)
 
 ## Terminal (setup.sh, grey-area/run)
 
