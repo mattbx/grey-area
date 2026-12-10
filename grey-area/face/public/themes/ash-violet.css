@@ -5,12 +5,12 @@
    Not judged by eye yet. */
 :root {
   /* ---- the base ---- */
-  --shade-1: #474059; /* sunken: the recess round each norns key and knob */
+  --shade-1: hsl(257, 13%, 25%); /* sunken: the recess round each norns key and knob */
   --shade-2: #534e66; /* surface: device bodies */
-  --shade-3: #58546d; /* raised: jacks */
-  --shade-4: #605d75; /* hover: key and knob tops, arc ring middles */
-  --shade-5: #7a7b91; /* off: unlit grid keys and arc LEDs */
-  --led: #b6bece; /* text strong, lit */
+  --shade-3: hsl(250, 13%, 38%); /* raised: jacks */
+  --shade-4: hsl(248, 14%, 41%); /* hover: key and knob tops, arc ring middles */
+  --shade-5: hsl(248, 9%, 52%); /* off: unlit grid keys and arc LEDs */
+  --led: hsl(250, 39%, 75%); /* text strong, lit */
 
   /* ---- the page ---- */
   --page-bg: #4d4760;
@@ -24,15 +24,19 @@
   /* ---- flat: no outlines on the devices ---- */
   --norns-edge: var(--norns-body);
   --norns-rim: var(--norns-well);
-  --norns-bevel: var(--norns-cap);
+  --norns-bevel: color-mix(in oklab, var(--shade-1), black 10%);
+  --norns-cap-shade: var(--shade-4);
   --norns-glass-edge: var(--norns-glass);
   --grid-edge: var(--grid-body);
   --arc-edge: var(--arc-body);
+  --arc-cap: var(--shade-4);
   --arc-cap-edge: var(--arc-cap);
   --arc-cap-down-edge: var(--arc-cap-down);
-  --arc-cap-down: var(--shade-5);
+  --arc-cap-down: var(--shade-3);
+  --arc-well-drop: 7;
   --norns-jack: var(--shade-3);
-  --grid-key-down: rgba(255, 255, 255, 0.4);
+  --grid-key: var(--shade-4);
+  --grid-key-down: color-mix(in oklab, var(--led), white 40%);
 }
 
 /* ---- the control bar, menus, dialogs and toasts: Tonalist's shadcn export ---- */

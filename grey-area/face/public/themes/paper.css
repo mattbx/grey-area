@@ -7,7 +7,7 @@
 :root {
   /* ---- the base ---- */
   --shade-1: #dddcd9; /* sunken: the recess round each norns key and knob */
-  --shade-2: #f1f0ed; /* surface: device bodies */
+  --shade-2: hsl(30, 8%, 94%); /* surface: device bodies */
   --shade-3: #fdfcf9; /* raised: jacks */
   --shade-4: #f3f2ef; /* hover: key and knob tops, arc ring middles */
   --shade-5: #adaca8; /* unlit grid keys and arc LEDs: silver's #adadad, a touch warmer in paper */
@@ -25,8 +25,9 @@
   /* ---- flat: no outlines on the devices ---- */
   --norns-edge: var(--norns-body);
   --norns-rim: var(--norns-well);
-  --norns-bevel: var(--norns-cap);
   --norns-glass-edge: var(--norns-glass);
+  --norns-cap-shade: var(--shade-4);
+  --norns-bevel: color-mix(in oklab, var(--shade-5), white 50%);
   --grid-edge: var(--grid-body);
   --arc-edge: var(--arc-body);
   --arc-cap-edge: var(--arc-cap);
@@ -36,7 +37,7 @@
   --led-core: #fff; /* a lit arc LED: white, with the cool glow round it */
   --norns-jack: var(--shade-3);
   /* ---- light themes: LEDs ---- */
-  --norns-light: #24221a; /* the norns' cues on a light body: dark, since a white ring wouldn't show */
+  --norns-light: color-mix(in oklab, var(--shade-5), black 55%); /* the norns' cues on a light body: dark, since a white ring wouldn't show */
   --grid-key-down: rgba(0, 0, 0, 0.45);
 }
 

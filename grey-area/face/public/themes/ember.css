@@ -30,9 +30,12 @@
   --arc-edge: var(--arc-body);
   --arc-cap-edge: var(--arc-cap);
   --arc-cap-down-edge: var(--arc-cap-down);
-  --arc-cap-down: var(--shade-5);
+  --arc-cap: var(--shade-3);
+  --arc-well-drop: 4;
+  --arc-cap-down: var(--shade-4);
   --norns-jack: var(--shade-3);
-  --grid-key-down: rgba(255, 255, 255, 0.4);
+  --grid-key: var(--shade-4);
+  --grid-key-down: color-mix(in oklab, var(--led), white 40%);
 }
 
 /* ---- the control bar, menus, dialogs and toasts: Tonalist's shadcn export ---- */

@@ -10,7 +10,7 @@
   --shade-3: #312f34; /* raised: jacks */
   --shade-4: #38363b; /* hover: key and knob tops, arc ring middles */
   --shade-5: #555458; /* off: unlit grid keys and arc LEDs */
-  --led: #4885df; /* accent */
+  --led: #2079ff; /* accent */
 
   /* ---- the page ---- */
   --page-bg: #211f24;
@@ -24,13 +24,16 @@
   /* ---- flat: no outlines on the devices ---- */
   --norns-edge: var(--norns-body);
   --norns-rim: var(--norns-well);
-  --norns-bevel: var(--norns-cap);
+  --norns-cap: var(--shade-3);
+  --norns-bevel: color-mix(in oklab, var(--shade-1), black 12%);
   --norns-glass-edge: var(--norns-glass);
   --grid-edge: var(--grid-body);
   --arc-edge: var(--arc-body);
   --arc-cap-edge: var(--arc-cap);
+  --arc-cap: var(--shade-3);
+  --arc-well-drop: 5;
   --arc-cap-down-edge: var(--arc-cap-down);
-  --arc-cap-down: var(--shade-5);
+  --arc-cap-down: var(--shade-4);
   --norns-jack: var(--shade-3);
   --grid-key-down: rgba(255, 255, 255, 0.4);
 }

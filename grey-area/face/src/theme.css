@@ -69,8 +69,12 @@
      the glow sets at the end of this file). */
   --arc-well: hsl(from var(--arc-body) h s clamp(0, calc(l - var(--arc-well-drop)), 100));
   --arc-well-edge: color-mix(in oklab, var(--arc-body), white var(--arc-well-edge-mix)); /* a thin highlight round the well */
-  --arc-led: var(--shade-5); /* an unlit LED; lit ones mix towards --led. In a light theme, a step
-                                darker than the well, so it shows but doesn't push (see paper.css) */
+  /* an unlit LED; lit ones mix towards --led. The theme's off grey (--shade-5) at
+     --arc-led-strength opacity (in the sets at the end of this file). See-through, not mixed
+     with the well: over the plain well it looks the same, but a lit neighbour's glow shows
+     through it instead of being blocked by a dark bar. A light theme sets its own: a step
+     darker than the well (see paper.css). Grid keys keep the full --shade-5. */
+  --arc-led: color-mix(in srgb, var(--shade-5) var(--arc-led-strength), transparent);
   --arc-cap: var(--shade-4); /* the middle of a ring, its push key */
   --arc-cap-edge: var(--shade-5);
   --arc-cap-down: var(--shade-5);
@@ -92,29 +96,31 @@
    the split. :where() gives each set no specificity, so a theme file's own :root can still
    change any one of these for itself. */
 :where(:root) {
-  --arc-well-drop: 10; /* how much darker than the body the well is, in HSL lightness points */
-  --arc-well-edge-mix: 6%; /* the well's highlight edge: this much white mixed into the body */
-  --arc-well-edge-width: 0.6; /* ... and its width, in SVG units (a ring is 100 across) */
-  --arc-glow-from: 0.33; /* how lit an LED must be (0-1) before it glows at all; full at 1 */
-  --arc-rim-strength: 45%; /* the ring round a lit LED, at full light */
+  --arc-led-strength: 25%; /* unlit LEDs: the off grey at this opacity, so the well and any glow show through */
+  --arc-well-drop: 4; /* how much darker than the body the well is, in HSL lightness points */
+  --arc-well-edge-mix: 2%; /* the well's highlight edge: this much white mixed into the body */
+  --arc-well-edge-width: 0.8; /* ... and its width, in SVG units (a ring is 100 across) */
+  --arc-glow-from: 0.40; /* how lit an LED must be (0-1) before it glows at all; full at 1 */
+  --arc-rim-strength: 10%; /* the ring round a lit LED, at full light */
   --arc-rim-width: 0.4;
-  --arc-near-strength: 85%; /* the small glow */
-  --arc-near-spread: 1.1; /* how much it grows the LED before blurring: twice the spread */
-  --arc-near-blur: 2.2; /* its softness (blur radius, SVG units) */
-  --arc-far-strength: 40%; /* the larger glow */
-  --arc-far-spread: 5.6;
-  --arc-far-blur: 4;
+  --arc-near-strength: 70%; /* the small glow */
+  --arc-near-spread: 0.5; /* how much it grows the LED before blurring: twice the spread */
+  --arc-near-blur: 3; /* its softness (blur radius, SVG units) */
+  --arc-far-strength: 10%; /* the larger glow */
+  --arc-far-spread: 2.6;
+  --arc-far-blur: 2;
   --arc-glow-far-tint: 30%; /* the larger glow's colour: --led, this much of it, the rest white */
 }
 :where(:root[data-mode="light"]) {
-  --arc-well-drop: 10;
+  --arc-led-strength: 100%; /* paper and chalk set their own --arc-led, so this only reaches a new light theme */
+  --arc-well-drop: 6;
   --arc-well-edge-mix: 6%;
   --arc-well-edge-width: 0.6;
-  --arc-glow-from: 0.33;
+  --arc-glow-from: 0.30;
   --arc-rim-strength: 45%;
   --arc-rim-width: 0.4;
   --arc-near-strength: 85%;
-  --arc-near-spread: 1.1;
+  --arc-near-spread: 1;
   --arc-near-blur: 2.2;
   --arc-far-strength: 40%;
   --arc-far-spread: 5.6;

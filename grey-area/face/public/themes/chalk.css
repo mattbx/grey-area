@@ -25,8 +25,9 @@
   /* ---- flat: no outlines on the devices ---- */
   --norns-edge: var(--norns-body);
   --norns-rim: var(--norns-well);
-  --norns-bevel: var(--norns-cap);
   --norns-glass-edge: var(--norns-glass);
+  --norns-cap-shade: var(--shade-4);
+  --norns-bevel: color-mix(in oklab, var(--shade-5), white 50%);
   --grid-edge: var(--grid-body);
   --arc-edge: var(--arc-body);
   --arc-cap-edge: var(--arc-cap);

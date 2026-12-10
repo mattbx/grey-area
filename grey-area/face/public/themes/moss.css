@@ -7,8 +7,8 @@
   /* ---- the base ---- */
   --shade-1: #0b0b0d; /* sunken: the recess round each norns key and knob */
   --shade-2: #1a1a1c; /* surface: device bodies */
-  --shade-3: #45484b; /* raised: jacks */
-  --shade-4: #4c5054; /* hover: key and knob tops, arc ring middles */
+  --shade-3: hsl(210, 4%, 12%); /* raised: jacks */
+  --shade-4: hsl(210, 5%, 22%); /* hover: key and knob tops, arc ring middles */
   --shade-5: #383a3e; /* off: unlit grid keys and arc LEDs */
   --led: #60a368; /* accent */
 
@@ -24,13 +24,16 @@
   /* ---- flat: no outlines on the devices ---- */
   --norns-edge: var(--norns-body);
   --norns-rim: var(--norns-well);
+  --norns-cap: var(--shade-4);
   --norns-bevel: var(--norns-cap);
   --norns-glass-edge: var(--norns-glass);
   --grid-edge: var(--grid-body);
   --arc-edge: var(--arc-body);
   --arc-cap-edge: var(--arc-cap);
   --arc-cap-down-edge: var(--arc-cap-down);
-  --arc-cap-down: var(--shade-5);
+  --arc-cap: var(--shade-3);
+  --arc-cap-down: var(--shade-4);
+  --arc-well-drop: 4;
   --norns-jack: var(--shade-3);
   --grid-key-down: rgba(255, 255, 255, 0.4);
 }
