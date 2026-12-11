@@ -18,6 +18,7 @@
 // size and shows the state (src/bar/). The size, push and fine control picked last are
 // remembered in this browser.
 
+import { ownerBadge } from "./owner-badge";
 import { ALT_GAIN, FINE_DEFAULT, WheelAccel, fineGain, gain, isFine, type Fine } from "./wheel-accel";
 import { wheelReadout } from "./wheel-readout";
 import { listenForEnding } from "./run-ending";
@@ -39,6 +40,8 @@ const R_WELL = 44.3; // the dark ring the LEDs sit in, as on a real arc
 const NS = "http://www.w3.org/2000/svg";
 
 const wrap = document.getElementById("arc-wrap") as HTMLElement;
+/** whose it is, while two norns run */
+const badge = ownerBadge(wrap, "arc");
 const svg = document.getElementById("arc") as unknown as SVGSVGElement;
 
 let rings = 0;
@@ -329,6 +332,9 @@ interface ArcState {
   intensity?: number;
   claimed?: boolean;
   levels?: string;
+  /** whose it is, a or b, and whether norns b runs (owner-badge.ts) */
+  owner?: string;
+  b?: boolean;
 }
 
 // for the control bar (src/bar/): the latest state with the push mode and fine control, and the setters
@@ -350,6 +356,7 @@ export type { ArcState };
 
 function draw(s: ArcState) {
   latest = s;
+  badge(s.owner, s.b);
   tell();
   if (!s.size || !s.rings || !s.levels) {
     wrap.hidden = true;
