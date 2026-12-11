@@ -57,9 +57,16 @@ and the face page's virtual grid and arc (grey-area/face/src/grid.ts, arc.ts):
   POST /api/arc/enc?n=&d=     turns encoder n (0-based) by d ticks (1024 to a turn); sent to
                               matron in steps of at most ARC_MAX_STEP ticks
   POST /api/arc/key?n=&z=     encoder n's push key down (z=1) or up (z=0)
+  POST /api/assign?kind=&to=  shows the grid or arc (kind) of norns a or b (to) and sends it
+                              the keys and turns; kept in <work dir>/settings/devices.json
+
+Each norns gets its own grid and arc, with its own LEDs: two scripts never draw over each
+other. The streams carry the owner's LEDs, plus "owner" (a or b) and "b" (whether norns b is
+running).
 
 Each is a serialosc device (serialosc_device.py) that answers /serialosc/list on UDP
-127.0.0.1:12012, where matron asks besides serialosc's own 12002 (platform/monome_shim.c),
+127.0.0.1:12012 (12112 for norns b), where matron asks besides serialosc's own 12002
+(platform/monome_shim.c, GA_DEVICES_PORT),
 so matron opens them like devices reached through serialosc and has no code of its own for
 them. Each is listed only while it is on; turning it off makes matron remove it within half
 a second.
@@ -150,7 +157,10 @@ def wav_rate(path):
 
 # ---- the virtual grid and arc ----
 
-VIRTUAL_PORT = 12012  # where matron asks for Grey Area's own devices
+# where each norns' matron asks for Grey Area's own devices: norns a on 12012, norns b (started
+# with GA_DEVICES_PORT=12112, grey-area/tabletop/m0-mac.sh) on 12112
+VIRTUAL_PORTS = {"a": 12012, "b": 12112}
+VIRTUAL_PORT = VIRTUAL_PORTS["a"]
 VIRTUAL_ID = "virtual"  # matron shows them as "monome 128 virtual", "monome arc 4 virtual"
 GRID_SIZES = {64: (8, 8), 128: (16, 8), 256: (16, 16)}
 ARC_SIZES = (2, 4)  # encoders
@@ -158,17 +168,23 @@ ARC_SIZES = (2, 4)  # encoders
 # from the page goes to matron as several messages of at most this many ticks
 ARC_MAX_STEP = 8
 FRAME_S = 1 / 60  # LED updates to the page at most this often
+SEEN_S = 2.0  # a norns that asked for devices this recently is running (matron asks twice a second)
 
 
 class Virtual:
-    """The virtual grid or arc: a serialosc device while it is on, and the pages watching it."""
+    """The virtual grid or arc: while it is on, one serialosc device per norns, each with its
+    own LEDs, so two scripts never draw over each other. The page shows the owner's device and
+    sends keys and turns to it only, like one cable moved between two norns; the other norns'
+    script keeps its device and its lights, so nothing has to reconnect on a switch."""
 
-    def __init__(self, kind, available):
+    def __init__(self, kind, available, owner="a"):
         self.kind = kind  # "grid" or "arc"
         self.available = available
         self.lock = threading.Lock()
         self.size = 0  # 0 off; 64 / 128 / 256 for a grid, 2 / 4 for an arc
-        self.dev = None
+        self.devs = {}  # norns letter -> Device, while on
+        self.owner = owner if owner in VIRTUAL_PORTS else "a"
+        self.seen = None  # set by Virtuals: letter -> whether that norns is running
         self.watchers = []  # one queue per open event stream
         self.dirty = threading.Event()
         if available:
@@ -178,25 +194,44 @@ class Virtual:
         return GRID_SIZES if self.kind == "grid" else ARC_SIZES
 
     def current(self):
+        """the owner's device, or None while off"""
         with self.lock:
-            return self.dev
+            return self.devs.get(self.owner)
+
+    def listed(self, norns):
+        """the device norns is shown (its own), or None while off"""
+        with self.lock:
+            return self.devs.get(norns)
+
+    def all(self):
+        with self.lock:
+            return list(self.devs.values())
+
+    def make(self, size):
+        if self.kind == "grid":
+            cols, rows = GRID_SIZES[size]
+            return Device(VIRTUAL_ID, f"monome {size}", cols, rows, on_led=self.dirty.set)
+        return Device(VIRTUAL_ID, f"monome arc {size}", 0, 0, rings=size, on_led=self.dirty.set)
 
     def set_size(self, size):
         with self.lock:
             if size == self.size:
                 return
-            old, self.dev, self.size = self.dev, None, size
-            # a new device (and port) per size, so matron sees the old one go and the new one
+            old, self.size = list(self.devs.values()), size
+            # new devices (and ports) per size, so matron sees the old one go and the new one
             # arrive rather than a device changing size under a script
-            if size and self.kind == "grid":
-                cols, rows = GRID_SIZES[size]
-                self.dev = Device(VIRTUAL_ID, f"monome {size}", cols, rows, on_led=self.dirty.set)
-            elif size:
-                self.dev = Device(VIRTUAL_ID, f"monome arc {size}", 0, 0, rings=size, on_led=self.dirty.set)
-        if old is not None:
-            old.close()
+            self.devs = {n: self.make(size) for n in VIRTUAL_PORTS} if size else {}
+        for d in old:
+            d.close()
         name = ("monome " if self.kind == "grid" else "monome arc ") + str(size)
         sys.stderr.write(f"face-server: virtual {self.kind} {name if size else 'off'}\n")
+        self.dirty.set()
+
+    def assign(self, owner):
+        """show norns <owner>'s device on the page and send it the keys and turns"""
+        with self.lock:
+            self.owner = owner
+        sys.stderr.write(f"face-server: virtual {self.kind} on norns {owner}\n")
         self.dirty.set()
 
     def key(self, x, y, z):
@@ -231,16 +266,19 @@ class Virtual:
 
     def state(self):
         with self.lock:
-            dev, size = self.dev, self.size
+            dev, size, owner = self.devs.get(self.owner), self.size, self.owner
+        # "owner" says whose device this is; "b" whether norns b is running, so a page can
+        # offer the switch only when there is something to switch to
+        two = {"owner": owner, "b": bool(self.seen and self.seen("b"))}
         if dev is None:
-            return {"size": 0}
+            return {"size": 0, **two}
         cols, rows, intensity, levels = dev.snapshot()
         hexes = "".join("0123456789abcdef"[v] for v in levels)
         if self.kind == "arc":
             return {"size": size, "rings": dev.rings, "intensity": intensity, "claimed": dev.claimed,
-                    "levels": hexes}
+                    "levels": hexes, **two}
         return {"size": size, "cols": cols, "rows": rows, "intensity": intensity, "claimed": dev.claimed,
-                "levels": hexes}
+                "levels": hexes, **two}
 
     def push(self):
         """send the state to every page watching, at most 60 times a second"""
@@ -267,45 +305,89 @@ class Virtual:
                 self.watchers.remove(q)
 
 
+def owners_file():
+    """where the owners are kept across restarts: <work dir>/settings/devices.json, when the
+    run script started this server"""
+    we = os.environ.get("GA_WE")
+    return os.path.join(we, "settings", "devices.json") if we else None
+
+
 class Virtuals:
-    """The grid and the arc, listed together on 12012 (one /serialosc/device each while on)."""
+    """The grid and the arc, listed to norns a on 12012 and to norns b on 12112 (one
+    /serialosc/device each while on, each norns its own)."""
 
     def __init__(self):
-        self.list_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            self.list_sock.bind(("127.0.0.1", VIRTUAL_PORT))
-            available = True
-        except OSError as e:
-            sys.stderr.write(f"face-server: no virtual grid or arc, port {VIRTUAL_PORT} is taken ({e})\n")
-            available = False
+        self.socks = {}
+        for n, port in VIRTUAL_PORTS.items():
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                sock.bind(("127.0.0.1", port))
+                self.socks[n] = sock
+            except OSError as e:
+                sys.stderr.write(f"face-server: no virtual grid or arc for norns {n}, port {port} is taken ({e})\n")
+        available = "a" in self.socks
         self.available = available
-        self.grid = Virtual("grid", available)
-        self.arc = Virtual("arc", available)
+        self.last_list = {}  # norns letter -> when it last asked for devices
+        owners = self.load()
+        self.grid = Virtual("grid", available, owners.get("grid", "a"))
+        self.arc = Virtual("arc", available, owners.get("arc", "a"))
+        for v in (self.grid, self.arc):
+            v.seen = self.seen
         if available:
             threading.Thread(target=self.serve, daemon=True).start()
 
     def get(self, kind):
         return self.grid if kind == "grid" else self.arc
 
-    def serve(self):
-        """answer the list with what is on, and the devices' own messages"""
-        while True:
-            pairs = [(v, v.current()) for v in (self.grid, self.arc)]
-            devs = [(v, d) for v, d in pairs if d is not None]
+    def seen(self, norns):
+        return time.monotonic() - self.last_list.get(norns, -1e9) < SEEN_S
+
+    def load(self):
+        try:
+            with open(owners_file()) as f:
+                return {k: v for k, v in json.load(f).items() if v in VIRTUAL_PORTS}
+        except (TypeError, OSError, ValueError, AttributeError):
+            return {}
+
+    def assign(self, kind, owner):
+        self.get(kind).assign(owner)
+        path = owners_file()
+        if path:
             try:
-                ready, _, _ = select.select([self.list_sock] + [d.sock for _, d in devs], [], [], 0.25)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as f:
+                    json.dump({"grid": self.grid.owner, "arc": self.arc.owner}, f)
+            except OSError as e:
+                sys.stderr.write(f"face-server: couldn't keep the {kind}'s owner ({e})\n")
+
+    def serve(self):
+        """answer each norns' list with its own devices, and the devices' own messages"""
+        socks = {s: n for n, s in self.socks.items()}
+        while True:
+            devs = [(v, d) for v in (self.grid, self.arc) for d in v.all()]
+            try:
+                ready, _, _ = select.select(list(socks) + [d.sock for _, d in devs], [], [], 0.25)
             except (OSError, ValueError):
                 continue  # a device was closed under us by set_size
-            if self.list_sock in ready:
-                data, _ = self.list_sock.recvfrom(2048)
+            for sock in ready:
+                n = socks.get(sock)
+                if n is None:
+                    continue
+                data, _ = sock.recvfrom(2048)
                 addr, args = parse(data)
                 if addr == "/serialosc/list" and len(args) == 2:
-                    for v, d in devs:
-                        if d is not v.current():
+                    was = self.seen(n)
+                    self.last_list[n] = time.monotonic()
+                    if not was:
+                        for v in (self.grid, self.arc):
+                            v.dirty.set()  # norns n came up: pages can offer the switch
+                    for v in (self.grid, self.arc):
+                        d = v.listed(n)
+                        if d is None:
                             continue
                         try:
-                            self.list_sock.sendto(osc_msg("/serialosc/device", d.id, d.type, d.dev_port),
-                                                  (str(args[0]), int(args[1])))
+                            sock.sendto(osc_msg("/serialosc/device", d.id, d.type, d.dev_port),
+                                        (str(args[0]), int(args[1])))
                         except (OSError, ValueError):
                             pass
             for v, d in devs:
@@ -449,6 +531,14 @@ class Handler(SimpleHTTPRequestHandler):
                 with open(os.path.join(folder, "mic"), "w") as f:
                     f.write("on\n" if on == "1" else "off\n")
             return self.restart_grey_area(drop_mic=url.path == "/api/mic")
+        if url.path == "/api/assign":
+            if not self.has_virtual():
+                return self.reply(503, {"error": f"no virtual grid or arc (port {VIRTUAL_PORT} is taken)"})
+            kind, to = q.get("kind", [""])[0], q.get("to", [""])[0]
+            if kind not in ("grid", "arc") or to not in VIRTUAL_PORTS:
+                return self.reply(400, {"error": "kind is grid or arc, to is a or b"})
+            self.virtual.assign(kind, to)
+            return self.reply(200, {"kind": kind, "to": to})
         if url.path in ("/api/grid", "/api/grid/key", "/api/arc", "/api/arc/enc", "/api/arc/key"):
             if not self.has_virtual():
                 return self.reply(503, {"error": f"no virtual grid or arc (port {VIRTUAL_PORT} is taken)"})

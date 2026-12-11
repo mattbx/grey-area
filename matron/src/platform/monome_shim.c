@@ -139,7 +139,10 @@ int ga_serialosc_list(ga_serialosc_device_t *out, int max, bool with_serialosc) 
         }
         lo_server_add_method(srv, "/serialosc/device", "ssi", on_device, &ctx);
         server_addr = lo_address_new("127.0.0.1", SERIALOSC_PORT);
-        ga_addr = lo_address_new("127.0.0.1", GA_DEVICES_PORT);
+        // Grey Area: a second norns asks for its own virtual devices on its own port
+        // (GA_DEVICES_PORT=12112 for norns b), unset = 12012
+        const char *ga_port = getenv("GA_DEVICES_PORT");
+        ga_addr = lo_address_new("127.0.0.1", ga_port != NULL && *ga_port != '\0' ? ga_port : GA_DEVICES_PORT);
     }
     ctx.out = out;
     ctx.max = max;
