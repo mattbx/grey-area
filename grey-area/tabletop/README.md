@@ -58,14 +58,19 @@ The Mac's input (mic or interface) reaches norns a only, in every patch. With b 
 wired as usual whatever the patch. `patch.sh` changes only wires between crone, b-crone and
 the Mac's first two ports, so ga-input and norns c and d keep theirs. crone wires itself to
 the Mac each time it starts, so `grey-area/run b` (start, stop, restart) makes the patch's
-wires again afterwards, and `grey-area/run restart` gets that through starting b. A switch is
-a bare connect or disconnect, so it can click. `a-into-b-dry` wants b's monitor down: b
+wires again afterwards, and `grey-area/run restart` gets that through starting b. A switch
+while both run fades (`patch-fade.py`): a JACK wire is all or nothing, so both norns' outputs
+dip to silence (crone's output level glides 50 ms down), the wires change in the quiet, and the
+levels glide back to what they were, about a tenth of a second in all. matron's settings aren't
+touched. `GA_PATCH_FADE_MS=0 grey-area/run patch <name>` switches bare, which can click. The
+page switches through `POST /api/patch?name=`, the same way. `a-into-b-dry` wants b's monitor down: b
 passes a on dry as well, one block (2.7 ms) late, and the two comb. Norns c and d play to the
 Mac's output, unless `GA_CRONE_NO_SYSTEM=1` keeps them off the system ports.
 
 `patch-check.py` checks the wires and that sound follows them, against stand-ins for crone on
-a dummy JACK server (no norns build needed); `--break` makes apply do nothing, and the checks
-fail.
+a dummy JACK server (no norns build needed), and that the fade leaves no step: a bare switch
+steps by 0.5, a faded one by no more than the level's own glide (0.0014). `--break` makes apply
+do nothing, and the checks fail.
 
 The extra norns run on norns a's JACK server, so they can't outlive it. `grey-area/run stop`
 saves each one's state and stops it before norns a; `grey-area/run restart` (and the bar's
