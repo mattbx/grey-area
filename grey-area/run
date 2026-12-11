@@ -13,22 +13,33 @@
 #   grey-area/run b start      norns b beside this one, its own home and REPL ws://127.0.0.1:5655
 #                              (b stop, b restart, b status). stop and restart stop it too,
 #                              saving its state; restart brings it back
+#   grey-area/run arc b         show norns b's virtual arc on the page and send it the turns
+#                              (arc a, grid a, grid b the same); each norns has its own
 #   grey-area/run extra start <n>   another norns beside this one (1, 2, 3 = b, c, d; extra stop
 #                              <n>, extra stopall): several norns at once, grey-area/tabletop
 #
-# Everything but setup, b and extra is grey-area/phase0/run-norns-mac.sh, which still works as it always
+# Everything but setup, b, grid, arc and extra is grey-area/phase0/run-norns-mac.sh, which still works as it always
 # has (run-norns-mac.sh "" restart is grey-area/run restart); its header lists the settings
 # (GA_HOME, GA_MIC, GA_INPUT, GA_AUDIO...).
 here=$(cd "$(dirname "$0")" && pwd)
 case "${1:-}" in
   setup) shift; exec bash "$here/mac/setup.sh" "$@" ;;
   extra) shift; exec bash "$here/tabletop/m0-mac.sh" "$@" ;;
+  grid|arc)
+     case "${2:-}" in
+       a|b) curl -fsS -X POST -H 'X-Grey-Area: 1' \
+              "http://127.0.0.1:${GA_FACE_PORT:-5557}/api/assign?kind=$1&to=$2" > /dev/null \
+              && echo "grey-area: the page's $1 is norns $2's" \
+              || { echo "grey-area/run $1: is Grey Area running? (grey-area/run)" >&2; exit 1; }
+          exit ;;
+       *) echo "grey-area/run $1: a or b" >&2; exit 2 ;;
+     esac ;;
   b) shift
      case "${1:-}" in
        start|stop|restart|status) exec bash "$here/tabletop/m0-mac.sh" "$1" 1 ;;
        *) echo "grey-area/run b: start, stop, restart or status" >&2; exit 2 ;;
      esac ;;
-  -h|--help|help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help|help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   ""|start|stop|restart|status|logs|sweep|devices|midi) ;;
   *) echo "grey-area/run: no command \"$1\" (grey-area/run help lists them)" >&2; exit 2 ;;
 esac

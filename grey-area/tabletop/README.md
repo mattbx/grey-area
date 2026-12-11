@@ -19,6 +19,20 @@ same scripts and tapes, but keeps its own `dust/data`: psets, settings and its l
 It plays to the Mac's output too, unless `GA_CRONE_NO_SYSTEM=1` keeps it off the system ports.
 The face page's bar buttons (restart, input, folders) still act on norns a.
 
+Each norns has its own virtual grid and arc, with its own lights, so two scripts never draw
+over each other. The page shows one of each, norns a's to start with, and sends keys and turns
+to that one only. Move one over like a cable, and it stays moved across restarts:
+
+```
+grey-area/run arc b                # the page's arc is norns b's
+grey-area/run grid a               # the grid stays on norns a
+```
+
+Norns b's matron asks for its devices on 12112 (`GA_DEVICES_PORT`, set by `m0-mac.sh`), norns
+a's on 12012. Norns c and d get none. The other norns' script keeps drawing to its own grid or
+arc out of sight, so its lights are there the moment you switch back. `devices-check.py` checks
+this against the face server with two stand-ins for matron.
+
 The extra norns run on norns a's JACK server, so they can't outlive it. `grey-area/run stop`
 saves each one's state and stops it before norns a; `grey-area/run restart` (and the bar's
 restart) does the same, then starts the ones that were up again once norns a is back.
@@ -36,6 +50,7 @@ started in the same second could pick the same number. Start them a moment apart
 | `GA_MATRON_PORT` | crone, Crone.sc | where crone and sclang send to matron (stock 8888) |
 | `GA_SC_SERVER_PORT` | Crone.sc | scsynth's UDP port (stock 57110) |
 | `GA_CRONE_NO_SYSTEM=1` | crone | don't wire crone to the system inputs and outputs (a hub will) |
+| `GA_DEVICES_PORT` | matron | where it asks for Grey Area's virtual grid and arc (stock 12012) |
 
 matron's existing flags (`-l -e -c -o`) cover its own ports. One fix was needed: matron
 sent to sclang on a hardcoded 57120 instead of its `-e` port (`matron/src/osc.c`).
@@ -51,6 +66,7 @@ Crone.sc then wires the second engine into the *first* norns by literal name.
 - `m0-test.py` - A plays, B loops it: null, cable and unplug phases, then click lag.
 - `m0-checks.py` - the review's checks: no direct path, ports, cross-talk, latency, load.
 - `m0-restart.py` - restart A while B passes a sine; B must not change by one sample.
+- `devices-check.py` - each norns its own virtual grid and arc, one shown on the page.
 
 ```
 R=/tmp/m0

@@ -106,6 +106,7 @@ start_one() {
     export HOME=$WE FONTCONFIG_FILE=$P/etc/fonts/fonts.conf
     export GA_JACK_PREFIX="$l-" GA_CRONE_PORT=$((9999 + o)) GA_MATRON_PORT=$((8888 + o))
     export GA_SC_SERVER_PORT=$((57110 + o)) GA_FACE_URL=ws://127.0.0.1:$((5558 + o))
+    export GA_DEVICES_PORT=$((12012 + o))   # its own virtual grid and arc (face-server.py)
     cd "$WE" || exit 1
     "$WE/norns/$B/crone/crone" > "$WE/logs/crone.log" 2>&1 < /dev/null &
     echo $! >> "$W/pids"
