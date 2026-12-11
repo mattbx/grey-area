@@ -14,13 +14,14 @@
 // colours. A skin can bring its own SVG instead (`art`). Swap skins with
 // ?skin=name (a folder in skins/).
 
-import { forPageUI } from "./keys";
-import { W, H, parseFrame, render, hexToLinear } from "./light";
+import { ENCMAP, forPageUI, hold, keyFor } from "./keys";
+import { W, H, MODE, parseFrame, render, hexToLinear, type Frame } from "./light";
 import { statusLine } from "./live-text";
 import { keyLight, knobLight, knobTurned, screenSpill } from "./face-lights";
 import { listenForEnding, onEnding, type Ending } from "./run-ending";
 import { drawNorns, type NornsArtSpec, type RectSpec } from "./norns-art";
 import { nornsTexture } from "./textures";
+import { FADE_MS, TV_OFF_MS, fadeFrame, seeded, shownLevels, tvOffFrame } from "./tv-off";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
@@ -35,15 +36,6 @@ const DEG_PER_DETENT = 15; // only for the marker on the knob
 // a rounded line, 5 wide by 15 tall, in the LED colour (--norns-light)
 const MARKER_W = 5;
 const MARKER_H = 15;
-
-/** keyboard: keys 1 2 3 hold K1-K3; each pair turns an encoder left / right. Exported for
- * the controls help (src/bar/controls-help.tsx), so they always match. */
-export const KEYMAP: Record<string, number> = { Digit1: 1, Digit2: 2, Digit3: 3 };
-export const ENCMAP: Record<string, [number, number]> = {
-  KeyQ: [1, -1], KeyW: [1, 1],
-  KeyA: [2, -1], KeyS: [2, 1],
-  KeyZ: [3, -1], KeyX: [3, 1],
-};
 
 const link = document.getElementById("link") as HTMLElement;
 const linkText = statusLine(
@@ -69,12 +61,8 @@ const held: Record<number, Set<string>> = { 1: new Set(), 2: new Set(), 3: new S
 const keyEls: Record<number, SVGElement> = {};
 
 function press(n: number, source: string, down: boolean) {
-  const set = held[n];
-  const was = set.size > 0;
-  if (down) set.add(source);
-  else set.delete(source);
-  const now = set.size > 0;
-  if (now !== was) {
+  if (hold(held[n], source, down)) {
+    const now = held[n].size > 0;
     send(`k ${n} ${now ? 1 : 0}`);
     keyEls[n]?.classList.toggle("down", now);
   }
@@ -164,6 +152,32 @@ export function screenGlass(): GlassMargin {
   return glass;
 }
 
+/** the norns' art and where the screen sits on it, in the skin's units, for a screenshot or
+ * recording of the whole device (null until the skin has loaded, or if it has no art) */
+export interface DeviceArt {
+  svg: SVGSVGElement;
+  viewBox: [number, number, number, number];
+  screen: { x: number; y: number; w: number; h: number };
+}
+let art: DeviceArt | null = null;
+export function deviceArt(): DeviceArt | null {
+  return art;
+}
+
+/** each frame the screen draws, as the canvas's own RGBA (128 x 64 x 4), for the control bar's
+ * recording. Only drawn frames: a still screen sends none, so a listener holds the last one. */
+type FrameListener = (rgba: Uint8ClampedArray) => void;
+const frameListeners = new Set<FrameListener>();
+let lastPixels: Uint8ClampedArray | null = null;
+export function onScreenFrame(fn: FrameListener): () => void {
+  frameListeners.add(fn);
+  return () => frameListeners.delete(fn);
+}
+/** what the screen shows now (null before the first frame); the listener's array is reused */
+export function screenPixels(): Uint8ClampedArray | null {
+  return lastPixels;
+}
+
 async function loadSkin(): Promise<Face> {
   const base = `skins/${SKIN}/`;
   const skin: Skin = await (await fetch(base + "skin.json")).json();
@@ -183,6 +197,8 @@ async function loadSkin(): Promise<Face> {
     artBox.appendChild(drawNorns(parts, skin.controls, skin.viewBox, nornsTexture()));
   }
   device.appendChild(artBox);
+  const artSvg = artBox.querySelector("svg");
+  if (artSvg) art = { svg: artSvg, viewBox: skin.viewBox, screen: skin.screen };
 
   // the screen's light round the glass: a layer between the art and the screen canvas
   const s = skin.screen;
@@ -331,10 +347,12 @@ function wireEncoder(el: SVGElement, n: number) {
 window.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (forPageUI(e)) return; // typed into a menu, the panel or a field (keys.ts)
-  const k = KEYMAP[e.code];
+  const k = keyFor(e.code);
   if (k) {
+    // also keeps Space from scrolling the page or pressing a focused button (Enter still does)
     e.preventDefault();
-    if (!e.repeat) press(k, "kbd", true);
+    // each key is its own source, so Space and 1 both down keep K1 held until both are up
+    if (!e.repeat) press(k, e.code, true);
     return;
   }
   const enc = ENCMAP[e.code];
@@ -344,8 +362,12 @@ window.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("keyup", (e) => {
-  const k = KEYMAP[e.code];
-  if (k) press(k, "kbd", false);
+  const k = keyFor(e.code);
+  if (!k) return;
+  // a button presses itself on Space's key up, so the up needs stopping too, while Space was
+  // holding K1 (it wasn't if it went down in a menu or a field)
+  if (held[k].has(e.code)) e.preventDefault();
+  press(k, e.code, false);
 });
 // a key held while the window loses focus would otherwise stay down in matron
 window.addEventListener("blur", releaseAll);
@@ -386,6 +408,7 @@ function showDown() {
 onEnding((why) => {
   ending = why;
   clearTimeout(restartTimer);
+  if (why === "stop") switchOff();
   if (why === "restart") {
     restartTimer = window.setTimeout(() => {
       ending = "";
@@ -409,7 +432,45 @@ async function watchRun() {
   listenForEnding(new EventSource("/api/run/events"));
 }
 
+// ---- switching off ----------------------------------------------------
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let onScreen: Face | null = null;
+/** the last frame matron sent, which the switch-off starts from */
+let lastFrame: Frame | null = null;
+/** the switch-off's animation frame while it plays: matron's own frames are ignored meanwhile */
+let offRaf = 0;
+let switchingOff = false;
+
+/** the screen goes off like an old TV (tv-off.ts), or fades under reduced motion. Page only:
+ * the run script is already stopping Grey Area, so this never holds it up. */
+function switchOff() {
+  const face = onScreen;
+  if (!face || !lastFrame || switchingOff) return;
+  switchingOff = true;
+  const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
+  const img = ctx.createImageData(W, H);
+  const from = shownLevels(lastFrame);
+  // drawn with the last frame's panel settings, so the greys match what was showing
+  const f: Frame = { ...lastFrame, on: true, mode: MODE.NORMAL, pixels: new Uint8Array(W * H) };
+  const fade = reducedMotion.matches;
+  const length = fade ? FADE_MS : TV_OFF_MS;
+  const rand = seeded(Date.now());
+  const start = performance.now();
+  const step = () => {
+    const t = performance.now() - start;
+    if (fade) fadeFrame(t, from, f.pixels);
+    else tvOffFrame(t, from, rand, f.pixels);
+    render(f, face.tint, img.data, GLOW_);
+    ctx.putImageData(img, 0, 0);
+    face.spill(img.data);
+    offRaf = t < length ? requestAnimationFrame(step) : 0;
+  };
+  offRaf = requestAnimationFrame(step);
+}
+
 function connect(face: Face) {
+  onScreen = face;
   const ctx = face.canvas.getContext("2d") as CanvasRenderingContext2D;
   const img = ctx.createImageData(W, H);
   if (!retrying) setStatus("Connecting", "wait");
@@ -419,6 +480,9 @@ function connect(face: Face) {
   ws.onopen = () => {
     retrying = false;
     ending = "";
+    // back on: matron's frames draw again, over whatever the switch-off left
+    cancelAnimationFrame(offRaf);
+    switchingOff = false;
     clearTimeout(restartTimer);
     setStatus("Connected", "ok");
     // a key that was down when the link dropped never got its key up
@@ -430,10 +494,14 @@ function connect(face: Face) {
     if (!(ev.data instanceof ArrayBuffer)) return;
     const f = parseFrame(ev.data);
     if (!f) return;
+    lastFrame = f;
+    if (switchingOff) return;
     render(f, face.tint, img.data, GLOW_);
     ctx.putImageData(img, 0, 0);
     face.spill(img.data);
     frames++;
+    lastPixels = img.data;
+    for (const fn of frameListeners) fn(img.data);
   };
   ws.onclose = () => {
     // keys held here are gone with the link: clear our side, and send their

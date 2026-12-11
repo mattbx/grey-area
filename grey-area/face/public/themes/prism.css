@@ -1,0 +1,72 @@
+/* Prism - the Tonalist preset of that name, as a flat theme: colours only, no texture,
+   no outlines on the devices. Neutral black, saturated violet, grey for the second line.
+   A dark theme: an unlit key or LED is the Off step, and a lit one goes to the accent (or the strongest text).
+   Made from Tonalist's roles (README, "Themes from Tonalist"), then written out as plain values.
+   Not judged by eye yet. */
+:root {
+  /* ---- the base ---- */
+  --shade-1: #0e0e0e; /* sunken: the recess round each norns key and knob */
+  --shade-2: #1f1f1f; /* surface: device bodies */
+  --shade-3: #2a2a2a; /* raised: jacks */
+  --shade-4: #313131; /* hover: key and knob tops, arc ring middles */
+  --shade-5: #4e4e4e; /* off: unlit grid keys and arc LEDs */
+  --led: #a47bfc; /* accent */
+
+  /* ---- the page ---- */
+  --page-bg: #141414;
+  --page-fg: #afafaf;
+  --page-alert: #e66e68;
+  --logo-tile: #2a2a2a;
+  --logo-mark: #d1d1d1;
+  --link-error: #e66e68;
+  --link-off: #a0a0a0;
+
+  /* ---- flat: no outlines on the devices ---- */
+  --norns-edge: var(--norns-body);
+  --norns-rim: var(--norns-well);
+  --norns-bevel: var(--norns-cap);
+  --norns-glass-edge: var(--norns-glass);
+  --grid-edge: var(--grid-body);
+  --arc-edge: var(--arc-body);
+  --arc-cap-edge: var(--arc-cap);
+  --arc-cap-down-edge: var(--arc-cap-down);
+  --arc-cap-down: var(--shade-5);
+  --norns-jack: var(--shade-3);
+  --grid-key-down: rgba(255, 255, 255, 0.4);
+}
+
+/* ---- the control bar, menus, dialogs and toasts: Tonalist's shadcn export ---- */
+:root,
+.dark {
+  --background: oklch(0.1913 0.0000 0.00);
+  --foreground: oklch(0.7540 0.0000 0.00);
+  --card: oklch(0.2393 0.0000 0.00);
+  --card-foreground: oklch(0.7540 0.0000 0.00);
+  --popover: oklch(0.2850 0.0000 0.00);
+  --popover-foreground: oklch(0.7540 0.0000 0.00);
+  --primary: oklch(0.6804 0.1852 295.74);
+  --primary-foreground: oklch(0.1913 0.0000 0.00);
+  --secondary: oklch(0.2604 0.0713 296.51);
+  --secondary-foreground: oklch(0.6804 0.1852 295.74);
+  --muted: oklch(0.2603 0.0000 0.00);
+  --muted-foreground: oklch(0.7058 0.0000 0.00);
+  --accent: oklch(0.3132 0.0000 0.00);
+  --accent-foreground: oklch(0.8607 0.0000 0.00);
+  --destructive: oklch(0.6793 0.1504 24.76);
+  --border: oklch(0.3368 0.0000 0.00);
+  --input: oklch(0.3867 0.0000 0.00);
+  --ring: oklch(0.8607 0.0000 0.00); /* text strong (white or black if that is too faint), not the accent: drawn at 50%, it needs 3:1 on the page (accessibility review, item 7) */
+  --chart-1: oklch(0.7607 0.1383 295.74);
+  --chart-2: oklch(0.6593 0.1861 295.91);
+  --chart-3: oklch(0.5601 0.1846 296.13);
+  --chart-4: oklch(0.4606 0.1852 296.01);
+  --chart-5: oklch(0.3604 0.1853 296.23);
+  --sidebar: oklch(0.1638 0.0000 0.00);
+  --sidebar-foreground: oklch(0.7540 0.0000 0.00);
+  --sidebar-primary: oklch(0.6804 0.1852 295.74);
+  --sidebar-primary-foreground: oklch(0.1913 0.0000 0.00);
+  --sidebar-accent: oklch(0.3132 0.0000 0.00);
+  --sidebar-accent-foreground: oklch(0.8607 0.0000 0.00);
+  --sidebar-border: oklch(0.3368 0.0000 0.00);
+  --sidebar-ring: oklch(0.8607 0.0000 0.00);
+}

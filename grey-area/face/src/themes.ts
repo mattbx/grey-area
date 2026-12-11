@@ -15,6 +15,24 @@
 // --screen-pixel, which waits for the next reload.
 
 export const DEFAULT_THEME = "black";
+
+/** The themes the control bar's Theme menu offers: black (src/theme.css), then each file in
+ * public/themes/ (themes.test.ts keeps this list and the folder the same). A theme in the
+ * folder that isn't listed still loads with ?theme=name. `group` splits the menu: our own
+ * (black, silver) and the flat ones made from Tonalist presets. */
+export const THEMES: { name: string; label: string; group: "grey-area" | "tonalist" }[] = [
+  { name: "black", label: "Black", group: "grey-area" },
+  { name: "silver", label: "Silver", group: "grey-area" },
+  { name: "ash-violet", label: "Ash violet", group: "tonalist" },
+  { name: "warm-grey", label: "Warm grey", group: "tonalist" },
+  { name: "ember", label: "Ember", group: "tonalist" },
+  { name: "night-blue", label: "Night blue", group: "tonalist" },
+  { name: "prism", label: "Prism", group: "tonalist" },
+  { name: "amber-fm", label: "Amber FM", group: "tonalist" },
+  { name: "moss", label: "Moss", group: "tonalist" },
+  { name: "paper", label: "Paper", group: "tonalist" },
+  { name: "chalk", label: "Chalk", group: "tonalist" },
+];
 const KEY = "ga-theme";
 /** a theme's name is its file's name: lower case letters, digits and dashes, starting with
  * a letter or digit */
@@ -96,4 +114,20 @@ export async function loadTheme(): Promise<string> {
     document.head.appendChild(link);
   });
   return root.dataset.theme;
+}
+
+/** the theme in use now (black if none loaded) */
+export function currentTheme(): string {
+  return document.documentElement.dataset.theme || DEFAULT_THEME;
+}
+
+/** switches theme: reloads the page with ?theme=name, which picks it and remembers it (black
+ * forgets it). A reload rather than a swap, because the screen's colour, the textures and
+ * the norns drawing are read once as the page starts. The page reconnects to matron and
+ * norns carries on. */
+export function chooseTheme(name: string) {
+  if (name === currentTheme()) return;
+  const url = new URL(location.href);
+  url.searchParams.set("theme", name);
+  location.replace(url);
 }

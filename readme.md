@@ -48,7 +48,7 @@ The keyboard shortcuts show on the page with `?`.
 
 | | mouse or trackpad | keyboard |
 | --- | --- | --- |
-| K1-K3 | click and hold; shift-click latches a key, so you can hold two | hold `1` `2` `3` |
+| K1-K3 | click and hold; shift-click latches a key, so you can hold two | hold `1` `2` `3`; `Space` is K1 too |
 | E1-E3 | scroll over a knob, or drag it | `Q`/`W`, `A`/`S`, `Z`/`X` |
 | virtual grid | click a key; shift-click latches it | |
 | virtual arc | scroll or drag a ring; Option and scroll for fine turns; click the middle to push | |
