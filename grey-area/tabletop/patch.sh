@@ -14,8 +14,9 @@
 #
 # With norns b off, norns a is wired as stock crone wires it, whatever the patch. crone wires
 # itself to the Mac each time it starts, so grey-area/run (start, stop, restart) and
-# grey-area/run b run apply afterwards. A switch is a bare connect and disconnect, so it can
-# click.
+# grey-area/run b run apply afterwards. Switching while both norns run fades:
+# both norns' outputs dip to silence for about a tenth of a second while the wires change
+# (patch-fade.py), so it doesn't click. GA_PATCH_FADE_MS=0 switches bare, which can click.
 #
 # Only wires between crone, b-crone and the Mac's first two inputs and outputs (the ones crone
 # picks) change. Anything else (ga-input, norns c and d) is left alone. The patch is kept in
@@ -104,12 +105,18 @@ show() {
 case "${1:-}" in
   "") show ;;
   apply) apply ;;
-  -h|--help|help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
   *)
     case " $PATCHES " in *" $1 "*) ;; *) say "no patch \"$1\": $PATCHES" >&2; exit 2 ;; esac
     mkdir -p "$(dirname "$GA_PATCH_FILE")"
     echo "$1" > "$GA_PATCH_FILE"
-    apply
+    read_graph
+    if has_port crone:output_1 && has_port b-crone:output_1 && [ "${GA_PATCH_FADE_MS:-60}" != 0 ]; then
+      export GA_PATCH_FILE
+      python3 "$(dirname "$0")/patch-fade.py" bash "$0" apply
+    else
+      apply
+    fi
     show
     [ "$1" = a-into-b-dry ] && say "turn norns b's monitor down, or a is heard twice and combs"
     exit 0 ;;

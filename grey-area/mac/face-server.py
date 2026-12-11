@@ -60,6 +60,8 @@ and the face page's virtual grid and arc (grey-area/face/src/grid.ts, arc.ts):
   POST /api/arc/enc?n=&d=     turns encoder n (0-based) by d ticks (1024 to a turn); sent to
                               matron in steps of at most ARC_MAX_STEP ticks
   POST /api/arc/key?n=&z=     encoder n's push key down (z=1) or up (z=0)
+  POST /api/patch?name=       switches the audio patch between norns a and b (separate,
+                              a-into-b, b-into-a, a-into-b-dry), faded, as grey-area/run patch
   POST /api/assign?kind=&to=  shows the grid or arc (kind) of norns a or b (to) and sends it
                               the keys and turns; kept in <work dir>/settings/devices.json
 
@@ -528,6 +530,21 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(404, {"error": "no such call"})
         return super().do_GET()
 
+    def set_patch(self, name):
+        """switch the audio patch between norns a and b, with its fade (tabletop/patch.sh)"""
+        if name not in PATCHES:
+            return self.reply(400, {"error": "name is " + ", ".join(PATCHES)})
+        if not os.environ.get("GA_WE"):
+            return self.reply(503, {"error": "not started by the run script"})
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tabletop", "patch.sh")
+        try:
+            # patch.sh finds the settings and JACK's tools from GA_WE and the rest, as run left them
+            subprocess.run(["bash", script, name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=15)
+        except subprocess.TimeoutExpired:
+            return self.reply(504, {"error": "the patch took too long", "patch": current_patch()})
+        return self.reply(200, {"patch": current_patch()})
+
     def do_POST(self):
         url = urlparse(self.path)
         if not self.api_allowed():
@@ -561,6 +578,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(400, {"error": "kind is grid or arc, to is a or b"})
             self.virtual.assign(kind, to)
             return self.reply(200, {"kind": kind, "to": to})
+        if url.path == "/api/patch":
+            return self.set_patch(q.get("name", [""])[0])
         if url.path in ("/api/grid", "/api/grid/key", "/api/arc", "/api/arc/enc", "/api/arc/key"):
             if not self.has_virtual():
                 return self.reply(503, {"error": f"no virtual grid or arc (port {VIRTUAL_PORT} is taken)"})
