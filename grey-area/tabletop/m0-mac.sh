@@ -24,6 +24,9 @@
 # scripts and tapes, but keeps its own data (psets, settings, its last script). Each extra norns
 # plays to the Mac's output too, so you can hear them all.
 #
+# Norns b's sound follows the audio patch (grey-area/run patch, patch.sh): by default each norns
+# plays to the Mac, and the Mac's input reaches norns a only.
+#
 # They share norns a's JACK server, so they can't outlive it: grey-area/run stop and restart
 # save and stop them first, and restart brings back the ones that were up.
 #
@@ -214,11 +217,18 @@ dropouts() {
   if [ "$mode" = busy ]; then for p in $ports; do lua "$p" "key(3, 1)"; done; fi
 }
 
+# the audio patch between norns a and b (patch.sh): b's crone wires itself to the Mac when it
+# starts, and with b gone norns a goes back to the Mac's output, so make the patch's wires again
+patch_apply() {
+  [ "$1" = 1 ] || return 0
+  GA_PATCH_FILE="$GA_WE/settings/patch" bash "$HERE/patch.sh" apply
+}
+
 case "${1:-}" in
-start) preflight; start_one "${2:?1, 2 or 3}" ;;
-stop) stop_one "${2:?1, 2 or 3}" ;;
-stopall) for n in 1 2 3; do stop_one "$n"; done ;;
-restart) stop_one "${2:?1, 2 or 3}"; preflight; start_one "$2" ;;
+start) preflight; start_one "${2:?1, 2 or 3}" && patch_apply "$2" ;;
+stop) stop_one "${2:?1, 2 or 3}" && patch_apply "$2" ;;
+stopall) for n in 1 2 3; do stop_one "$n"; done; patch_apply 1 ;;
+restart) stop_one "${2:?1, 2 or 3}"; preflight; start_one "$2" && patch_apply "$2" ;;
 status) if [ -n "${2:-}" ]; then status_one "$2"; else for n in 1 2 3; do status_one "$n"; done; fi ;;
 up) up ;;
 dropouts) preflight; dropouts "${2:-10}" "${3:-busy}" ;;

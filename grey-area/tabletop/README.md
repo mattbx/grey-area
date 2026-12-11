@@ -16,8 +16,35 @@ Norns n gets its own home in `~/Library/GreyArea/norns-<letter>/we` (an older on
 `m0/<letter>` moves there on its next start), every port moved up by 100 n and a letter in
 front of its JACK names. It shares your code and audio folders with norns a, so both see the
 same scripts and tapes, but keeps its own `dust/data`: psets, settings and its last script.
-It plays to the Mac's output too, unless `GA_CRONE_NO_SYSTEM=1` keeps it off the system ports.
 The face page's bar buttons (restart, input, folders) still act on norns a.
+
+Norns b's sound follows the audio patch, kept across restarts in norns a's settings:
+
+```
+grey-area/run patch                # the patch and its wires
+grey-area/run patch a-into-b       # a plays into b, only b heard: b as a's insert effect
+grey-area/run patch separate       # back to the default
+```
+
+| Patch | Wires | You hear |
+| --- | --- | --- |
+| `separate` (default) | each norns to the Mac's output | both, nothing crossing |
+| `a-into-b` | a's output to b's input, only b to the Mac | a through b |
+| `b-into-a` | the mirror | b through a |
+| `a-into-b-dry` | a to b and to the Mac, b to the Mac | dry a and wet b |
+
+The Mac's input (mic or interface) reaches norns a only, in every patch. With b off, a is
+wired as usual whatever the patch. `patch.sh` changes only wires between crone, b-crone and
+the Mac's first two ports, so ga-input and norns c and d keep theirs. crone wires itself to
+the Mac each time it starts, so `grey-area/run b` (start, stop, restart) makes the patch's
+wires again afterwards, and `grey-area/run restart` gets that through starting b. A switch is
+a bare connect or disconnect, so it can click. `a-into-b-dry` wants b's monitor down: b
+passes a on dry as well, one block (2.7 ms) late, and the two comb. Norns c and d play to the
+Mac's output, unless `GA_CRONE_NO_SYSTEM=1` keeps them off the system ports.
+
+`patch-check.py` checks the wires and that sound follows them, against stand-ins for crone on
+a dummy JACK server (no norns build needed); `--break` makes apply do nothing, and the checks
+fail.
 
 The extra norns run on norns a's JACK server, so they can't outlive it. `grey-area/run stop`
 saves each one's state and stops it before norns a; `grey-area/run restart` (and the bar's
@@ -51,6 +78,8 @@ Crone.sc then wires the second engine into the *first* norns by literal name.
 - `m0-test.py` - A plays, B loops it: null, cable and unplug phases, then click lag.
 - `m0-checks.py` - the review's checks: no direct path, ports, cross-talk, latency, load.
 - `m0-restart.py` - restart A while B passes a sine; B must not change by one sample.
+- `patch.sh` - the audio patch between norns a and b (`grey-area/run patch`); `patch-check.py`
+  checks it against crone stand-ins on a dummy JACK server.
 
 ```
 R=/tmp/m0
