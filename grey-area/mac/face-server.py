@@ -13,8 +13,11 @@ small API under /api/ for the page (grey-area/face/src/):
                               "grid", "arc", "restart", "mic" ("on" or "off" for this run,
                               null when there is no Mac audio to change), "device" (the
                               device GA_JACK_DEVICE names, which the input uses instead of
-                              Sound settings' input; null when it isn't set) and "maiden" (its
-                              URL, or null when it isn't built)
+                              Sound settings' input; null when it isn't set), "maiden" (its
+                              URL, or null when it isn't built) and "b" (whether norns b is
+                              running: its matron asked for devices on 12112 in the last 2 s)
+                              and "patch" (the audio patch between a and b, as
+                              grey-area/run patch set it; null without the run script)
   GET  /api/status            {"audio": "stopped", "at": "HH:MM:SS"} once JACK has stopped on
                               its own (grey-area/mac/jack-watch.sh writes the status file),
                               else {"audio": "on"}; the page shows a banner from it (status.ts)
@@ -305,6 +308,23 @@ class Virtual:
                 self.watchers.remove(q)
 
 
+PATCHES = ("separate", "a-into-b", "b-into-a", "a-into-b-dry")
+
+
+def current_patch():
+    """the audio patch between norns a and b (tabletop/patch.sh keeps it in <work dir>/settings/
+    patch), or None when the run script didn't start this server"""
+    we = os.environ.get("GA_WE")
+    if not we:
+        return None
+    try:
+        with open(os.path.join(we, "settings", "patch")) as f:
+            p = f.read().strip()
+    except OSError:
+        p = ""
+    return p if p in PATCHES else "separate"
+
+
 def owners_file():
     """where the owners are kept across restarts: <work dir>/settings/devices.json, when the
     run script started this server"""
@@ -500,7 +520,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(200, {"audio": True, "open": sys.platform == "darwin",
                                         "grid": self.has_virtual(), "arc": self.has_virtual(),
                                         "restart": restart, "mic": mic, "device": device,
-                                        "maiden": os.environ.get("GA_FACE_MAIDEN") or None})
+                                        "maiden": os.environ.get("GA_FACE_MAIDEN") or None,
+                                        "b": bool(self.virtual and self.virtual.seen("b")),
+                                        "patch": current_patch()})
             if url.path == "/api/status":
                 return self.reply(200, self.audio_status())
             return self.reply(404, {"error": "no such call"})

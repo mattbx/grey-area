@@ -62,7 +62,7 @@ export function keyLight(g: SVGElement, r: number) {
   base(g, r, "key");
 }
 
-interface Knob {
+export interface Knob {
   g: SVGElement;
   trail: SVGElement;
   act: number;
@@ -72,11 +72,13 @@ interface Knob {
   dir: number;
   angle: number;
 }
-const knobs: Record<number, Knob> = {};
+/** every knob on the page (one norns face, or two), for the fade */
+const knobs = new Set<Knob>();
 let raf = 0;
 
-/** a knob's ring and trail; call before the mark is added, so the mark stays on top */
-export function knobLight(g: SVGElement, r: number, n: number) {
+/** a knob's ring and trail; call before the mark is added, so the mark stays on top. Returns
+ * the knob, for knobTurned; forgetKnob when its face is taken off the page */
+export function knobLight(g: SVGElement, r: number): Knob {
   base(g, r, "enc");
   const trail = el("g", { class: "trail" });
   const R = r * RING_R;
@@ -90,7 +92,13 @@ export function knobLight(g: SVGElement, r: number, n: number) {
     trail.appendChild(seg);
   }
   g.appendChild(trail);
-  knobs[n] = { g, trail, act: 0, peak: 0, last: 0, dir: 1, angle: 0 };
+  const k = { g, trail, act: 0, peak: 0, last: 0, dir: 1, angle: 0 };
+  knobs.add(k);
+  return k;
+}
+
+export function forgetKnob(k: Knob) {
+  knobs.delete(k);
 }
 
 function show(k: Knob) {
@@ -102,7 +110,7 @@ function show(k: Knob) {
 function tick(now: number) {
   raf = 0;
   let live = false;
-  for (const k of Object.values(knobs)) {
+  for (const k of knobs) {
     if (k.act <= 0) continue;
     const idle = now - k.last;
     if (reduced.matches) {
@@ -119,8 +127,7 @@ function tick(now: number) {
 }
 
 /** a knob turned d detents and its mark is now at angle degrees */
-export function knobTurned(n: number, d: number, angle: number) {
-  const k = knobs[n];
+export function knobTurned(k: Knob | undefined, d: number, angle: number) {
   if (!k || d === 0) return;
   k.dir = d > 0 ? 1 : -1;
   k.angle = angle;

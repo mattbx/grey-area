@@ -103,3 +103,13 @@ export function cleanOrder(saved: unknown): DeviceId[] {
   for (const id of DEVICES) if (!out.includes(id)) out.push(id);
   return out;
 }
+
+/** Two norns faces side by side in the norns block (face.ts, when norns b is on): each face's
+ * natural width w and shape (height / width), with gap px between them at natural size. The
+ * block is laid out like any device, from its own width and shape; gapPct is the gap as a
+ * percentage of the block's width, so it scales with the block. */
+export type Pair = { w: number; ratio: number; gapPct: number };
+export function pairBox(w: number, ratio: number, gap: number): Pair {
+  const total = 2 * w + gap;
+  return { w: total, ratio: (w * ratio) / total, gapPct: (gap / total) * 100 };
+}

@@ -12,7 +12,9 @@ page's side is the arc's event stream and the API's POSTs.
 
 Answers worked out beforehand: each norns is listed one arc on its own port; the stream shows
 the owner's LEDs (a's ring 0 at 15 in hex "f", b's at 3, "3"); a turn reaches only the owner;
-the owner survives a restart of the server, through <work dir>/settings/devices.json.
+the owner survives a restart of the server, through <work dir>/settings/devices.json. /api/info
+says whether b runs and which audio patch <work dir>/settings/patch holds ("separate" when it
+holds none, or a name that isn't a patch).
 """
 import json
 import os
@@ -63,6 +65,15 @@ def post(path):
         return urllib.request.urlopen(req, timeout=2).status
     except urllib.error.HTTPError as e:
         return e.code
+
+
+def info():
+    """/api/info, as the face page asks for it (face.ts follows "b" and "patch" from it)"""
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}/api/info", headers={"X-Grey-Area": "1"})
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=2).read())
+    except (OSError, ValueError):
+        return {}
 
 
 def stream_state(kind="arc"):
@@ -155,6 +166,24 @@ check("the page shows a's arc (owner a), and knows norns b is running",
       state and state.get("levels", "")[:64] == "f" * 64 and state.get("owner") == "a" and state.get("b") is True,
       'ring 0 all "f", owner "a", b true',
       state and {"ring 0": state.get("levels", "")[:64], "owner": state.get("owner"), "b": state.get("b")})
+
+b.ask()  # and again (reading the stream can take longer than the 2 s a norns counts as running)
+i = info()
+check("the page's info knows norns b is running too (the page shows two faces)", i.get("b") is True,
+      "b true", i.get("b"))
+
+patch_file = os.path.join(WE, "settings", "patch")
+os.makedirs(os.path.dirname(patch_file), exist_ok=True)
+seen = []
+for kept in ("b-into-a\n", "nonsense\n", None):
+    if kept is None:
+        os.remove(patch_file)
+    else:
+        with open(patch_file, "w") as f:
+            f.write(kept)
+    seen.append(info().get("patch"))
+check("the page's info says the audio patch (grey-area/run patch keeps it in settings/patch)",
+      seen == ["b-into-a", "separate", "separate"], '"b-into-a", then "separate" for a bad name and none', seen)
 
 post("/api/arc/enc?n=0&d=5")
 ha, hb = a.listen(), b.listen()
