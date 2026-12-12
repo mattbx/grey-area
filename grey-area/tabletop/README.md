@@ -8,9 +8,15 @@ On the Mac, with Grey Area running (norns a):
 
 ```
 grey-area/run b start              # norns b beside it: REPL ws://127.0.0.1:5655, face link 5658
-open "http://127.0.0.1:5557/?matron=ws://127.0.0.1:5658&skin=shield&name=B"   # norns b's face
 grey-area/run b status             # b stop, b restart; extra start|stop <n> for c and d
 ```
+
+While norns b runs, the face page shows both, as two shields side by side, A on the left (it
+asks the face server every 2 s; b gone for 20 s brings the one norns back). Click a face to
+give it the keyboard; the pointer plays whichever face it is on. An arrow between them shows
+the audio patch, and a letter in the grid's and arc's top-left corner says whose they are (click
+it to move one over). A page opened with `?matron=` or `?skin=` shows that one face only, for
+example norns b's alone: `http://127.0.0.1:5557/?matron=ws://127.0.0.1:5658&skin=shield&name=B`.
 
 Norns n gets its own home in `~/Library/GreyArea/norns-<letter>/we` (an older one in
 `m0/<letter>` moves there on its next start), every port moved up by 100 n and a letter in
@@ -20,7 +26,8 @@ The face page's bar buttons (restart, input, folders) still act on norns a.
 
 Each norns has its own virtual grid and arc, with its own lights, so two scripts never draw
 over each other. The page shows one of each, norns a's to start with, and sends keys and turns
-to that one only. Move one over like a cable, and it stays moved across restarts:
+to that one only. Move one over like a cable (here, or the letter on the page), and it stays
+moved across restarts:
 
 ```
 grey-area/run arc b                # the page's arc is norns b's

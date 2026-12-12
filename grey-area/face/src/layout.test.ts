@@ -3,7 +3,7 @@
 // 760 x 380 (0.5), the arc 4 760 x 190 (0.25). The area is a 1440 x 900 window less the
 // page's margins: 16 px each side, 70 px at the top for the logo and the bar, 16 at the bottom.
 import { describe, expect, it } from "vitest";
-import { cleanOrder, fit, fitColumn, moveTo, type Box } from "./layout";
+import { cleanOrder, fit, fitColumn, moveTo, pairBox, type Box } from "./layout";
 
 const NORNS: Box = { id: "norns", w: 760, ratio: 0.65 };
 const GRID: Box = { id: "grid", w: 760, ratio: 0.5 };
@@ -107,5 +107,26 @@ describe("cleanOrder", () => {
   it("falls back to norns, grid, arc for anything that isn't a list", () => {
     expect(cleanOrder(null)).toEqual(["norns", "grid", "arc"]);
     expect(cleanOrder("arc")).toEqual(["norns", "grid", "arc"]);
+  });
+});
+
+describe("pairBox", () => {
+  it("puts two shields side by side with a gap that scales with them", () => {
+    // the shield skin: 394 px wide, 816.5 x 793.7 units, so 383.0 px high
+    const p = pairBox(394, 793.7 / 816.5, 24);
+    // 394 + 24 + 394 = 812 wide, still 383.0 high
+    expect(p.w).toBe(812);
+    expect(p.ratio * p.w).toBeCloseTo((394 * 793.7) / 816.5, 9);
+    expect(p.ratio).toBeCloseTo(382.998 / 812, 6);
+    // 24 / 812 = 2.9557 %
+    expect(p.gapPct).toBeCloseTo(2.95567, 4);
+  });
+
+  it("fits the pair, the grid and the arc like any three devices", () => {
+    const pair = pairBox(394, 793.7 / 816.5, 24);
+    const f = fit([{ id: "norns", w: pair.w, ratio: pair.ratio }, GRID, ARC], WIDE, OPTS);
+    // split: (1408 - 16) / (812 + 760) = 0.8855; column: (814 - 32) / (383 + 380 + 190) = 0.8206
+    expect(f.mode).toBe("split");
+    expect(f.scale).toBeCloseTo(1392 / 1572, 9);
   });
 });

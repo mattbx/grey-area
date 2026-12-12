@@ -18,6 +18,15 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 .dragging-device, .dragging-device * { cursor: grabbing !important; }
 #device { user-select: none; -webkit-user-select: none; touch-action: none; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* two norns (face.ts): A and B side by side in the norns block, as shields; the gap (set from
+   the pair's width) and everything here scale with the block */
+#device.two { display: flex; container-type: inline-size; }
+#device.two .face { position: relative; flex: 1 1 0; min-width: 0; border-radius: 4.07% / 4.18%; }
+/* the face the keyboard plays (a click on a face picks it) */
+#device.two .face.focused { outline: 0.25cqw solid color-mix(in srgb, var(--ring) 50%, transparent); outline-offset: 0.4cqw; }
+/* the audio patch between them (grey-area/run patch): an arrow in the gap */
+#device .patch { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  color: var(--muted-foreground); font: 2.8cqw/1 ui-monospace, "SF Mono", Menlo, monospace; pointer-events: none; }
 /* the norns, drawn from skin.json (norns-art.ts): each part in its theme colour */
 .norns-art .body { fill: var(--norns-body); stroke: var(--norns-edge); }
 .norns-art .jack { fill: var(--norns-jack); }
@@ -95,3 +104,12 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 #arc.nokey .cap { cursor: inherit; pointer-events: none; }
 #audio-alert { max-width: 640px; padding: 8px 14px; border: 1px solid var(--page-alert); border-radius: 6px;
   color: var(--page-alert); text-align: center; }
+/* whose grid or arc it is while two norns run (owner-badge.ts): a letter in the frame's
+   top-left corner, as big as the grab spot in the top-right (--grab, devices.ts) */
+#devices:not([data-placed]) .dev { position: relative; }
+.owner { position: absolute; top: 0; left: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+  width: var(--grab, 18px); height: var(--grab, 18px); padding: 0; border: 0; border-radius: 4px; background: none;
+  color: var(--muted-foreground); font: 600 calc(var(--grab, 18px) * 0.7)/1 ui-monospace, "SF Mono", Menlo, monospace;
+  cursor: pointer; outline: none; }
+.owner:hover { color: var(--page-fg); }
+.owner:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent); }
