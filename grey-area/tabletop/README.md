@@ -29,7 +29,7 @@ The face page's bar buttons (restart, input, folders) still act on norns a.
 
 Each norns has its own virtual grid and arc, with its own lights, so two scripts never draw
 over each other. The page shows one of each, norns a's to start with, and sends keys and turns
-to that one only. Move one over like a cable (here, or the letter on the page), and it stays
+to that one only. Move one over like a cable, and it stays
 moved across restarts:
 
 ```
