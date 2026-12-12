@@ -20,12 +20,20 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type Fit = { mode: "column" | "split"; scale: number; rects: Record<string, Rect>; h: number };
 export type FitOptions = { gap: number; fitHeight: boolean; minScale: number };
 
-/** "norns" is norns A's block (the one norns); "norns-b" is B's, there while two norns run */
-export const DEVICES = ["norns", "norns-b", "grid", "arc"] as const;
+/** "norns" is norns A's block (the one norns); "norns-b" is B's, there while two norns run;
+ * "twister" and "keys" are MIDI controllers, drawn only for now (midi-devices.ts) */
+export const DEVICES = ["norns", "norns-b", "grid", "arc", "twister", "keys"] as const;
 export type DeviceId = (typeof DEVICES)[number];
 /** how the page names each device in running text (the handles, what a screen reader hears);
  * norns A is "norns A" while B is on (deviceName) */
-export const DEVICE_NAMES: Record<DeviceId, string> = { norns: "norns", "norns-b": "norns B", grid: "grid", arc: "arc" };
+export const DEVICE_NAMES: Record<DeviceId, string> = {
+  norns: "norns",
+  "norns-b": "norns B",
+  grid: "grid",
+  arc: "arc",
+  twister: "Twister",
+  keys: "keyboard",
+};
 export const deviceName = (id: DeviceId, two: boolean) => (id === "norns" && two ? "norns A" : DEVICE_NAMES[id]);
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);

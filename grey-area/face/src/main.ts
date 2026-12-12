@@ -19,6 +19,8 @@ const parts: [string, () => Promise<unknown>][] = [
   ["arc", () => import("./arc")],
   // the patch cables between the devices, while two norns run
   ["cables", () => import("./cables")],
+  // MIDI controllers on the canvas, drawn only (?midi=demo)
+  ["midi devices", () => import("./midi-devices")],
   ["status", () => import("./status")],
   // the floating control bar (React and shadcn/ui), last: it only calls the parts above
   ["bar", () => import("./bar/main")],

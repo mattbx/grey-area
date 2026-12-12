@@ -99,17 +99,17 @@ describe("moveTo", () => {
 
 describe("cleanOrder", () => {
   it("keeps a good saved order", () => {
-    expect(cleanOrder(["arc", "norns", "norns-b", "grid"])).toEqual(["arc", "norns", "norns-b", "grid"]);
+    expect(cleanOrder(["arc", "norns", "norns-b", "grid"])).toEqual(["arc", "norns", "norns-b", "grid", "twister", "keys"]);
   });
   it("drops unknown and repeated ids and adds missing ones in their usual place", () => {
-    expect(cleanOrder(["grid", "tape", "grid"])).toEqual(["grid", "norns", "norns-b", "arc"]);
+    expect(cleanOrder(["grid", "tape", "grid"])).toEqual(["grid", "norns", "norns-b", "arc", "twister", "keys"]);
   });
   it("puts norns B straight after norns A in an order saved before two norns", () => {
-    expect(cleanOrder(["arc", "norns", "grid"])).toEqual(["arc", "norns", "norns-b", "grid"]);
+    expect(cleanOrder(["arc", "norns", "grid"])).toEqual(["arc", "norns", "norns-b", "grid", "twister", "keys"]);
   });
   it("falls back to norns, norns B, grid, arc for anything that isn't a list", () => {
-    expect(cleanOrder(null)).toEqual(["norns", "norns-b", "grid", "arc"]);
-    expect(cleanOrder("arc")).toEqual(["norns", "norns-b", "grid", "arc"]);
+    expect(cleanOrder(null)).toEqual(["norns", "norns-b", "grid", "arc", "twister", "keys"]);
+    expect(cleanOrder("arc")).toEqual(["norns", "norns-b", "grid", "arc", "twister", "keys"]);
   });
 });
 

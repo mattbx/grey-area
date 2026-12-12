@@ -119,3 +119,16 @@ html:has(#cables.patching) { cursor: grabbing; }
 #audio-alert { max-width: 640px; padding: 8px 14px; border: 1px solid var(--page-alert); border-radius: 6px;
   color: var(--page-alert); text-align: center; }
 #devices:not([data-placed]) .dev { position: relative; }
+
+/* the MIDI controllers (midi-devices.ts), drawn from the grid's and arc's tokens */
+.midi-art { display: block; width: 100%; height: auto; }
+.midi-art .body { fill: var(--grid-body); stroke: var(--grid-edge); stroke-width: 2; }
+.midi-art .well { fill: var(--arc-well); }
+.midi-art .led { fill: var(--grid-key); }
+.midi-art .led.lit { fill: var(--led); }
+.midi-art .cap { fill: var(--arc-cap); stroke: var(--arc-cap-edge); stroke-width: 1.5; }
+.midi-art .pointer { stroke: var(--led); stroke-width: 3; stroke-linecap: round; }
+.midi-art .side { fill: var(--grid-key); }
+.midi-art .name { fill: var(--muted-foreground); font: 11px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.08em; }
+.midi-art .white { fill: color-mix(in oklab, var(--grid-key), white 5%); }
+.midi-art .black { fill: var(--grid-body); stroke: var(--grid-edge); stroke-width: 1.5; }
