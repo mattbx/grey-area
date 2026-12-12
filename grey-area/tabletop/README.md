@@ -11,11 +11,12 @@ grey-area/run b start              # norns b beside it: REPL ws://127.0.0.1:5655
 grey-area/run b status             # b stop, b restart; extra start|stop <n> for c and d
 ```
 
-While norns b runs, the face page shows both, as two shields side by side, A on the left (it
-asks the face server every 2 s; b gone for 20 s brings the one norns back). Click a face to
-give it the keyboard; the pointer plays whichever face it is on. An arrow between them shows
-the audio patch, and a letter in the grid's and arc's top-left corner says whose they are (click
-it to move one over). A page opened with `?matron=` or `?skin=` shows that one face only, for
+While norns b runs, the face page shows both, as two shields, A on the left of B to start with
+(it asks the face server every 2 s; b gone for 20 s brings the one norns back). Each is a
+device of its own on the canvas: drag its grab spot (top-right corner) to put it anywhere, and
+Arrange in the bar puts everything back. Click a face to give it the keyboard; the pointer
+plays whichever face it is on. A letter in the grid's and arc's top-left corner says whose
+they are (click it to move one over). A page opened with `?matron=` or `?skin=` shows that one face only, for
 example norns b's alone: `http://127.0.0.1:5557/?matron=ws://127.0.0.1:5658&skin=shield&name=B`.
 
 Norns n gets its own home in `~/Library/GreyArea/norns-<letter>/we` (an older one in
