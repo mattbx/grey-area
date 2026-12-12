@@ -1,23 +1,30 @@
-// devices.ts - places the norns, the virtual grid and the virtual arc on the page, and lets
-// them be put in another order.
+// devices.ts - places the norns (one, or A and B), the virtual grid and the virtual arc on the
+// page: the canvas.
 //
-// The sums are in layout.ts: on a wide window the devices are scaled to fit its height, with
-// the first one on the left and the rest stacked on its right when that draws them bigger than
-// one column does; a narrow window keeps one column and scrolls. This file measures the page,
-// moves the three blocks (#device, #grid-wrap, #arc-wrap: absolutely placed in #devices) and
-// animates them when they move.
+// Two ways to lay out. A fresh page arranges the devices itself (the sums are in layout.ts): on
+// a wide window they are scaled to fit its height, the first on the left and the rest stacked
+// on its right when that draws them bigger than one column does; a narrow window keeps one
+// column and scrolls. Two norns sit side by side as one pair, A on the left.
 //
-// The order is changed by dragging a block's grab spot (its top-right corner), or with the arrow
-// keys on a focused spot (src/bar/device-handles.tsx draws the spots and calls startDrag, moveBy
-// and resetOrder). It is saved in this browser as { order: [...] }, an object so a later "drag
-// anywhere" can keep positions beside it. The controls help lists the devices in the same
-// order (onDevices).
+// Once a device is dragged by its grab spot (its top-right corner) or moved with the arrow keys,
+// every device keeps a place of its own on the canvas (places.ts, in canvas units: a device's
+// natural size). The whole canvas is then scaled as one to fit the window, so nothing moves
+// relative to anything else when the window does. A device that comes on with no place goes
+// into a free spot beside its partner; one that goes off keeps its place for when it's back.
+// Arrange (the bar's button, Home on a grab spot, or a double click on one) forgets the places
+// and lays out as a fresh page does.
+//
+// The blocks (#device, #device-b, #grid-wrap, #arc-wrap) are absolutely placed in #devices; this
+// file moves them and animates them when they move. src/bar/device-handles.tsx draws the grab
+// spots and calls startDrag, moveBy and arrange. The order (in the page, for Tab, and the
+// controls help's) and the places are saved in this browser as { order, places }.
 //
 // Plain TypeScript, like the face, the grid and the arc: the page lays out without React, and
 // the screen's 128 x 64 canvas is only moved and scaled as a whole, never redrawn here.
 
 import { animate } from "motion";
-import { cleanOrder, DEVICE_NAMES, DEVICES, fit, moveTo, type Area, type DeviceId, type Fit, type Rect } from "./layout";
+import { cleanOrder, deviceName, DEVICES, fit, pairBox, type Area, type Box, type DeviceId, type Fit, type Rect } from "./layout";
+import { bounds, clashes, cleanPlaces, nearestFree, freeSpot, SNAP, stepPast, type Place, type Rect as Unit } from "./places";
 
 type Controls = ReturnType<typeof animate>;
 
@@ -28,7 +35,11 @@ const BOTTOM = 16;
 const WIDE = 768; // narrower windows keep one column that scrolls (Tailwind's md)
 const MIN_SCALE = 0.4; // below this a fitted column scrolls instead of shrinking
 // each block's height / width until it can be measured (norns before its skin has loaded)
-const FALLBACK: Record<DeviceId, number> = { norns: 1030 / 1575, grid: 0.5, arc: 0.286 };
+const FALLBACK: Record<DeviceId, number> = { norns: 1030 / 1575, "norns-b": 793.7 / 816.5, grid: 0.5, arc: 0.286 };
+/** the gap between norns A and B when arranged as a pair, in px at their natural size */
+export const PAIR_GAP = 24;
+/** each device's partner: where it goes when it comes on with no place yet */
+const PARTNER: Record<DeviceId, DeviceId | null> = { norns: null, "norns-b": "norns", grid: "norns", arc: "norns" };
 // Animate UI's spring.reflow and transition.fade (@animate-ui/react/utils/motion), copied
 // here so the layout doesn't load React
 const REFLOW = { type: "spring", stiffness: 500, damping: 40 } as const;
@@ -37,6 +48,7 @@ const FADE = { duration: 0.2, ease: [0.23, 1, 0.32, 1] } as const;
 const container = document.getElementById("devices");
 const blocks = {
   norns: document.getElementById("device"),
+  "norns-b": document.getElementById("device-b"),
   grid: document.getElementById("grid-wrap"),
   arc: document.getElementById("arc-wrap"),
 } as Record<DeviceId, HTMLElement | null>;
@@ -47,7 +59,7 @@ const banner = document.getElementById("audio-alert");
 const announcer = document.getElementById("devices-status");
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-let order: DeviceId[] = load();
+let { order, places } = load();
 /** where each shown block rests, in #devices' coordinates */
 const rects: Partial<Record<DeviceId, Rect>> = {};
 /** each block's glide (FLIP), and separately its fade in: stopping a glide must never leave
@@ -55,28 +67,24 @@ const rects: Partial<Record<DeviceId, Rect>> = {};
 const anims = new Map<DeviceId, Controls>();
 const fades = new Map<DeviceId, Controls>();
 let laidOut = false;
+/** the last layout's scale (px per canvas unit) and where canvas unit 0,0 falls in #devices */
+let view = { scale: 1, x: 0, y: 0 };
 
 // ---- saving ----
 
-function load(): DeviceId[] {
+function load(): { order: DeviceId[]; places: Record<string, Place> | null } {
   try {
-    return cleanOrder(JSON.parse(localStorage.getItem(STORE) || "null")?.order);
+    const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    return { order: cleanOrder(saved?.order), places: cleanPlaces(saved?.places, DEVICES) };
   } catch {
-    return cleanOrder(null);
+    return { order: cleanOrder(null), places: null };
   }
 }
 
-/** saves the order, keeping whatever else is saved beside it (positions, later) */
+/** saves the order and the places (none while arranged) */
 function save() {
   try {
-    let saved: unknown = null;
-    try {
-      saved = JSON.parse(localStorage.getItem(STORE) || "null");
-    } catch {
-      /* not JSON: start again */
-    }
-    const rest = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
-    localStorage.setItem(STORE, JSON.stringify({ ...rest, order }));
+    localStorage.setItem(STORE, JSON.stringify(places ? { order, places } : { order }));
   } catch {
     /* a private window */
   }
@@ -84,13 +92,14 @@ function save() {
 
 // ---- for the grab spots and the controls help (src/bar/) ----
 
-export type DevicesState = { order: DeviceId[]; shown: DeviceId[]; dragging: DeviceId | null };
+/** free: the devices have places of their own (Arrange would put them back) */
+export type DevicesState = { order: DeviceId[]; shown: DeviceId[]; dragging: DeviceId | null; free: boolean };
 type Listener = (s: DevicesState) => void;
 const listeners = new Set<Listener>();
-let state: DevicesState = { order, shown: [], dragging: null };
+let state: DevicesState = { order, shown: [], dragging: null, free: !!places };
 
 function emit() {
-  state = { order: [...order], shown: shown(), dragging: drag?.id ?? null };
+  state = { order: [...order], shown: shown(), dragging: drag?.id ?? null, free: !!places };
   for (const l of listeners) l(state);
 }
 
@@ -137,26 +146,102 @@ function visual(el: HTMLElement, box: DOMRect) {
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** the arrangement for the window now. On wide windows the controls help sits at the bottom
- * left; if the devices would cover it, they fit beside it or above it instead, whichever
- * draws them bigger. */
-function arrange(box: DOMRect): Fit {
-  const ids = shown();
-  const boxes = ids.map((id) => ({ id, w: natural(id), ratio: ratio(id) }));
+/** the area the devices may fill, in #devices' coordinates, and whether it is a wide window */
+function area(box: DOMRect): { area: Area; wide: boolean } {
   const vh = window.innerHeight;
   const wide = document.documentElement.clientWidth >= WIDE;
   const top = box.top + window.scrollY;
-  const area: Area = { x: 0, y: 0, w: box.width, h: wide ? vh - top - BOTTOM : vh - TOP - BOTTOM };
+  return { area: { x: 0, y: 0, w: box.width, h: wide ? vh - top - BOTTOM : vh - TOP - BOTTOM }, wide };
+}
+
+/** fit() for these boxes. On wide windows the controls help sits at the bottom left; if the
+ * devices would cover it, they fit beside it or above it instead, whichever draws them bigger. */
+function fitAroundHelp(boxes: Box[], box: DOMRect): Fit {
+  const { area: a, wide } = area(box);
   const opts = { gap: GAP, fitHeight: wide, minScale: MIN_SCALE };
-  const f = fit(boxes, area, opts);
+  const f = fit(boxes, a, opts);
   const hb = help?.getBoundingClientRect();
   if (!wide || !hb || !hb.width || !hb.height) return f;
   const h: Rect = { x: hb.left - box.left, y: hb.top - box.top, w: hb.width, h: hb.height };
   if (!Object.values(f.rects).some((r) => overlaps(r, h))) return f;
-  const beside = { ...area, x: h.x + h.w + GAP, w: area.w - (h.x + h.w + GAP) };
-  const above = { ...area, h: h.y - GAP - area.y };
-  const tries = [beside, above].filter((a) => a.w > 0 && a.h > 0).map((a) => fit(boxes, a, opts));
+  const beside = { ...a, x: h.x + h.w + GAP, w: a.w - (h.x + h.w + GAP) };
+  const above = { ...a, h: h.y - GAP - a.y };
+  const tries = [beside, above].filter((t) => t.w > 0 && t.h > 0).map((t) => fit(boxes, t, opts));
   return tries.reduce((best, t) => (t.scale > best.scale ? t : best), tries[0] ?? f);
+}
+
+/** a device's size in canvas units */
+const size = (id: DeviceId) => ({ w: natural(id), h: natural(id) * ratio(id) });
+const unitRect = (id: DeviceId): Unit => ({ ...places![id], ...size(id) });
+
+/** arranged: as a fresh page lays out, the two norns as one pair */
+function arranged(box: DOMRect): Fit {
+  const ids = shown();
+  const pair = ids.includes("norns") && ids.includes("norns-b");
+  const p = pair ? pairBox(natural("norns"), ratio("norns"), PAIR_GAP) : null;
+  const boxes = ids
+    .filter((id) => !(pair && id === "norns-b"))
+    .map((id) => (p && id === "norns" ? { id, w: p.w, ratio: p.ratio } : { id, w: natural(id), ratio: ratio(id) }));
+  const f = fitAroundHelp(boxes, box);
+  if (p && f.rects.norns) {
+    // split the pair's block in two: A on the left, B on the right, the gap between
+    const r = f.rects.norns, k = r.w / p.w, w = natural("norns") * k;
+    f.rects.norns = { ...r, w };
+    f.rects["norns-b"] = { x: r.x + r.w - w, y: r.y, w, h: r.h };
+  }
+  view = { scale: f.scale, x: 0, y: 0 };
+  return f;
+}
+
+/** placed: every device at its own place, the whole canvas scaled to fit as one */
+function placed(box: DOMRect): Fit {
+  const ids = shown();
+  let added = false;
+  // a device that has come on with no place: a free spot beside its partner
+  for (const id of ids) {
+    if (places![id]) continue;
+    const others = ids.filter((o) => places![o]).map(unitRect);
+    const partner = PARTNER[id] && places![PARTNER[id]!] && ids.includes(PARTNER[id]!) ? unitRect(PARTNER[id]!) : null;
+    places![id] = freeSpot(size(id), partner, others);
+    added = true;
+  }
+  if (added) save();
+  // a device whose size changed (norns A back to the full face when B goes, a bigger grid) may
+  // now reach over another: the later one in the order is shown at the nearest free spot,
+  // without forgetting its own place, so it goes back there when there's room again
+  const shownAt: Record<string, Unit> = {};
+  for (const id of ids) {
+    const u = unitRect(id), sz = { w: u.w, h: u.h };
+    const others = Object.values(shownAt);
+    shownAt[id] = clashes(u, sz, others) ? { ...nearestFree(u, sz, others), ...sz } : u;
+  }
+  const b = bounds(Object.values(shownAt));
+  if (!b) return { mode: "column", scale: 1, rects: {}, h: 0 };
+  const canvas = fitAroundHelp([{ id: "canvas", w: b.w, ratio: b.h / b.w }], box);
+  const c = canvas.rects.canvas, s = canvas.scale;
+  view = { scale: s, x: c.x - b.x * s, y: c.y - b.y * s };
+  const rects: Record<string, Rect> = {};
+  for (const id of ids) {
+    const u = shownAt[id];
+    rects[id] = { x: view.x + u.x * s, y: view.y + u.y * s, w: u.w * s, h: u.h * s };
+  }
+  return { mode: "column", scale: s, rects, h: canvas.h };
+}
+
+/** the layout for the window now */
+function arrange(box: DOMRect): Fit {
+  return places ? placed(box) : arranged(box);
+}
+
+/** places for every device shown, from where they are drawn now: the first move of an
+ * arranged page keeps everything where it is */
+function takePlaces() {
+  if (places) return;
+  places = {};
+  for (const id of shown()) {
+    const r = rects[id];
+    if (r) places[id] = { x: (r.x - view.x) / view.scale, y: (r.y - view.y) / view.scale };
+  }
 }
 
 // ---- laying out ----
@@ -209,6 +294,8 @@ function layout(move: boolean) {
   // or the grid 128's at this scale when no grid is on, the same on every device
   const grab = f.rects.grid ? f.rects.grid.w * 0.024 : 760 * 0.024 * f.scale;
   container.style.setProperty("--grab", `${grab.toFixed(2)}px`);
+  // one canvas unit in px: things drawn round a device scale with it (style.css)
+  container.style.setProperty("--unit", `${f.scale.toFixed(4)}px`);
   // as tall as the lowest device reaches; on a wide window at least to the bottom margin, unless
   // the shortcuts follow underneath (768-1279 px), which then come straight after the devices
   const bottom = Math.max(0, ...Object.values(f.rects).map((r) => r.y + r.h));
@@ -278,28 +365,36 @@ function setOrder(next: DeviceId[]) {
 
 // ---- moving with the keys ----
 
-/** moves a device one place earlier (-1) or later (+1) among those shown, or (by = -Infinity
- * or Infinity) to the first or last place, and says where it went for screen readers */
-export function moveBy(id: DeviceId, by: number) {
-  const list = shown();
-  const at = list.indexOf(id);
-  if (at < 0) return;
-  const target = list[Math.max(0, Math.min(list.length - 1, at + by))];
-  if (target === id) return;
-  if (!target || drag) return;
-  setOrder(moveTo(order, id, order.indexOf(target)));
-  reorderPage();
+const WORDS: Record<string, string> = { "-1,0": "left", "1,0": "right", "0,-1": "up", "0,1": "down" };
+
+/** moves a device one step (8 canvas units, or 16 with Shift) in a direction, past any device
+ * in the way, and says so for screen readers */
+export function moveBy(id: DeviceId, dx: number, dy: number, big = false) {
+  if (drag || !rects[id]) return;
+  takePlaces();
+  const step = big ? 2 * SNAP : SNAP;
+  const others = shown().filter((o) => o !== id).map(unitRect);
+  const to = stepPast(places![id], dx * step, dy * step, size(id), others);
+  if (to.x === places![id].x && to.y === places![id].y) return;
+  places![id] = to;
+  save();
+  emit();
   layout(true);
-  const now = shown();
-  if (announcer) announcer.textContent = `Moved ${DEVICE_NAMES[id]}, ${now.indexOf(id) + 1} of ${now.length}`;
+  if (announcer) announcer.textContent = `Moved ${deviceName(id, shown().includes("norns-b"))} ${WORDS[`${dx},${dy}`] ?? ""}`;
 }
 
-/** back to norns, grid, arc (a double click on any grab spot) */
-export function resetOrder() {
+/** forgets the places: everything laid out as a fresh page does, in the usual order (the bar's
+ * Arrange, Home on a grab spot, a double click on one) */
+export function arrangeAll() {
   if (drag) return;
+  const had = !!places;
+  places = null;
   setOrder([...DEVICES]);
+  save();
+  emit();
   reorderPage();
   layout(true);
+  if (announcer && had) announcer.textContent = "Arranged";
 }
 
 // ---- dragging ----
@@ -312,15 +407,13 @@ let drag: {
   /** the pointer, in #devices' coordinates */
   px: number;
   py: number;
-  /** the order before the drag, for Escape */
-  from: DeviceId[];
-  /** the device just swapped with: not swapped back until the pointer has left it */
-  skip: DeviceId | null;
+  /** the places before the drag, for Escape (null: it was arranged) */
+  from: Record<string, Place> | null;
   handle: HTMLElement;
   pointer: number;
 } | null = null;
 
-/** the dragged block, under the pointer, at the size of the place it would land in */
+/** the dragged block, under the pointer */
 function follow() {
   if (!drag) return;
   const el = blocks[drag.id];
@@ -331,41 +424,31 @@ function follow() {
   el.style.transform = `translateX(${x}px) translateY(${y}px)`;
 }
 
-const inside = (x: number, y: number, r: Rect | undefined) =>
-  !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-
 function onMove(e: PointerEvent) {
   if (!drag || e.pointerId !== drag.pointer || !container) return;
   const box = container.getBoundingClientRect();
   drag.px = e.clientX - box.left;
   drag.py = e.clientY - box.top;
   follow();
-  if (drag.skip && !inside(drag.px, drag.py, rects[drag.skip])) drag.skip = null;
-  // over another device's place: take it, and the others make room
-  const over = shown().find((id) => id !== drag!.id && id !== drag!.skip && inside(drag!.px, drag!.py, rects[id]));
-  if (over) {
-    drag.skip = over;
-    setOrder(moveTo(order, drag.id, order.indexOf(over)));
-    layout(true);
-  }
 }
 
 function onKey(e: KeyboardEvent) {
   if (drag && e.key === "Escape") {
     e.preventDefault();
     e.stopPropagation();
-    setOrder(drag.from);
-    endDrag();
+    endDrag(true);
   }
 }
 
 function onUp(e: PointerEvent) {
-  if (drag && e.pointerId === drag.pointer) endDrag();
+  if (drag && e.pointerId === drag.pointer) endDrag(false);
 }
 
-function endDrag() {
-  if (!drag) return;
-  const { handle, pointer, id } = drag;
+/** lands the dragged device: where it was dropped, snapped, or the nearest free spot if that's
+ * on another device; or (cancel) back where it was */
+function endDrag(cancel: boolean) {
+  if (!drag || !container) return;
+  const { handle, pointer, id, from: before } = drag;
   handle.removeEventListener("pointermove", onMove);
   handle.removeEventListener("pointerup", onUp);
   handle.removeEventListener("pointercancel", onUp);
@@ -376,18 +459,25 @@ function endDrag() {
   const el = blocks[id];
   delete el?.dataset.dragging;
   drag = null;
+  const box = container.getBoundingClientRect();
+  const from = el ? visual(el, box) : null;
+  if (cancel) places = before;
+  else if (from && places) {
+    const want = { x: (from.x - view.x) / view.scale, y: (from.y - view.y) / view.scale };
+    const others = shown().filter((o) => o !== id).map(unitRect);
+    places[id] = nearestFree(want, size(id), others);
+  }
+  save();
+  emit();
+  layout(true);
   // land: glide from under the pointer to its place, still on top of the others
   const r = rects[id];
-  if (el && r && container) {
-    const from = visual(el, container.getBoundingClientRect());
+  if (el && r && from && !anims.has(id)) {
     if (reduced.matches) {
       el.style.transform = "";
       el.style.zIndex = "";
     } else flip(id, el, from, r);
   }
-  emit();
-  reorderPage();
-  layout(true);
 }
 
 /** starts dragging a device by its grab spot (a pointerdown on it) */
@@ -398,6 +488,8 @@ export function startDrag(id: DeviceId, e: PointerEvent, handle: HTMLElement) {
   e.preventDefault();
   anims.get(id)?.stop(); // its glide only: a fade in carries on
   anims.delete(id);
+  const before = places ? { ...places } : null;
+  takePlaces();
   const box = container.getBoundingClientRect();
   const v = visual(el, box);
   const px = e.clientX - box.left, py = e.clientY - box.top;
@@ -408,8 +500,7 @@ export function startDrag(id: DeviceId, e: PointerEvent, handle: HTMLElement) {
     fy: vh ? (py - v.y) / vh : 0,
     px,
     py,
-    from: [...order],
-    skip: null,
+    from: before,
     handle,
     pointer: e.pointerId,
   };

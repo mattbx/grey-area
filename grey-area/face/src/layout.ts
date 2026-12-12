@@ -10,8 +10,9 @@
 // On wide windows the one that shows the devices bigger wins, sized so it all fits the window's
 // height; on narrow ones it is always the column, and the page scrolls.
 //
-// The order is a list of device ids, saved in this browser (devices.ts). It is kept in an
-// object ({ order }) so a later "drag anywhere" can save positions beside it.
+// The order is a list of device ids, saved in this browser (devices.ts) beside the places
+// devices have been moved to (places.ts). This is the Arrange layout: the one a fresh page
+// starts with, and the one the page goes back to when the places are forgotten.
 
 export type Box = { id: string; w: number; ratio: number };
 export type Area = { x: number; y: number; w: number; h: number };
@@ -19,10 +20,13 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type Fit = { mode: "column" | "split"; scale: number; rects: Record<string, Rect>; h: number };
 export type FitOptions = { gap: number; fitHeight: boolean; minScale: number };
 
-export const DEVICES = ["norns", "grid", "arc"] as const;
+/** "norns" is norns A's block (the one norns); "norns-b" is B's, there while two norns run */
+export const DEVICES = ["norns", "norns-b", "grid", "arc"] as const;
 export type DeviceId = (typeof DEVICES)[number];
-/** how the page names each device in running text (the handles, what a screen reader hears) */
-export const DEVICE_NAMES: Record<DeviceId, string> = { norns: "norns", grid: "grid", arc: "arc" };
+/** how the page names each device in running text (the handles, what a screen reader hears);
+ * norns A is "norns A" while B is on (deviceName) */
+export const DEVICE_NAMES: Record<DeviceId, string> = { norns: "norns", "norns-b": "norns B", grid: "grid", arc: "arc" };
+export const deviceName = (id: DeviceId, two: boolean) => (id === "norns" && two ? "norns A" : DEVICE_NAMES[id]);
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
@@ -95,12 +99,17 @@ export function moveTo<T>(order: readonly T[], id: T, to: number): T[] {
 }
 
 /** a saved order made safe: known ids only, each once, any missing ones added at the end in
- * their usual place (norns, grid, arc) */
+ * their usual place (norns, grid, arc), except norns B, which goes straight after norns A (an
+ * order saved before two norns has none) */
 export function cleanOrder(saved: unknown): DeviceId[] {
   const ids = Array.isArray(saved) ? saved : [];
   const out: DeviceId[] = [];
   for (const id of ids) if ((DEVICES as readonly unknown[]).includes(id) && !out.includes(id)) out.push(id);
-  for (const id of DEVICES) if (!out.includes(id)) out.push(id);
+  for (const id of DEVICES) {
+    if (out.includes(id)) continue;
+    if (id === "norns-b" && out.includes("norns")) out.splice(out.indexOf("norns") + 1, 0, id);
+    else out.push(id);
+  }
   return out;
 }
 

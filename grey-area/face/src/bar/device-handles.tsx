@@ -1,17 +1,16 @@
-// device-handles.tsx - a hidden grab spot in the top-right corner of each device (norns, grid,
-// arc) for putting them in another order: drag it onto another device's place, or focus it
-// (Tab) and use the arrow keys (left or up for earlier, right or down for later; Home and End
-// for first and last). A double click on any spot puts them back to norns, grid, arc. There
-// only while two or more devices are on, and never drawn, so nothing sits on the instruments
-// while they are played: hovering it shows the grab cursor and a tooltip.
+// device-handles.tsx - a hidden grab spot in the top-right corner of each device (norns A and
+// B, grid, arc) for moving it on the canvas: drag it anywhere, or focus it (Tab) and use the
+// arrow keys (Shift for bigger steps). Home, or a double click on any spot, arranges them all
+// again. There only while two or more devices are on, and never drawn, so nothing sits on the
+// instruments while they are played: hovering it shows the grab cursor and a tooltip.
 //
 // Drawn into each device's block by a portal, so it moves with the block; devices.ts does the
 // dragging, the keys and the layout, so the page still lays out without React.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { DEVICE_NAMES, DEVICES, type DeviceId } from "@/layout";
-import { deviceBlock, devicesState, moveBy, onDevices, resetOrder, startDrag, type DevicesState } from "@/devices";
+import { deviceName, DEVICES, type DeviceId } from "@/layout";
+import { arrangeAll, deviceBlock, devicesState, moveBy, onDevices, startDrag, type DevicesState } from "@/devices";
 
 const HINT = "device-move-hint";
 
@@ -22,8 +21,8 @@ export function useDevices(): DevicesState {
   return state;
 }
 
-function Handle({ id, dragging }: { id: DeviceId; dragging: boolean }) {
-  const label = `Move ${DEVICE_NAMES[id]}`;
+function Handle({ id, dragging, two }: { id: DeviceId; dragging: boolean; two: boolean }) {
+  const label = `Move ${deviceName(id, two)}`;
   // the tooltip stays shut while the device is dragged (the button keeps focus and hover)
   const [tip, setTip] = useState(false);
   // and stays shut after it, though the button still has the focus the drag gave it
@@ -45,13 +44,14 @@ function Handle({ id, dragging }: { id: DeviceId; dragging: boolean }) {
             "outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
           }
           onPointerDown={(e) => startDrag(id, e.nativeEvent, e.currentTarget)}
-          onDoubleClick={() => resetOrder()}
+          onDoubleClick={() => arrangeAll()}
           onKeyDown={(e) => {
-            const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: -Infinity, End: Infinity }[e.key];
-            if (!by) return;
+            const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+            if (!dir && e.key !== "Home") return;
             e.preventDefault();
             e.stopPropagation();
-            moveBy(id, by);
+            if (dir) moveBy(id, dir[0], dir[1], e.shiftKey);
+            else arrangeAll();
           }}
         />
       </TooltipTrigger>
@@ -63,16 +63,17 @@ function Handle({ id, dragging }: { id: DeviceId; dragging: boolean }) {
 export function DeviceHandles() {
   const { shown, dragging } = useDevices();
   const many = shown.length > 1;
+  const two = shown.includes("norns-b");
   // one portal per device, always in the same order (each into its own block), so a new order
   // never moves a handle while it is being dragged
   return (
     <TooltipProvider>
       {DEVICES.map((id) => {
         const block = deviceBlock(id);
-        return block && many && shown.includes(id) ? createPortal(<Handle id={id} dragging={dragging === id} />, block, id) : null;
+        return block && many && shown.includes(id) ? createPortal(<Handle id={id} dragging={dragging === id} two={two} />, block, id) : null;
       })}
       <span id={HINT} hidden>
-        Arrow keys move it
+        Arrow keys move it, Home arranges all
       </span>
     </TooltipProvider>
   );
