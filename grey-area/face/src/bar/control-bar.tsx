@@ -542,17 +542,12 @@ export function ControlBar() {
               <DropdownMenuSubContent className="w-40">
                 <DropdownMenuRadioGroup
                   aria-label={d.label}
-                  aria-describedby="midi-note"
                   value={midi[d.id] ? "on" : "off"}
                   onValueChange={(v) => showMidi(d.id, v === "on")}
                 >
                   <DropdownMenuRadioItem value="off">Off</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="on">On</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
-                <DropdownMenuSeparator />
-                <p id="midi-note" className="px-1.5 py-1 text-xs text-muted-foreground">
-                  Not connected yet
-                </p>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
           ))}
@@ -572,7 +567,7 @@ export function ControlBar() {
             for "input off": the slashed icon says that, and dimmed means it can't be used */}
         {(info.mic || two.b) && (
           <BarMenu
-            label={restarting ? "Restarting…" : info.mic ? `Audio: input ${info.mic}` : "Audio"}
+            label={restarting ? "Restarting…" : "Audio"}
             icon={info.mic === "off" ? <AudioLinesOffIcon /> : <AudioLinesIcon />}
             disabled={restarting || stopped}
           >
