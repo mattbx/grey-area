@@ -15,8 +15,9 @@
 // ?skin=name (a folder in skins/).
 //
 // Two norns: while norns b runs (grey-area/run b start; the face server's /api/info says so),
-// the page shows both, as two shield faces side by side in the norns block, A on the left. B's
-// face links to its own matron (ws://127.0.0.1:5658). The keyboard plays the focused face
+// the page shows both, as two shield faces: A in the norns block, B in a block of its own
+// (#device-b), each placed on the canvas like any device (devices.ts). B's face links to its
+// own matron (ws://127.0.0.1:5658). The keyboard plays the focused face
 // (click a face to focus it); the pointer plays whichever face it is on. When b has been gone
 // a while, the page goes back to the one norns face, drawn exactly as before. A page opened
 // with ?matron= or ?skin= shows that one face only.
@@ -28,7 +29,6 @@ import { forgetKnob, keyLight, knobLight, knobTurned, screenSpill, type Knob } f
 import { listenForEnding, onEnding, type Ending } from "./run-ending";
 import { drawNorns, type LabelSpec, type NornsArtSpec, type RectSpec } from "./norns-art";
 import { FADE_MS, TV_OFF_MS, fadeFrame, seeded, shownLevels, tvOffFrame } from "./tv-off";
-import { pairBox } from "./layout";
 
 const params = new URLSearchParams(location.search);
 const SKIN = params.get("skin") || "black";
@@ -39,8 +39,6 @@ const NAME = params.get("name") || "A";
 const URL_B = "ws://127.0.0.1:5658";
 /** the skin both faces wear while two norns run */
 const PAIR_SKIN = "shield";
-/** the gap between the two faces, in px at their natural size */
-const PAIR_GAP = 24;
 /** only the plain page follows norns b: one opened for a given matron or skin shows that alone */
 const FOLLOW_B = !params.has("matron") && !params.has("skin");
 /** how often the page asks whether norns b runs, and how long b must be gone before its face
@@ -64,8 +62,9 @@ const linkText = statusLine(
   document.getElementById("status") as HTMLElement,
   document.getElementById("link-text") as HTMLElement,
 );
-/** the norns block devices.ts places: one face, or (two norns) a face for each */
+/** the norns blocks devices.ts places: norns A's (the one face), and B's while two norns run */
 const device = document.getElementById("device") as HTMLElement;
+const deviceB = document.getElementById("device-b") as HTMLElement;
 
 // ---- skin ---------------------------------------------------------------
 
@@ -239,8 +238,6 @@ class FaceView {
     for (const el of this.added) el.remove();
     this.added = [];
     this.root.classList.remove("waiting", "show-hits");
-    // a face of two has a root of its own; the one face's is the norns block
-    if (this.root !== device) this.root.remove();
   }
 
   private add(el: Element) {
@@ -298,7 +295,7 @@ class FaceView {
     const [vx, vy, vw, vh] = skin.viewBox;
     root.style.aspectRatio = `${vw} / ${vh}`;
     // the norns block's widest (devices.ts): 760 unless the skin says, as in index.html
-    if (root === device) device.dataset.w = String(skin.width ?? 760);
+    if (root === device || root === deviceB) root.dataset.w = String(skin.width ?? 760);
 
     const artBox = document.createElement("div");
     artBox.className = "layer";
@@ -610,26 +607,6 @@ function watchRun(info: Info | null) {
 type Mode = "one" | "two";
 let mode: Mode | null = null;
 
-/** the patch between the two faces: an arrow in the gap, A into B or B into A (none when
- * separate). Set with grey-area/run patch; the page only shows it. */
-const PATCH_SHOWN: Record<string, { arrow: string; text: string }> = {
-  "a-into-b": { arrow: "→", text: "A into B" },
-  "b-into-a": { arrow: "←", text: "B into A" },
-  "a-into-b-dry": { arrow: "→", text: "A into B, A heard too" },
-};
-let patchEl: HTMLElement | null = null;
-let patch: string | null = null;
-
-function showPatch() {
-  if (!patchEl) return;
-  const shown = (patch && PATCH_SHOWN[patch]) || null;
-  patchEl.hidden = !shown;
-  patchEl.textContent = shown?.arrow ?? "";
-  const label = shown ? `Audio: ${shown.text}` : "";
-  patchEl.title = label;
-  patchEl.setAttribute("aria-label", label);
-}
-
 function focus(face: FaceView) {
   if (face === focused) return;
   // keys held on the face the keyboard leaves go up there
@@ -639,51 +616,47 @@ function focus(face: FaceView) {
   if (face.lastPixels) for (const fn of frameListeners) fn(face.lastPixels);
 }
 
-/** shows one face (the skin the page asks for) or two (A and B as shields) */
+// with two faces, a click anywhere on one gives it the keyboard
+for (const root of [device, deviceB]) {
+  root.addEventListener(
+    "pointerdown",
+    () => {
+      const face = faces.find((f) => f.root === root);
+      if (face && mode === "two") focus(face);
+    },
+    { capture: true },
+  );
+}
+
+/** shows one face (the skin the page asks for) or two (A and B as shields, each in its own
+ * block) */
 async function show(next: Mode) {
   if (next === mode) return;
   mode = next;
   for (const f of faces) f.destroy();
   faces = [];
   focused = null;
-  patchEl?.remove();
-  patchEl = null;
-  device.classList.remove("waiting", "two");
-  device.style.removeProperty("gap");
+  for (const root of [device, deviceB]) {
+    root.classList.remove("waiting", "face", "focused");
+    root.removeAttribute("role");
+    root.removeAttribute("aria-label");
+  }
+  deviceB.hidden = next === "one";
   if (next === "one") {
     faces = [new FaceView(device, { url: URL_, skin: SKIN, name: NAME, primary: true })];
     focused = faces[0];
     await faces[0].start();
     return;
   }
-  // the pair is laid out as one device: its width and shape from the shield's
-  const skin: Skin = await (await fetch(`skins/${PAIR_SKIN}/skin.json`)).json();
-  if (mode !== next) return;
-  const [, , vw, vh] = skin.viewBox;
-  const pair = pairBox(skin.width ?? 760, vh / vw, PAIR_GAP);
-  device.classList.add("two");
-  device.style.aspectRatio = `${pair.w} / ${pair.w * pair.ratio}`;
-  device.style.gap = `${pair.gapPct}%`;
-  device.dataset.w = String(pair.w);
-  for (const [name, url] of [
-    ["A", URL_],
-    ["B", URL_B],
-  ]) {
-    const root = document.createElement("div");
-    root.className = "face";
+  for (const [name, url, root] of [
+    ["A", URL_, device],
+    ["B", URL_B, deviceB],
+  ] as const) {
+    root.classList.add("face");
     root.setAttribute("role", "group");
     root.setAttribute("aria-label", `norns ${name}`);
-    device.appendChild(root);
-    const face = new FaceView(root, { url, skin: PAIR_SKIN, name, primary: name === "A" });
-    // a click anywhere on a face gives it the keyboard
-    root.addEventListener("pointerdown", () => focus(face), { capture: true });
-    faces.push(face);
+    faces.push(new FaceView(root, { url, skin: PAIR_SKIN, name, primary: name === "A" }));
   }
-  patchEl = document.createElement("span");
-  patchEl.className = "patch";
-  patchEl.setAttribute("role", "img");
-  device.appendChild(patchEl);
-  showPatch();
   focus(faces[0]);
   await Promise.all(faces.map((f) => f.start()));
 }
@@ -725,7 +698,6 @@ window.addEventListener("blur", () => {
 interface Info {
   grid?: boolean;
   b?: boolean;
-  patch?: string | null;
 }
 
 /** face-server.py's /api/info, or null when another server serves the page */
@@ -745,10 +717,6 @@ let bSeen = 0;
  * stopping or restarting) changes nothing. */
 function follow(info: Info | null) {
   if (!info) return;
-  if (patch !== (info.patch ?? null)) {
-    patch = info.patch ?? null;
-    showPatch();
-  }
   const now = performance.now();
   if (info.b) {
     bSeen = now;
@@ -762,7 +730,6 @@ async function start() {
   const info = await askInfo();
   watchRun(info);
   if (FOLLOW_B && info) {
-    patch = info.patch ?? null;
     if (info.b) bSeen = performance.now();
     await show(info.b ? "two" : "one");
     window.setInterval(async () => follow(await askInfo()), ASK_B_MS);

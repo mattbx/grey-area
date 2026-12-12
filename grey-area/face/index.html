@@ -40,11 +40,13 @@
 <div id="controls-help" class="fixed bottom-4 left-4 z-40 hidden xl:block"></div>
 <main>
   <div id="audio-alert" role="alert" hidden></div>
-  <!-- the norns, the grid and the arc, placed and scaled to fit the window by src/devices.ts,
-       in the order chosen with their handles (src/bar/device-handles.tsx); data-w is each
-       one's widest, which grid.ts and arc.ts set for each size -->
+  <!-- the norns (A, and B while two norns run), the grid and the arc, placed on the canvas and
+       scaled to fit the window by src/devices.ts, moved with their handles
+       (src/bar/device-handles.tsx); data-w is each one's widest, which face.ts, grid.ts and
+       arc.ts set -->
   <div id="devices">
     <div id="device" class="dev group/dev" data-w="760"></div>
+    <div id="device-b" class="dev group/dev" data-w="394" hidden></div>
     <div id="grid-wrap" class="dev group/dev" hidden><div id="grid"></div></div>
     <div id="arc-wrap" class="dev group/dev" hidden><svg id="arc" role="img" aria-label="Virtual arc"></svg></div>
   </div>

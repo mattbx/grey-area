@@ -18,6 +18,7 @@ import {
   GripVerticalIcon,
   Grid3X3Icon,
   KeyboardIcon,
+  LayoutDashboardIcon,
   PaletteIcon,
   LoaderCircleIcon,
   PowerIcon,
@@ -63,6 +64,8 @@ import { saveScreenshot } from "./screenshot";
 import { MAX_MS, startRecording, videoType, type RecordFormat, type Recording } from "./record";
 import type { FrameKind } from "./frame";
 import { usePosition } from "./use-position";
+import { useDevices } from "./device-handles";
+import { arrangeAll } from "@/devices";
 
 /** an icon button with a tooltip; `asChild` lets a dropdown trigger or a link wrap it */
 function BarButton({ label, children, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
@@ -312,6 +315,7 @@ export function ControlBar() {
     setConfirming(true);
   };
   const [panel, setPanel] = useState(false);
+  const devices = useDevices();
   const { ref, pos, grip } = usePosition();
   const [help, setHelp] = useHelp();
   const helpRoots = ["controls-help", "controls-help-below"].map((id) => document.getElementById(id));
@@ -514,6 +518,12 @@ export function ControlBar() {
         )}
 
         <Separator orientation="vertical" />
+        {/* only once something has been moved: Arrange forgets where (devices.ts) */}
+        {devices.free && devices.shown.length > 1 && (
+          <BarButton label="Arrange" onClick={() => arrangeAll()}>
+            <LayoutDashboardIcon />
+          </BarButton>
+        )}
         {/* the screenshot and recording are used less than the rest, so they sit at the end,
             before the shortcuts toggle and the panel (Matt, 2026-11-28) */}
         <ThemeControl />
