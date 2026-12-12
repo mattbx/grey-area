@@ -15,7 +15,7 @@
 //
 // With one norns nothing is drawn: there is nothing to patch.
 
-import { build, MAC_IN, MAC_OUT, move, unplug, type Cable, type Request, type ServerState } from "./patchbay";
+import { build, MAC_IN, MAC_OUT, move, unplug, type Cable, type Patch, type Request, type ServerState } from "./patchbay";
 import { CABLE, curve, path, resting, still, sway, type End, type Point, type Sway } from "./cable-curve";
 import { devicesMoving, drawnDevices, onDevicesMove, setCanvasPad } from "./devices";
 import { askInfoNow, onInfo } from "./face";
@@ -443,6 +443,11 @@ async function send(r: Request) {
   }
   say(r.kind === "patch" ? `Patch: ${PATCH_WORDS[r.name]}` : `${r.device === "grid" ? "Grid" : "Arc"} on norns ${r.owner.toUpperCase()}`);
   if (r.kind === "patch") await askInfoNow();
+}
+/** the control bar's Patch menu: the same request as dragging a cable, shown at once and put
+ * back if the server says no */
+export function setPatch(name: Patch): void {
+  if (state.patch !== name) void send({ kind: "patch", name });
 }
 const PATCH_WORDS: Record<string, string> = {
   separate: "separate",

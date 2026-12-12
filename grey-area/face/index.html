@@ -11,11 +11,12 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 </head>
 <body>
-<!-- top left: the Grey Area logo and the link to matron (a green dot, pinging, once the screen
-     is live). The logo's tile is as tall as the control bar at the top right, so the logo, the
-     link line and the bar share one top edge and one middle. -->
-<header aria-label="Connection" class="fixed top-4 left-4 z-40 flex items-center gap-4">
-  <h1 class="flex size-9.5 shrink-0 items-center justify-center rounded-lg bg-(--logo-tile) text-(--logo-mark)">
+<!-- top left: the Grey Area logo, the control bar under it (src/bar/control-bar.tsx), and the
+     link to matron as a dot on the logo's corner (green, pinging, once the screen is live). The
+     line saying so shows beside the logo while the pointer is on it; screen readers hear it
+     from #status. -->
+<header aria-label="Connection" class="group/logo pointer-events-none fixed top-4 left-4 z-40 flex items-center gap-3">
+  <h1 class="pointer-events-auto flex size-9.5 shrink-0 items-center justify-center rounded-lg bg-(--logo-tile) text-(--logo-mark)">
     <svg viewBox="0 0 36 36" class="size-8" aria-hidden="true" fill="currentColor">
       <rect width="3" height="10.5" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 4.21143 19.7678)"/>
       <rect width="3" height="23" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 8.80762 25.0711)"/>
@@ -23,21 +24,22 @@
     </svg>
     <span class="sr-only">Grey Area</span>
   </h1>
-  <div id="link" data-state="wait" class="group flex items-center gap-2 text-sm text-muted-foreground">
-    <span class="relative flex size-2">
+  <div id="link" data-state="wait" class="group text-sm text-muted-foreground">
+    <!-- the dot, on the logo tile's bottom right corner, ringed in the page's colour -->
+    <span class="absolute top-[27px] left-[27px] flex size-2.5 rounded-full ring-2 ring-(--page-bg)">
       <span class="absolute hidden size-full rounded-full bg-(--link-ok-ping) opacity-75 group-data-[state=ok]:inline-flex group-data-[state=ok]:motion-safe:animate-ping"></span>
-      <span class="relative inline-flex size-2 rounded-full bg-(--link-wait) group-data-[state=ok]:bg-(--link-ok) group-data-[state=off]:bg-(--link-off) group-data-[state=error]:bg-(--link-error)"></span>
+      <span class="relative inline-flex size-full rounded-full bg-(--link-wait) group-data-[state=ok]:bg-(--link-ok) group-data-[state=off]:bg-(--link-off) group-data-[state=error]:bg-(--link-error)"></span>
     </span>
     <!-- announced (once per change), and seen (shimmering while it waits): src/live-text.ts -->
     <span id="status" role="status" class="sr-only">Loading</span>
-    <span id="link-text" data-state="wait" aria-hidden="true" class="hidden md:inline">Loading</span>
+    <span id="link-text" data-state="wait" aria-hidden="true" class="pointer-events-none opacity-0 transition-opacity group-hover/logo:opacity-100">Loading</span>
   </div>
 </header>
 <!-- bottom left on wide windows: the keyboard and mouse controls, which the control bar's
      keyboard button shows and hides (on narrower windows they go under the face,
      #controls-help-below). One block per device on, in the devices' order on the page
      (src/devices.ts), stacked up from the bottom. -->
-<div id="controls-help" class="fixed bottom-4 left-4 z-40 hidden xl:block"></div>
+<div id="controls-help" class="fixed bottom-4 left-[70px] z-40 hidden xl:block"></div>
 <main>
   <div id="audio-alert" role="alert" hidden></div>
   <!-- the norns (A, and B while two norns run), the grid and the arc, placed on the canvas and
@@ -49,7 +51,7 @@
     <div id="device-b" class="dev group/dev" data-w="394" hidden></div>
     <div id="grid-wrap" class="dev group/dev" hidden><div id="grid"></div></div>
     <div id="arc-wrap" class="dev group/dev" hidden><svg id="arc" role="img" aria-label="Virtual arc"></svg></div>
-    <!-- MIDI controllers, drawn only for now (midi-devices.ts, ?midi=demo) -->
+    <!-- MIDI controllers, drawn only for now: off until the Devices menu turns them on (midi-devices.ts) -->
     <div id="twister-wrap" class="dev group/dev midi-dev" data-w="370" hidden></div>
     <div id="keys-wrap" class="dev group/dev midi-dev" data-w="760" hidden></div>
   </div>

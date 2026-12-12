@@ -14,7 +14,8 @@ grey-area/run b status             # b stop, b restart; extra start|stop <n> for
 While norns b runs, the face page shows both, as two shields, A on the left of B to start with
 (it asks the face server every 2 s; b gone for 20 s brings the one norns back). Each is a
 device of its own on the canvas: drag its grab spot (top-right corner) to put it anywhere, and
-Arrange in the bar puts everything back. Click a face to give it the keyboard; the pointer
+Devices > Tidy layout in the bar puts everything back. The bar's Audio menu changes the patch
+too. Click a face to give it the keyboard; the pointer
 plays whichever face it is on. Cables between the devices show the real wiring: the audio
 patch (with the Mac's sound in and out as two jacks at the sides) and which norns the grid and
 arc are plugged into. Drag a plug to another jack to rewire (the jacks that can take it light

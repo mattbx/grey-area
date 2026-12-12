@@ -30,7 +30,7 @@ type Controls = ReturnType<typeof animate>;
 
 const STORE = "ga-device-layout";
 const GAP = 16;
-const TOP = 70; // the logo and the control bar: 16 + 38 + 16 (main's padding-top in style.css)
+const TOP = 16; // main's padding-top in style.css (the logo and the control bar are a column at the left)
 const BOTTOM = 16;
 const WIDE = 768; // narrower windows keep one column that scrolls (Tailwind's md)
 const MIN_SCALE = 0.4; // below this a fitted column scrolls instead of shrinking

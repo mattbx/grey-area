@@ -53,7 +53,7 @@ The keyboard shortcuts show on the page with `?`.
 | virtual grid | click a key; shift-click latches it | |
 | virtual arc | scroll or drag a ring; Option and scroll for fine turns; click the middle to push | |
 
-The bar at the top right has a screenshot, restart, the virtual grid (64, 128 or 256) and arc (2 or 4 rings), the input, your folders in Finder, maiden, and the shortcuts. The norns, grid and arc fit themselves to the window. To change their order, drag the hidden spot in a device's top-right corner, or `Tab` to it and use the arrow keys.
+The bar at the top left has restart, Devices (the virtual grid, 64, 128 or 256, and arc, 2 or 4 rings), the input, your folders in Finder, maiden, themes, a screenshot, and the shortcuts. The norns, grid and arc fit themselves to the window. To change their order, drag the hidden spot in a device's top-right corner, or `Tab` to it and use the arrow keys.
 
 Every control sends the same key and encoder events as the device's own, so the menus and scripts behave exactly as on a norns.
 
