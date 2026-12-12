@@ -21,9 +21,7 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 /* two norns (face.ts): A and B as shields, each in its own block; the ring scales with the
    canvas (--unit, one canvas unit in px, set by devices.ts) */
 .dev.face { border-radius: 4.07% / 4.18%; }
-/* the face the keyboard plays (a click on a face picks it) */
-.dev.face.focused { outline: calc(var(--unit, 1px) * 2) solid color-mix(in srgb, var(--ring) 50%, transparent);
-  outline-offset: calc(var(--unit, 1px) * 3.25); }
+/* the face the keyboard plays has the class focused (a click on a face picks it), unmarked */
 /* the patch cables (cables.ts): one layer behind the devices, the size of the canvas */
 #cables { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 #cables .tabs rect { fill: var(--jack-tab); stroke: var(--norns-edge); stroke-width: calc(var(--unit, 1px) * 1.5); }

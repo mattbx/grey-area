@@ -64,7 +64,8 @@ const plugs = document.createElementNS(SVGNS, "g");
 plugs.setAttribute("class", "plugs");
 const macs = document.createElementNS(SVGNS, "g");
 macs.setAttribute("class", "macs");
-svg.append(tabs, macs, cords, plugs);
+// cables under the tabs too, so one passing a device goes behind its jacks as it does its body
+svg.append(cords, tabs, macs, plugs);
 /** the Mac's two jacks, named */
 const MAC_NAMES: Record<string, string> = { "mac-in.out": "Mac in", "mac-out.in": "Mac out" };
 container?.prepend(svg);
