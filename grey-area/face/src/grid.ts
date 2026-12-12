@@ -11,7 +11,6 @@
 // size and shows the state (src/bar/). The size picked last is remembered in this browser and
 // turned on again when the page opens or Grey Area restarts.
 
-import { ownerBadge } from "./owner-badge";
 import { listenForEnding } from "./run-ending";
 
 const HEADERS = { "X-Grey-Area": "1" };
@@ -20,7 +19,6 @@ const WIDTH: Record<number, number> = { 64: 380, 128: 760, 256: 600 }; // px at 
 
 const wrap = document.getElementById("grid-wrap") as HTMLElement;
 /** whose it is, while two norns run */
-const badge = ownerBadge(wrap, "grid");
 const gridEl = document.getElementById("grid") as HTMLElement;
 
 let cols = 0, rows = 0;
@@ -130,7 +128,7 @@ interface GridState {
   intensity?: number;
   claimed?: boolean;
   levels?: string;
-  /** whose it is, a or b, and whether norns b runs (owner-badge.ts) */
+  /** whose it is, a or b, and whether norns b runs (cables.ts draws its cable to the owner) */
   owner?: string;
   b?: boolean;
 }
@@ -151,7 +149,6 @@ export type { GridState };
 
 function draw(s: GridState) {
   latest = s;
-  badge(s.owner, s.b);
   for (const l of listeners) l(s);
   if (!s.size || !s.cols || !s.rows || !s.levels) {
     wrap.hidden = true;

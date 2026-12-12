@@ -15,8 +15,10 @@ While norns b runs, the face page shows both, as two shields, A on the left of B
 (it asks the face server every 2 s; b gone for 20 s brings the one norns back). Each is a
 device of its own on the canvas: drag its grab spot (top-right corner) to put it anywhere, and
 Arrange in the bar puts everything back. Click a face to give it the keyboard; the pointer
-plays whichever face it is on. A letter in the grid's and arc's top-left corner says whose
-they are (click it to move one over). A page opened with `?matron=` or `?skin=` shows that one face only, for
+plays whichever face it is on. Cables between the devices show the real wiring: the audio
+patch (with the Mac's sound in and out as two jacks at the sides) and which norns the grid and
+arc are plugged into. The marks on each shield light up while its in or out is plugged. To tune
+how a cable hangs, open `http://127.0.0.1:5557/?view=cables`. A page opened with `?matron=` or `?skin=` shows that one face only, for
 example norns b's alone: `http://127.0.0.1:5557/?matron=ws://127.0.0.1:5658&skin=shield&name=B`.
 
 Norns n gets its own home in `~/Library/GreyArea/norns-<letter>/we` (an older one in
@@ -27,7 +29,7 @@ The face page's bar buttons (restart, input, folders) still act on norns a.
 
 Each norns has its own virtual grid and arc, with its own lights, so two scripts never draw
 over each other. The page shows one of each, norns a's to start with, and sends keys and turns
-to that one only. Move one over like a cable (here, or the letter on the page), and it stays
+to that one only. Move one over like a cable, and it stays
 moved across restarts:
 
 ```
