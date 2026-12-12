@@ -70,7 +70,8 @@ macs.setAttribute("class", "macs");
 const grips = document.createElementNS(SVGNS, "g");
 grips.setAttribute("class", "grips");
 for (const g of [tabs, cords, plugs, macs]) g.setAttribute("aria-hidden", "true");
-svg.append(tabs, macs, cords, plugs, grips);
+// cables under the tabs too, so one passing a device goes behind its jacks as it does its body
+svg.append(cords, tabs, macs, plugs, grips);
 /** the Mac's two jacks, named */
 const MAC_NAMES: Record<string, string> = { "mac-in.out": "Mac in", "mac-out.in": "Mac out" };
 container?.prepend(svg);
