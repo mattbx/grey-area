@@ -54,6 +54,13 @@
   --norns-light: var(--led); /* the rings round the keys and knobs, and the turn marker */
   --norns-cap-shade: #000; /* darkens each key's and knob's top, at 30% */
 
+  /* ---- the patch cables between devices (cables.ts) ---- */
+  --cable: color-mix(in oklab, var(--shade-5), white 12%); /* every cable, one neutral grey */
+  --cable-edge: var(--shade-1); /* a thin darker line round each cable */
+  --cable-plug: var(--shade-4); /* the plugs, outlined in --cable */
+  --jack-tab: var(--norns-body); /* the jack tabs sticking out of each device, outlined in --norns-edge */
+  --jack-mark: var(--muted-foreground); /* the in and out marks on a shield, filled while plugged */
+
   /* ---- the virtual grid ---- */
   --grid-body: var(--shade-2);
   --grid-edge: var(--shade-3);

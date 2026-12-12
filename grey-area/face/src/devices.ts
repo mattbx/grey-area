@@ -115,6 +115,35 @@ export function onDevices(l: Listener): () => void {
   return () => listeners.delete(l);
 }
 
+// ---- for the cables (cables.ts) ----
+
+type MoveListener = () => void;
+const moveListeners = new Set<MoveListener>();
+/** calls back whenever a device may have moved: a layout, a drag, the start of a glide */
+export function onDevicesMove(l: MoveListener): () => void {
+  moveListeners.add(l);
+  return () => moveListeners.delete(l);
+}
+function moved() {
+  for (const l of moveListeners) l();
+}
+/** whether anything is moving now (a drag or a glide): the cables follow every frame while it is */
+export function devicesMoving(): boolean {
+  return !!drag || anims.size > 0;
+}
+/** each device shown, as drawn now (glides and drags included), in #devices' coordinates, with
+ * px per canvas unit */
+export function drawnDevices(): { id: DeviceId; x: number; y: number; w: number; h: number; unit: number }[] {
+  if (!container) return [];
+  const box = container.getBoundingClientRect();
+  return shown().flatMap((id) => {
+    const el = blocks[id];
+    if (!el) return [];
+    const b = el.getBoundingClientRect();
+    return [{ id, x: b.left - box.left, y: b.top - box.top, w: b.width, h: b.height, unit: b.width / natural(id) }];
+  });
+}
+
 /** the block a device is drawn in (its grab spot goes inside it) */
 export function deviceBlock(id: DeviceId): HTMLElement | null {
   return blocks[id];
@@ -154,19 +183,41 @@ function area(box: DOMRect): { area: Area; wide: boolean } {
   return { area: { x: 0, y: 0, w: box.width, h: wide ? vh - top - BOTTOM : vh - TOP - BOTTOM }, wide };
 }
 
-/** fit() for these boxes. On wide windows the controls help sits at the bottom left; if the
- * devices would cover it, they fit beside it or above it instead, whichever draws them bigger. */
-function fitAroundHelp(boxes: Box[], box: DOMRect): Fit {
+/** room kept round the devices, and extra space between them, in canvas units: the cables'
+ * jacks, arches and the Mac's jacks while two norns run (cables.ts sets it) */
+export type Pad = { top: number; right: number; bottom: number; left: number; gap: number };
+const NO_PAD: Pad = { top: 0, right: 0, bottom: 0, left: 0, gap: 0 };
+let pad: Pad = NO_PAD;
+export function setCanvasPad(p: Pad) {
+  if (JSON.stringify(p) === JSON.stringify(pad)) return;
+  pad = p;
+  schedule(true);
+}
+
+/** fit() for these boxes, keeping `pad` clear round them. On wide windows the controls help sits
+ * at the bottom left; if the devices would cover it, they fit beside it or above it instead,
+ * whichever draws them bigger. */
+function fitAroundHelp(boxes: Box[], box: DOMRect, p: Pad = NO_PAD): Fit {
   const { area: a, wide } = area(box);
   const opts = { gap: GAP, fitHeight: wide, minScale: MIN_SCALE };
-  const f = fit(boxes, a, opts);
+  // with room to keep: fit once to learn the scale, then again in the area less the room
+  const fitIn = (t: Area) => {
+    const f0 = fit(boxes, t, opts);
+    if (p === NO_PAD) return f0;
+    const s = f0.scale;
+    const inner = { x: t.x + p.left * s, y: t.y + p.top * s, w: t.w - (p.left + p.right) * s, h: t.h - (p.top + p.bottom) * s };
+    return fit(boxes, inner, { ...opts, gap: GAP + p.gap * s });
+  };
+  const f = fitIn(a);
   const hb = help?.getBoundingClientRect();
   if (!wide || !hb || !hb.width || !hb.height) return f;
   const h: Rect = { x: hb.left - box.left, y: hb.top - box.top, w: hb.width, h: hb.height };
-  if (!Object.values(f.rects).some((r) => overlaps(r, h))) return f;
+  const all = Object.values(f.rects);
+  const room = (r: Rect) => (p === NO_PAD ? r : { x: r.x - p.left * f.scale, y: r.y - p.top * f.scale, w: r.w + (p.left + p.right) * f.scale, h: r.h + (p.top + p.bottom) * f.scale });
+  if (!all.some((r) => overlaps(room(r), h))) return f;
   const beside = { ...a, x: h.x + h.w + GAP, w: a.w - (h.x + h.w + GAP) };
   const above = { ...a, h: h.y - GAP - a.y };
-  const tries = [beside, above].filter((t) => t.w > 0 && t.h > 0).map((t) => fit(boxes, t, opts));
+  const tries = [beside, above].filter((t) => t.w > 0 && t.h > 0).map(fitIn);
   return tries.reduce((best, t) => (t.scale > best.scale ? t : best), tries[0] ?? f);
 }
 
@@ -182,7 +233,7 @@ function arranged(box: DOMRect): Fit {
   const boxes = ids
     .filter((id) => !(pair && id === "norns-b"))
     .map((id) => (p && id === "norns" ? { id, w: p.w, ratio: p.ratio } : { id, w: natural(id), ratio: ratio(id) }));
-  const f = fitAroundHelp(boxes, box);
+  const f = fitAroundHelp(boxes, box, pad);
   if (p && f.rects.norns) {
     // split the pair's block in two: A on the left, B on the right, the gap between
     const r = f.rects.norns, k = r.w / p.w, w = natural("norns") * k;
@@ -215,8 +266,10 @@ function placed(box: DOMRect): Fit {
     const others = Object.values(shownAt);
     shownAt[id] = clashes(u, sz, others) ? { ...nearestFree(u, sz, others), ...sz } : u;
   }
-  const b = bounds(Object.values(shownAt));
-  if (!b) return { mode: "column", scale: 1, rects: {}, h: 0 };
+  const inner = bounds(Object.values(shownAt));
+  if (!inner) return { mode: "column", scale: 1, rects: {}, h: 0 };
+  // the room the cables need round the devices
+  const b = { x: inner.x - pad.left, y: inner.y - pad.top, w: inner.w + pad.left + pad.right, h: inner.h + pad.top + pad.bottom };
   const canvas = fitAroundHelp([{ id: "canvas", w: b.w, ratio: b.h / b.w }], box);
   const c = canvas.rects.canvas, s = canvas.scale;
   view = { scale: s, x: c.x - b.x * s, y: c.y - b.y * s };
@@ -304,6 +357,7 @@ function layout(move: boolean) {
     document.documentElement.clientWidth >= WIDE && !below ? window.innerHeight - box.top - window.scrollY - BOTTOM : 0;
   container.style.height = `${Math.ceil(Math.max(bottom, fill))}px`;
   if (shown().join() !== state.shown.join()) emit();
+  moved();
 }
 
 /** glide a block from where it was to where it now rests: it is drawn moved and scaled back
@@ -320,6 +374,7 @@ function flip(id: DeviceId, el: HTMLElement, from: { x: number; y: number; w: nu
   el.style.transform = `translateX(${x}px) translateY(${y}px) scale(${scale})`;
   const a = animate(el, { x: [x, 0], y: [y, 0], scale: [scale, 1] }, REFLOW);
   anims.set(id, a);
+  moved();
   a.finished.then(() => {
     if (anims.get(id) !== a) return;
     anims.delete(id);
@@ -351,7 +406,8 @@ function reorderPage() {
   if (!container) return;
   const focused = document.activeElement;
   const els = order.map((id) => blocks[id]).filter((el): el is HTMLElement => !!el);
-  if (els.every((el, i) => container.children[i] === el)) return;
+  const now = Array.from(container.children).filter((el) => el.classList.contains("dev"));
+  if (els.every((el, i) => now[i] === el)) return;
   container.append(...els);
   if (focused instanceof HTMLElement && document.activeElement !== focused) focused.focus({ preventScroll: true });
 }
@@ -422,6 +478,7 @@ function follow() {
   const x = drag.px - drag.fx * r.w - r.x;
   const y = drag.py - drag.fy * r.h - r.y;
   el.style.transform = `translateX(${x}px) translateY(${y}px)`;
+  moved();
 }
 
 function onMove(e: PointerEvent) {

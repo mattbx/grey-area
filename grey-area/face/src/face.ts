@@ -695,9 +695,27 @@ window.addEventListener("blur", () => {
 
 // ---- start ----------------------------------------------------------------
 
-interface Info {
+export interface Info {
   grid?: boolean;
   b?: boolean;
+  /** the audio patch between the norns (grey-area/run patch) */
+  patch?: string | null;
+}
+
+type InfoListener = (info: Info) => void;
+const infoListeners = new Set<InfoListener>();
+let lastInfo: Info | null = null;
+/** calls back with each answer from /api/info (every 2 s while the page follows norns b), and
+ * the last one now (cables.ts reads the patch from it) */
+export function onInfo(l: InfoListener): () => void {
+  infoListeners.add(l);
+  if (lastInfo) l(lastInfo);
+  return () => infoListeners.delete(l);
+}
+function tellInfo(info: Info | null) {
+  if (!info) return;
+  lastInfo = info;
+  for (const l of infoListeners) l(info);
 }
 
 /** face-server.py's /api/info, or null when another server serves the page */
@@ -717,6 +735,7 @@ let bSeen = 0;
  * stopping or restarting) changes nothing. */
 function follow(info: Info | null) {
   if (!info) return;
+  tellInfo(info);
   const now = performance.now();
   if (info.b) {
     bSeen = now;
@@ -730,6 +749,7 @@ async function start() {
   const info = await askInfo();
   watchRun(info);
   if (FOLLOW_B && info) {
+    tellInfo(info);
     if (info.b) bSeen = performance.now();
     await show(info.b ? "two" : "one");
     window.setInterval(async () => follow(await askInfo()), ASK_B_MS);

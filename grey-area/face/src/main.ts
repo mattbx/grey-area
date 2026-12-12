@@ -17,13 +17,22 @@ const parts: [string, () => Promise<unknown>][] = [
   ["files", () => import("./files")],
   ["grid", () => import("./grid")],
   ["arc", () => import("./arc")],
+  // the patch cables between the devices, while two norns run
+  ["cables", () => import("./cables")],
   ["status", () => import("./status")],
   // the floating control bar (React and shadcn/ui), last: it only calls the parts above
   ["bar", () => import("./bar/main")],
 ];
 
+// ?view=cables: the cable tuning page instead of the face (cable-lab.ts)
+const lab: typeof parts = [
+  ["theme", () => import("./themes").then((t) => t.loadTheme())],
+  ["cable lab", () => import("./cable-lab")],
+];
+
 (async () => {
-  for (const [name, load] of parts) {
+  const view = new URLSearchParams(location.search).get("view");
+  for (const [name, load] of view === "cables" ? lab : parts) {
     try {
       await load();
     } catch (err) {
