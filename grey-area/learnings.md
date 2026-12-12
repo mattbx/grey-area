@@ -69,6 +69,12 @@ Bugs in stock norns itself that we fix (or found and left) are listed in `upstre
   Qt class our GUI-less sclang doesn't have, and it shows on every boot. Start now names the
   SuperCollider app when it holds either port. Our own sclang and scsynth don't have the work
   dir on their command line, so that check skips our_pids' sclang and its child scsynth instead.
+- **When a stop script kills sclang, follow the TERM with a KILL, and wait for its port before
+  the next start.** `grey-area/run b restart` sent sclang a TERM only; it was still on its way
+  out when the new one booted, so the new sclang took 57221 instead of 57220 ("OSC rx port:
+  57221" in b's sclang.log) and b showed SUPERCOLLIDER FAIL on every restart. m0-mac.sh stop now
+  kills sclang with -9 after the grace period, and start waits up to 10 s for 57120 + 100 n to
+  be free, then names whoever still holds it. (two-norns v2)
 - **When you write shell for the Mac, run it under bash 3.2 as well.** macOS ships bash 3.2:
   no associative arrays, no `${var,,}`, no `mapfile`, and `set -u` rejects an empty array. In
   the cloud, bash-3.2.57 from ftp.gnu.org builds in a minute with
