@@ -35,11 +35,25 @@ const BOTTOM = 16;
 const WIDE = 768; // narrower windows keep one column that scrolls (Tailwind's md)
 const MIN_SCALE = 0.4; // below this a fitted column scrolls instead of shrinking
 // each block's height / width until it can be measured (norns before its skin has loaded)
-const FALLBACK: Record<DeviceId, number> = { norns: 1030 / 1575, "norns-b": 793.7 / 816.5, grid: 0.5, arc: 0.286 };
+const FALLBACK: Record<DeviceId, number> = {
+  norns: 1030 / 1575,
+  "norns-b": 793.7 / 816.5,
+  grid: 0.5,
+  arc: 0.286,
+  twister: 570 / 370,
+  keys: 230 / 760,
+};
 /** the gap between norns A and B when arranged as a pair, in px at their natural size */
 export const PAIR_GAP = 24;
 /** each device's partner: where it goes when it comes on with no place yet */
-const PARTNER: Record<DeviceId, DeviceId | null> = { norns: null, "norns-b": "norns", grid: "norns", arc: "norns" };
+const PARTNER: Record<DeviceId, DeviceId | null> = {
+  norns: null,
+  "norns-b": "norns",
+  grid: "norns",
+  arc: "norns",
+  twister: "norns",
+  keys: "norns",
+};
 // Animate UI's spring.reflow and transition.fade (@animate-ui/react/utils/motion), copied
 // here so the layout doesn't load React
 const REFLOW = { type: "spring", stiffness: 500, damping: 40 } as const;
@@ -51,6 +65,8 @@ const blocks = {
   "norns-b": document.getElementById("device-b"),
   grid: document.getElementById("grid-wrap"),
   arc: document.getElementById("arc-wrap"),
+  twister: document.getElementById("twister-wrap"),
+  keys: document.getElementById("keys-wrap"),
 } as Record<DeviceId, HTMLElement | null>;
 const help = document.getElementById("controls-help");
 // the shortcuts under the devices, on windows too narrow to have them at the bottom left
