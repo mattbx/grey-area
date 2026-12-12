@@ -7,16 +7,18 @@
 // is cable-curve.ts's.
 //
 // Drawn in one SVG layer behind the devices (#cables, the first thing in #devices): the jack
-// tabs sticking out of each device's edge, the cables, and their plugs. Each shield also gets two
+// tabs sticking out of each device's edge, the cables, and their plugs, each plug with a grip
+// that picks its cable up (drag to patch, further down). While a cable is held the layer comes
+// up over the devices. Each shield also gets two
 // marks under its tabs, in and out, filled while a cable is plugged in. The Mac's sound in and
 // out are two small fixed jacks left and right of everything.
 //
 // With one norns nothing is drawn: there is nothing to patch.
 
-import { build, type Cable, type ServerState } from "./patchbay";
+import { build, MAC_IN, MAC_OUT, move, unplug, type Cable, type Request, type ServerState } from "./patchbay";
 import { CABLE, curve, path, resting, still, sway, type End, type Point, type Sway } from "./cable-curve";
 import { devicesMoving, drawnDevices, onDevicesMove, setCanvasPad } from "./devices";
-import { onInfo } from "./face";
+import { askInfoNow, onInfo } from "./face";
 import { onGrid } from "./grid";
 import { onArc } from "./arc";
 
@@ -55,7 +57,8 @@ const sways = new Map<string, { s: Sway; mid: Point | null }>();
 
 const svg = document.createElementNS(SVGNS, "svg");
 svg.id = "cables";
-svg.setAttribute("aria-hidden", "true");
+svg.setAttribute("role", "group");
+svg.setAttribute("aria-label", "Cables");
 const tabs = document.createElementNS(SVGNS, "g");
 tabs.setAttribute("class", "tabs");
 const cords = document.createElementNS(SVGNS, "g");
@@ -64,8 +67,11 @@ const plugs = document.createElementNS(SVGNS, "g");
 plugs.setAttribute("class", "plugs");
 const macs = document.createElementNS(SVGNS, "g");
 macs.setAttribute("class", "macs");
+const grips = document.createElementNS(SVGNS, "g");
+grips.setAttribute("class", "grips");
+for (const g of [tabs, cords, plugs, macs]) g.setAttribute("aria-hidden", "true");
 // cables under the tabs too, so one passing a device goes behind its jacks as it does its body
-svg.append(cords, tabs, macs, plugs);
+svg.append(cords, tabs, macs, plugs, grips);
 /** the Mac's two jacks, named */
 const MAC_NAMES: Record<string, string> = { "mac-in.out": "Mac in", "mac-out.in": "Mac out" };
 container?.prepend(svg);
@@ -164,10 +170,12 @@ function draw(now: number) {
   svg.toggleAttribute("hidden", !on);
   marks(on);
   if (!on) {
+    if (held) letGo(true);
     sways.clear();
     pool(tabs, "rect", []);
     pool(cords, "path", []);
     pool(plugs, "rect", []);
+    pool(grips, "rect", []);
     pool(macs, "g", []);
     last = 0;
     return;
@@ -176,7 +184,12 @@ function draw(now: number) {
   const js = jacks();
   // cables only between jacks that are drawn
   const cables = bay.cables.filter((c) => js[c.from] && js[c.to]);
+  if (held && !cables.some((c) => c.id === held!.cable.id)) letGo(true);
   const used = new Set(cables.flatMap((c) => [c.from, c.to]));
+  // while a cable is held: the jacks it could go to, and the one under the pointer
+  const can = held ? targets(held, js) : new Set<string>();
+  if (held && !held.keys) held.target = nearest(held, js, can);
+  svg.classList.toggle("patching", !!held);
 
   // the tabs, one per jack on a device
   const tabIds = Object.keys(js).filter((id) => js[id].tab);
@@ -189,13 +202,28 @@ function draw(now: number) {
     el.setAttribute("height", t.h.toFixed(2));
     el.setAttribute("rx", (3 * js[id].unit).toFixed(2));
     el.classList.toggle("used", used.has(id));
+    el.classList.toggle("can", can.has(id));
+    el.classList.toggle("over", held?.target === id);
+  }
+
+  // where each cable's ends are drawn now: on their jacks, but a held end on the jack it is
+  // over, or hanging from the pointer
+  const ends = new Map<string, { a: Jack; b: Jack; ka: string; kb: string }>();
+  for (const c of cables) {
+    let a = js[c.from], b = js[c.to], ka = c.from, kb = c.to;
+    if (held?.cable.id === c.id) {
+      const free = held.target ? js[held.target] : held.at ? { x: held.at.x, y: held.at.y, nx: 0, ny: 1, tab: null, unit: a.unit } : null;
+      if (free && held.end === "from") [a, ka] = [free, "held"];
+      if (free && held.end === "to") [b, kb] = [free, "held"];
+    }
+    ends.set(c.id, { a, b, ka, kb });
   }
 
   // the cables, with their sway
   let swaying = false;
   const cordEls = pool(cords, "path", cables.flatMap((c) => [`${c.id}:edge`, c.id]));
   for (const c of cables) {
-    const a = js[c.from], b = js[c.to];
+    const { a, b } = ends.get(c.id)!;
     const plain = shape(a, b);
     const mid = { x: (plain[1].x + plain[2].x) / 2, y: (plain[1].y + plain[2].y) / 2 };
     const sw = sways.get(c.id) ?? { s: still(), mid: null };
@@ -211,26 +239,45 @@ function draw(now: number) {
     edge.setAttribute("class", `edge ${c.carries}`);
     edge.setAttribute("d", d);
     edge.setAttribute("stroke-width", (w + 2 * a.unit).toFixed(2));
-    cord.setAttribute("class", `cord ${c.carries}`);
+    cord.setAttribute("class", `cord ${c.carries}${held?.cable.id === c.id ? " held" : ""}`);
     cord.setAttribute("d", d);
     cord.setAttribute("stroke-width", w.toFixed(2));
   }
   for (const id of sways.keys()) if (!cables.some((c) => c.id === id)) sways.delete(id);
 
-  // the plugs, one at each end of each cable, along its jack's way out
-  const ends = cables.flatMap((c) => [c.from, c.to]);
-  const plugEls = pool(plugs, "rect", [...new Set(ends)]);
-  for (const id of new Set(ends)) {
-    const j = js[id], el = plugEls.get(id)!;
-    const u = j.unit, len = PLUG.l * u, wid = PLUG.w * u;
-    // from the tab's tip (or the Mac's jack) back along the way out to the cable's start
-    const x0 = j.x - j.nx * len, y0 = j.y - j.ny * len;
-    const x = Math.min(x0, j.x) - (j.nx ? 0 : wid / 2), y = Math.min(y0, j.y) - (j.ny ? 0 : wid / 2);
-    el.setAttribute("x", x.toFixed(2));
-    el.setAttribute("y", y.toFixed(2));
-    el.setAttribute("width", (j.nx ? len : wid).toFixed(2));
-    el.setAttribute("height", (j.ny ? len : wid).toFixed(2));
-    el.setAttribute("rx", (3 * u).toFixed(2));
+  // the plugs, one at each end of each cable, along its jack's way out; and over each a grip
+  // that picks the cable up by that end
+  const plugAt = new Map<string, Jack>();
+  const gripAt = new Map<string, { j: Jack; c: Cable; end: "from" | "to" }>();
+  for (const c of cables) {
+    const e = ends.get(c.id)!;
+    plugAt.set(e.ka, e.a);
+    plugAt.set(e.kb, e.b);
+    gripAt.set(`${c.id}|from`, { j: e.a, c, end: "from" });
+    gripAt.set(`${c.id}|to`, { j: e.b, c, end: "to" });
+  }
+  const plugEls = pool(plugs, "rect", [...plugAt.keys()]);
+  for (const [id, j] of plugAt) {
+    const r = plugRect(j), el = plugEls.get(id)!;
+    el.setAttribute("x", r.x.toFixed(2));
+    el.setAttribute("y", r.y.toFixed(2));
+    el.setAttribute("width", r.w.toFixed(2));
+    el.setAttribute("height", r.h.toFixed(2));
+    el.setAttribute("rx", (3 * j.unit).toFixed(2));
+  }
+  const gripEls = pool(grips, "rect", [...gripAt.keys()]);
+  for (const [key, { j, c, end }] of gripAt) {
+    const r = plugRect(j), pad = 6 * j.unit, el = gripEls.get(key)!;
+    el.setAttribute("x", (r.x - pad).toFixed(2));
+    el.setAttribute("y", (r.y - pad).toFixed(2));
+    el.setAttribute("width", (r.w + 2 * pad).toFixed(2));
+    el.setAttribute("height", (r.h + 2 * pad).toFixed(2));
+    if (!el.hasAttribute("tabindex")) {
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("role", "button");
+    }
+    const at = end === "from" ? c.from : c.to, other = end === "from" ? c.to : c.from;
+    el.setAttribute("aria-label", `${portName(at)} plug, cable to ${portName(other)}`);
   }
 
   // the Mac's jacks: a socket behind the plug, and its name above
@@ -252,19 +299,230 @@ function draw(now: number) {
     sock.setAttribute("width", size.toFixed(2));
     sock.setAttribute("height", size.toFixed(2));
     sock.setAttribute("rx", (4 * u).toFixed(2));
+    sock.classList.toggle("can", can.has(id));
+    sock.classList.toggle("over", held?.target === id);
     name.setAttribute("x", (back.x - j.nx * size / 2).toFixed(2));
     name.setAttribute("y", (back.y - size / 2 - 8 * u).toFixed(2));
     name.setAttribute("font-size", (11 * u).toFixed(2));
   }
 
   marks(true, used);
+  drawn = js;
   if (swaying || devicesMoving()) schedule();
   else last = 0;
+}
+
+/** a plug's rectangle: from its jack's tab tip (or the Mac's socket) back along the way out to
+ * where the cable starts */
+function plugRect(j: Jack) {
+  const u = j.unit, len = PLUG.l * u, wid = PLUG.w * u;
+  const x0 = j.x - j.nx * len, y0 = j.y - j.ny * len;
+  return {
+    x: Math.min(x0, j.x) - (j.nx ? 0 : wid / 2),
+    y: Math.min(y0, j.y) - (j.ny ? 0 : wid / 2),
+    w: j.nx ? len : wid,
+    h: j.ny ? len : wid,
+  };
 }
 
 function schedule() {
   if (!raf) raf = requestAnimationFrame(draw);
 }
+
+// ---- picking a cable up and putting it down (drag to patch) ----
+//
+// Press on a plug and drag: the cable comes with the pointer, and the jacks it could go to light
+// up (patchbay.ts says which). Drop it on one to rewire; drop it in empty space to unplug it
+// (audio goes back to the nearest patch without it; a grid's or arc's lead can't be unplugged,
+// so it swings back). Escape, or a drop next to where it was, changes nothing.
+//
+// From the keyboard: Enter on a plug picks it up, the arrow keys step through the jacks it could
+// go to, Enter puts it there, Delete unplugs it, Escape puts it back.
+//
+// The page only asks (/api/patch, /api/assign). The cables show the change at once, and the
+// server's next answer settles it; a request that fails puts them back.
+
+/** the jacks drawn last frame, for hit testing between frames */
+let drawn: Record<string, Jack> = {};
+type Held = { cable: Cable; end: "from" | "to"; at: Point | null; start: Point; target: string | null; keys: boolean };
+let held: Held | null = null;
+/** what the page asked for, until the server has answered: a server answer that disagrees
+ * meanwhile is an older one */
+let pending: { until: number } | null = null;
+const PENDING_MS = 5000;
+/** how far (in units) a pointer must go before a press becomes a drag, and how near a jack a
+ * drop must be to land in it */
+const DRAG_START = 6;
+const SNAP = 36;
+const HEADERS = { "X-Grey-Area": "1" };
+const announcer = document.getElementById("devices-status");
+const say = (text: string) => {
+  if (announcer) announcer.textContent = text;
+};
+
+/** a port's name, as the page says it */
+function portName(id: string): string {
+  if (id === MAC_IN) return "Mac in";
+  if (id === MAC_OUT) return "Mac out";
+  const [dev, jack] = id.split(".");
+  const device = dev === "norns-a" ? "norns A" : dev === "norns-b" ? "norns B" : dev === "grid" ? "Grid" : dev === "arc" ? "Arc" : dev;
+  return dev.startsWith("norns-") ? `${device} ${jack}` : device;
+}
+
+/** where the held cable could go: every drawn jack that patchbay.ts would rewire it to */
+function targets(h: Held, js: Record<string, Jack>): Set<string> {
+  const out = new Set<string>();
+  for (const id of Object.keys(js)) {
+    const a = move(state, h.cable.id, h.end, id);
+    if (a.ok && a.request) out.add(id);
+  }
+  return out;
+}
+
+/** the jack under the held end: the nearest one it could go to, within SNAP units */
+function nearest(h: Held, js: Record<string, Jack>, can: Set<string>): string | null {
+  if (!h.at) return null;
+  let best: string | null = null, bestD = Infinity;
+  for (const id of can) {
+    const j = js[id], r = plugRect(j);
+    const d = Math.hypot(h.at.x - (r.x + r.w / 2), h.at.y - (r.y + r.h / 2)) / j.unit;
+    if (d < SNAP && d < bestD) [best, bestD] = [id, d];
+  }
+  return best;
+}
+
+/** the pointer, in the cable layer's own pixels */
+function local(e: PointerEvent): Point {
+  const r = svg.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+function pickUp(c: Cable, end: "from" | "to", start: Point, keys: boolean) {
+  held = { cable: c, end, at: keys ? null : start, start, target: null, keys };
+  if (keys) {
+    say(`Holding the ${portName(end === "from" ? c.from : c.to)} plug. Arrows pick a jack, Enter plugs in, Delete unplugs, Escape puts it back`);
+  }
+  schedule();
+}
+
+/** puts the held cable down: on its target, unplugged, or back (cancel) */
+function letGo(cancel: boolean, unplugIt = false) {
+  const h = held;
+  held = null;
+  svg.classList.remove("patching");
+  schedule();
+  if (!h || cancel) return;
+  const u = drawn[h.end === "from" ? h.cable.from : h.cable.to]?.unit ?? 1;
+  const far = h.at ? Math.hypot(h.at.x - h.start.x, h.at.y - h.start.y) / u > SNAP : unplugIt;
+  if (!h.target && !far && !unplugIt) return;
+  const answer = h.target ? move(state, h.cable.id, h.end, h.target) : unplug(state, h.cable.id);
+  if (answer.ok && answer.request) void send(answer.request);
+  else if (!answer.ok && answer.why === "fixed") say(h.cable.carries === "audio" ? "That cable stays" : `The ${h.cable.carries} stays plugged into a norns`);
+}
+
+/** asks the server for a change, showing it now */
+async function send(r: Request) {
+  const before = { ...state };
+  if (r.kind === "patch") state.patch = r.name;
+  else state[r.device] = r.owner;
+  pending = { until: performance.now() + PENDING_MS };
+  schedule();
+  const url = r.kind === "patch" ? `/api/patch?name=${r.name}` : `/api/assign?kind=${r.device}&to=${r.owner}`;
+  let ok = false;
+  try {
+    ok = (await fetch(url, { method: "POST", headers: HEADERS })).ok;
+  } catch {
+    // the server is going: the stream says so (run-ending.ts)
+  }
+  pending = null;
+  if (!ok) {
+    Object.assign(state, before);
+    say("Couldn't change the patch");
+    schedule();
+    return;
+  }
+  say(r.kind === "patch" ? `Patch: ${PATCH_WORDS[r.name]}` : `${r.device === "grid" ? "Grid" : "Arc"} on norns ${r.owner.toUpperCase()}`);
+  if (r.kind === "patch") await askInfoNow();
+}
+const PATCH_WORDS: Record<string, string> = {
+  separate: "separate",
+  "a-into-b": "A into B",
+  "b-into-a": "B into A",
+  "a-into-b-dry": "A into B, A heard too",
+};
+
+/** the grip's cable and end, from its key */
+function gripOf(el: Element | null): { c: Cable; end: "from" | "to" } | null {
+  const key = (el as SVGElement | null)?.dataset?.key;
+  if (!key || !el?.closest?.("#cables .grips")) return null;
+  const [id, end] = key.split("|");
+  const c = build(state).cables.find((x) => x.id === id);
+  return c ? { c, end: end as "from" | "to" } : null;
+}
+
+let press: { c: Cable; end: "from" | "to"; start: Point; id: number } | null = null;
+svg.addEventListener("pointerdown", (e) => {
+  const g = gripOf(e.target as Element);
+  if (!g || e.button !== 0) return;
+  e.preventDefault();
+  press = { ...g, start: local(e), id: e.pointerId };
+});
+window.addEventListener("pointermove", (e) => {
+  if (press && e.pointerId === press.id && !held) {
+    const p = local(e), u = drawn[press.end === "from" ? press.c.from : press.c.to]?.unit ?? 1;
+    if (Math.hypot(p.x - press.start.x, p.y - press.start.y) / u < DRAG_START) return;
+    pickUp(press.c, press.end, press.start, false);
+  }
+  if (held && !held.keys && press && e.pointerId === press.id) {
+    held.at = local(e);
+    schedule();
+  }
+});
+const release = (cancel: boolean) => (e: PointerEvent) => {
+  if (!press || e.pointerId !== press.id) return;
+  press = null;
+  if (held && !held.keys) letGo(cancel);
+};
+window.addEventListener("pointerup", release(false));
+window.addEventListener("pointercancel", release(true));
+
+svg.addEventListener("keydown", (e) => {
+  const g = gripOf(e.target as Element);
+  if (!g) return;
+  if (!held) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      pickUp(g.c, g.end, { x: 0, y: 0 }, true);
+    }
+    return;
+  }
+  if (!held.keys) return;
+  e.preventDefault();
+  if (e.key === "Escape") {
+    letGo(true);
+    say("Put back");
+  } else if (e.key === "Enter" || e.key === " ") letGo(false);
+  else if (e.key === "Delete" || e.key === "Backspace") letGo(false, true);
+  else if (e.key.startsWith("Arrow")) {
+    // the jacks it could go to, left to right
+    const list = [...targets(held, drawn)].sort((a, b) => drawn[a].x - drawn[b].x || drawn[a].y - drawn[b].y);
+    if (!list.length) return say("No jack can take it");
+    const i = held.target ? list.indexOf(held.target) : -1;
+    const step = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1;
+    held.target = list[(i + step + list.length) % list.length];
+    say(`To ${portName(held.target)}`);
+    schedule();
+  }
+});
+svg.addEventListener("focusout", () => {
+  if (held?.keys) letGo(true);
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && held && !held.keys) {
+    press = null;
+    letGo(true);
+  }
+});
 
 // ---- the in and out marks on each shield ----
 
@@ -309,23 +567,27 @@ function marks(on: boolean, used: Set<string> = new Set()) {
 
 // ---- following the server and the devices ----
 
+/** a server answer that disagrees with what the page just asked for is an older one */
+const waiting = () => !!pending && performance.now() < pending.until;
+
 onInfo((info) => {
   const b = !!info.b, patch = info.patch ?? null;
   if (b === state.b && patch === state.patch) return;
+  if (waiting() && b === state.b) return;
   state.b = b;
   state.patch = patch;
   schedule();
 });
 onGrid((s) => {
   const owner = s.size ? (s.owner === "b" ? "b" : "a") : null;
-  if (owner !== state.grid) {
+  if (owner !== state.grid && !(waiting() && owner)) {
     state.grid = owner;
     schedule();
   }
 });
 onArc((s) => {
   const owner = s.size ? (s.owner === "b" ? "b" : "a") : null;
-  if (owner !== state.arc) {
+  if (owner !== state.arc && !(waiting() && owner)) {
     state.arc = owner;
     schedule();
   }

@@ -60,6 +60,8 @@
   --cable-plug: var(--shade-4); /* the plugs, outlined in --cable */
   --jack-tab: var(--norns-body); /* the jack tabs sticking out of each device, outlined in --norns-edge */
   --jack-mark: var(--muted-foreground); /* the in and out marks on a shield, filled while plugged */
+  --jack-can: color-mix(in oklab, var(--jack-tab), var(--led) 30%); /* a jack the held cable could go to */
+  --jack-over: color-mix(in oklab, var(--jack-tab), var(--led) 70%); /* the one it would go to now */
 
   /* ---- the virtual grid ---- */
   --grid-body: var(--shade-2);

@@ -30,6 +30,14 @@ main { color: var(--page-fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, 
 #cables .plugs rect { fill: var(--cable-plug); stroke: var(--cable); stroke-width: calc(var(--unit, 1px) * 1.5); }
 #cables .macs rect { fill: var(--jack-tab); stroke: var(--norns-edge); stroke-width: calc(var(--unit, 1px) * 1.5); }
 #cables .macs text { fill: var(--muted-foreground); text-anchor: middle; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+/* drag to patch: a grip over each plug; while a cable is held the layer comes up over the
+   devices, and the jacks it could go to light up */
+#cables .grips rect { fill: transparent; pointer-events: auto; cursor: grab; outline: none; }
+#cables .grips rect:focus-visible { stroke: var(--ring); stroke-width: calc(var(--unit, 1px) * 2); }
+#cables.patching { z-index: 20; }
+html:has(#cables.patching) { cursor: grabbing; }
+#cables .tabs rect.can, #cables .macs rect.can { fill: var(--jack-can); }
+#cables .tabs rect.over, #cables .macs rect.over { fill: var(--jack-over); }
 .jack-marks { pointer-events: none; }
 .jack-marks path { fill: none; stroke: var(--jack-mark); stroke-width: 2.5; stroke-linejoin: round; }
 .jack-marks path.used { fill: var(--jack-mark); }
