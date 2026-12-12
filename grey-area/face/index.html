@@ -12,27 +12,28 @@
 </head>
 <body>
 <!-- top left: the Grey Area logo, the control bar under it (src/bar/control-bar.tsx), and the
-     link to matron as a dot on the logo's corner (green, pinging, once the screen is live). The
-     line saying so shows beside the logo while the pointer is on it; screen readers hear it
-     from #status. -->
-<header aria-label="Connection" class="group/logo pointer-events-none fixed top-4 left-4 z-40 flex items-center gap-3">
-  <h1 class="pointer-events-auto flex size-9.5 shrink-0 items-center justify-center rounded-lg bg-(--logo-tile) text-(--logo-mark)">
+     link to matron as a dot on the logo's top right corner (green, pinging, once the screen is
+     live). The logo's tooltip says it in words, with a link to maiden (src/bar/link-tip.tsx);
+     screen readers hear it from #status. -->
+<header aria-label="Connection" class="pointer-events-none fixed top-4 left-4 z-40 flex items-center gap-3">
+  <h1 class="pointer-events-auto relative flex size-9.5 shrink-0 items-center justify-center rounded-lg bg-(--logo-tile) text-(--logo-mark)">
     <svg viewBox="0 0 36 36" class="size-8" aria-hidden="true" fill="currentColor">
       <rect width="3" height="10.5" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 4.21143 19.7678)"/>
       <rect width="3" height="23" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 8.80762 25.0711)"/>
       <rect width="3" height="10.5" rx="1.5" transform="matrix(0.707107 0.707107 0.707107 -0.707107 22.2422 21.5355)"/>
     </svg>
     <span class="sr-only">Grey Area</span>
+    <span id="link-tip"></span>
   </h1>
   <div id="link" data-state="wait" class="group text-sm text-muted-foreground">
-    <!-- the dot, on the logo tile's bottom right corner, ringed in the page's colour -->
-    <span class="absolute top-[27px] left-[27px] flex size-2.5 rounded-full ring-2 ring-(--page-bg)">
+    <!-- the dot, on the logo tile's top right corner, ringed in the page's colour -->
+    <span class="absolute top-[-3px] left-[31px] flex size-2.5 rounded-full ring-2 ring-(--page-bg)">
       <span class="absolute hidden size-full rounded-full bg-(--link-ok-ping) opacity-75 group-data-[state=ok]:inline-flex group-data-[state=ok]:motion-safe:animate-ping"></span>
       <span class="relative inline-flex size-full rounded-full bg-(--link-wait) group-data-[state=ok]:bg-(--link-ok) group-data-[state=off]:bg-(--link-off) group-data-[state=error]:bg-(--link-error)"></span>
     </span>
     <!-- announced (once per change), and seen (shimmering while it waits): src/live-text.ts -->
     <span id="status" role="status" class="sr-only">Loading</span>
-    <span id="link-text" data-state="wait" aria-hidden="true" class="pointer-events-none opacity-0 transition-opacity group-hover/logo:opacity-100">Loading</span>
+    <span id="link-text" data-state="wait" aria-hidden="true" class="hidden">Loading</span>
   </div>
 </header>
 <!-- bottom left on wide windows: the keyboard and mouse controls, which the control bar's

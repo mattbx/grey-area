@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { ControlBar } from "./control-bar";
 import { DeviceHandles } from "./device-handles";
 import { DropNotice } from "./drop-notice";
+import { LinkTip } from "./link-tip";
 import { LiveText } from "./live-text";
 
 // an aside, so the bar sits in a landmark of its own for screen readers
@@ -44,6 +45,16 @@ createRoot(handles).render(
     <DeviceHandles />
   </StrictMode>,
 );
+
+// the logo's tooltip: the link to matron in words, and a link to maiden (#link-tip, over the
+// logo tile in index.html)
+const tip = document.getElementById("link-tip");
+if (tip)
+  createRoot(tip).render(
+    <StrictMode>
+      <LinkTip />
+    </StrictMode>,
+  );
 
 // the shimmer's colours: the line's own colour, and a lighter glint
 const LINES: [name: string, id: string, color: string, glint: string][] = [

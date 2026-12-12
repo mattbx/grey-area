@@ -56,7 +56,7 @@ Every word on the page is short, since it sits beside a screen people are lookin
 
 ## The control bar
 
-A column of buttons sits at the top left of the window, under the logo (`src/bar/`, React and [shadcn/ui](https://ui.shadcn.com)). It stays put, and divider lines group it: power | Devices | Audio, folders, maiden | theme, capture, shortcuts, settings. The link to matron is a dot on the logo's corner; pointing at the logo shows what it says ("Live", "Reconnecting", "Stopped"). Every button has a tooltip, to its right, after 300 ms of hover (then at once while moving along the bar; `TooltipProvider` in `src/components/ui/tooltip.tsx`):
+A column of buttons sits at the top left of the window, under the logo (`src/bar/`, React and [shadcn/ui](https://ui.shadcn.com)). It stays put, and divider lines group it: power | Devices | Audio, folders, maiden | theme, capture, shortcuts, settings. The link to matron is a dot on the logo's top right corner; the logo's tooltip says it in words ("Connected to matron", "Reconnecting to matron", "Stopped") and, while connected, links to maiden in a new tab (`src/bar/link-tip.tsx`). Every button has a tooltip, to its right, after 300 ms of hover (then at once while moving along the bar; `TooltipProvider` in `src/components/ui/tooltip.tsx`):
 
 | Button | What it does |
 | --- | --- |
