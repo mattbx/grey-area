@@ -728,6 +728,14 @@ async function askInfo(): Promise<Info | null> {
   }
 }
 
+/** asks /api/info now rather than at the next 2 s tick: after the page changes the patch
+ * (cables.ts), so the cables show the server's answer at once */
+export async function askInfoNow(): Promise<void> {
+  const info = await askInfo();
+  if (FOLLOW_B) follow(info);
+  else tellInfo(info);
+}
+
 /** when norns b was last seen running */
 let bSeen = 0;
 

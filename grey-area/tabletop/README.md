@@ -17,7 +17,9 @@ device of its own on the canvas: drag its grab spot (top-right corner) to put it
 Arrange in the bar puts everything back. Click a face to give it the keyboard; the pointer
 plays whichever face it is on. Cables between the devices show the real wiring: the audio
 patch (with the Mac's sound in and out as two jacks at the sides) and which norns the grid and
-arc are plugged into. The marks on each shield light up while its in or out is plugged. To tune
+arc are plugged into. Drag a plug to another jack to rewire (the jacks that can take it light
+up), or into empty space to unplug it; Escape puts it back. From the keyboard: Tab to a plug,
+Enter, the arrow keys, Enter. The marks on each shield light up while its in or out is plugged. To tune
 how a cable hangs, open `http://127.0.0.1:5557/?view=cables`. A page opened with `?matron=` or `?skin=` shows that one face only, for
 example norns b's alone: `http://127.0.0.1:5557/?matron=ws://127.0.0.1:5658&skin=shield&name=B`.
 
