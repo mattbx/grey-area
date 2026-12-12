@@ -47,6 +47,9 @@ and for the control bar (grey-area/face/src/bar/):
                               not only the microphone) in <work dir>/settings/mic, which
                               the run script reads at start, then restarts Grey Area with it
                               (a plain restart keeps the run's GA_MIC)
+  POST /api/norns?b=on|off    starts or stops norns b beside this one, as grey-area/run b
+                              start or stop does (stop saves its state first), detached; the
+                              page sees b come and go through /api/info's "b"
 
 and the face page's virtual grid and arc (grey-area/face/src/grid.ts, arc.ts):
 
@@ -522,6 +525,8 @@ class Handler(SimpleHTTPRequestHandler):
                                         "restart": restart, "mic": mic, "device": device,
                                         "maiden": os.environ.get("GA_FACE_MAIDEN") or None,
                                         "b": bool(self.virtual and self.virtual.seen("b")),
+                                        # norns b can be started and stopped from the page
+                                        "norns": restart,
                                         "patch": current_patch()})
             if url.path == "/api/status":
                 return self.reply(200, self.audio_status())
@@ -541,6 +546,13 @@ class Handler(SimpleHTTPRequestHandler):
             if not can_restart():
                 return self.reply(503, {"error": "not started by run-norns-mac.sh"})
             return self.run_detached("stop", "quit")
+        if url.path == "/api/norns":
+            if not can_restart():
+                return self.reply(503, {"error": "not started by run-norns-mac.sh"})
+            b = q.get("b", [""])[0]
+            if b not in ("on", "off"):
+                return self.reply(400, {"error": "b is on or off"})
+            return self.norns_b(b == "on")
         if url.path in ("/api/restart", "/api/mic"):
             if not can_restart():
                 return self.reply(503, {"error": "not started by run-norns-mac.sh"})
@@ -604,6 +616,18 @@ class Handler(SimpleHTTPRequestHandler):
             subprocess.Popen([run, we, cmd], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                              close_fds=True, start_new_session=True, env=env or dict(os.environ))
         return self.reply(202, {answer: True})
+
+    def norns_b(self, on):
+        """starts or stops norns b, as grey-area/run b start|stop (tabletop/m0-mac.sh n = 1),
+        detached: a start takes a while, and a stop saves b's state first"""
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tabletop", "m0-mac.sh")
+        cmd = "start" if on else "stop"
+        with open(os.path.join(os.environ["GA_WE"], "logs", "lifecycle.log"), "a") as log:
+            log.write(f"grey-area: norns b {cmd} from the face's control bar\n")
+            log.flush()
+            subprocess.Popen(["bash", script, cmd, "1"], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             close_fds=True, start_new_session=True, env=dict(os.environ))
+        return self.reply(202, {"b": "starting" if on else "stopping"})
 
     def has_virtual(self):
         return bool(self.virtual and self.virtual.available)

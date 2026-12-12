@@ -3,7 +3,7 @@
 // button that opens the settings panel (a placeholder until the panel is built). Built from
 // shadcn/ui parts only; how it looks comes from the shadcn theme in ui.css.
 //
-// Top to bottom: power | Devices (every device on the canvas, Tidy layout) | Audio (input,
+// Top to bottom: power | Devices (norns A or A and B, every device on the canvas, Tidy layout) | Audio (input,
 // patch), folders, maiden | theme, capture, shortcuts, settings.
 //
 // It shows only what works where the page is served: with run-norns-mac.sh's face server,
@@ -355,6 +355,17 @@ export function ControlBar() {
       ),
     [],
   );
+  // norns b asked to start or stop from the Devices menu, until /api/info shows it happened
+  // (a start takes a while) or a minute has gone
+  const [bWant, setBWant] = useState<{ on: boolean; until: number } | null>(null);
+  useEffect(() => {
+    if (bWant && (two.b === bWant.on || performance.now() > bWant.until)) setBWant(null);
+  }, [two.b, bWant]);
+  const setNornsB = async (on: boolean) => {
+    if (on === two.b || bWant) return;
+    setBWant({ on, until: performance.now() + 60_000 });
+    if (!(await post(`/api/norns?b=${on ? "on" : "off"}`))) setBWant(null);
+  };
   const [midi, setMidi] = useState<Record<MidiDevice, boolean>>({ twister: false, keys: false });
   useEffect(() => onMidi(setMidi), []);
   const [help, setHelp] = useHelp();
@@ -449,6 +460,31 @@ export function ControlBar() {
         {info.restart && <Separator />}
         {/* every device that can be on the canvas, one submenu each, then the canvas' own items */}
         <BarMenu label="Devices" icon={<LayoutDashboardIcon />}>
+          {/* norns A alone, or A and B (grey-area/run b start or stop, through the face server) */}
+          {info.norns && (
+            <>
+              <DropdownMenuLabel>norns</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                aria-label="norns"
+                aria-describedby={bWant ? "norns-note" : undefined}
+                value={(bWant ? bWant.on : two.b) ? "ab" : "a"}
+                onValueChange={(v) => void setNornsB(v === "ab")}
+              >
+                <DropdownMenuRadioItem value="a" disabled={!!bWant || stopped}>
+                  A
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="ab" disabled={!!bWant || stopped}>
+                  A and B
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+              {bWant && (
+                <p id="norns-note" className="px-1.5 py-1 text-xs text-muted-foreground">
+                  {bWant.on ? "Starting B…" : "Stopping B…"}
+                </p>
+              )}
+              <DropdownMenuSeparator />
+            </>
+          )}
           {(info.arc || info.grid) && <DropdownMenuLabel>monome</DropdownMenuLabel>}
           {info.arc && (
             <DropdownMenuSub>

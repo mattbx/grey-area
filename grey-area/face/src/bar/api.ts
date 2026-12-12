@@ -19,6 +19,8 @@ export interface Info {
   device: string | null;
   /** maiden's URL, or null when it isn't built */
   maiden: string | null;
+  /** norns b can be started and stopped from the page (/api/norns; needs the run script) */
+  norns: boolean;
 }
 
 export const NO_SERVER: Info = {
@@ -30,6 +32,7 @@ export const NO_SERVER: Info = {
   mic: null,
   device: null,
   maiden: null,
+  norns: false,
 };
 
 export async function getInfo(): Promise<Info> {
