@@ -2,7 +2,7 @@
 // also draws the controls help (#controls-help and #controls-help-below in index.html, by
 // portals), the frame and toasts for dropped sound files (drop-notice.tsx), and the text you
 // see of the link line (#link-text, see src/live-text.ts), and the devices' move handles
-// (device-handles.tsx), each in a root of its own.
+// (device-handles.tsx), and the loader (loader.tsx), each in a root of its own.
 // The screen, light model, link and grid and arc drawing stay plain TypeScript outside React;
 // the bar only calls them (src/face.ts, grid.ts, arc.ts) and the face server.
 import { StrictMode } from "react";
@@ -11,6 +11,7 @@ import { ControlBar } from "./control-bar";
 import { DeviceHandles } from "./device-handles";
 import { DropNotice } from "./drop-notice";
 import { LinkTip } from "./link-tip";
+import { Loader } from "./loader";
 import { LiveText } from "./live-text";
 
 // an aside, so the bar sits in a landmark of its own for screen readers
@@ -32,6 +33,16 @@ document.body.appendChild(drops);
 createRoot(drops).render(
   <StrictMode>
     <DropNotice />
+  </StrictMode>,
+);
+
+// the loader over the whole page (src/loader.ts), in a root of its own
+const loader = document.createElement("div");
+loader.id = "loader";
+document.body.appendChild(loader);
+createRoot(loader).render(
+  <StrictMode>
+    <Loader />
   </StrictMode>,
 );
 

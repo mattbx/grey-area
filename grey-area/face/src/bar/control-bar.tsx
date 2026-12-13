@@ -72,6 +72,7 @@ import { onInfo } from "@/face";
 import { setPatch } from "@/cables";
 import { PATCHES, type Patch } from "@/patchbay";
 import { onMidi, showMidi, type MidiDevice } from "@/midi-devices";
+import { showLoader } from "@/loader";
 
 /** an icon button with a tooltip (to its right: the bar is a column at the left); `tip` shows
  * instead of the label when it says more; `asChild` lets a dropdown trigger or a link wrap it */
@@ -355,15 +356,40 @@ export function ControlBar() {
       ),
     [],
   );
-  // norns b asked to start or stop from the Devices menu, until /api/info shows it happened
-  // (a start takes a while) or a minute has gone
+  // norns b asked to start or stop from the Devices menu: the loader shows until /api/info
+  // shows it happened (a start takes a while) or a minute has gone. Cancel while starting
+  // stops it again; if b turns up anyway in that minute (its start was too far along), it is
+  // stopped once more.
   const [bWant, setBWant] = useState<{ on: boolean; until: number } | null>(null);
+  const bLoader = useRef<ReturnType<typeof showLoader> | null>(null);
+  const bCancelled = useRef(0);
   useEffect(() => {
     if (bWant && (two.b === bWant.on || performance.now() > bWant.until)) setBWant(null);
+    if (two.b && performance.now() < bCancelled.current) {
+      bCancelled.current = 0;
+      void post("/api/norns?b=off");
+    }
   }, [two.b, bWant]);
+  useEffect(() => {
+    if (!bWant) {
+      bLoader.current?.done();
+      bLoader.current = null;
+    }
+  }, [bWant]);
   const setNornsB = async (on: boolean) => {
     if (on === two.b || bWant) return;
     setBWant({ on, until: performance.now() + 60_000 });
+    bLoader.current = showLoader({
+      label: on ? "Starting norns B…" : "Stopping norns B…",
+      cancel: on
+        ? () => {
+            bLoader.current = null;
+            bCancelled.current = performance.now() + 60_000;
+            setBWant({ on: false, until: performance.now() + 60_000 });
+            void post("/api/norns?b=off");
+          }
+        : undefined,
+    });
     if (!(await post(`/api/norns?b=${on ? "on" : "off"}`))) setBWant(null);
   };
   const [midi, setMidi] = useState<Record<MidiDevice, boolean>>({ twister: false, keys: false });
@@ -466,7 +492,6 @@ export function ControlBar() {
               <DropdownMenuLabel>norns</DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 aria-label="norns"
-                aria-describedby={bWant ? "norns-note" : undefined}
                 value={(bWant ? bWant.on : two.b) ? "ab" : "a"}
                 onValueChange={(v) => void setNornsB(v === "ab")}
               >
@@ -477,11 +502,6 @@ export function ControlBar() {
                   A and B
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
-              {bWant && (
-                <p id="norns-note" className="px-1.5 py-1 text-xs text-muted-foreground">
-                  {bWant.on ? "Starting B…" : "Stopping B…"}
-                </p>
-              )}
               <DropdownMenuSeparator />
             </>
           )}
