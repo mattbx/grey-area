@@ -10,13 +10,11 @@
 // everything; with any other static server (or later the web version), the screenshot and
 // the panel.
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   AudioLinesIcon,
   AudioLinesOffIcon,
   CameraIcon,
   FolderOpenIcon,
-  KeyboardIcon,
   LayoutDashboardIcon,
   PaletteIcon,
   LoaderCircleIcon,
@@ -50,19 +48,16 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { onGrid, setGridSize, type GridState } from "@/grid";
 import { onArc, setArcFine, setArcPush, setArcSize, type ArcState } from "@/arc";
 import { FINE_DEFAULT, FINE_PRESETS, isFine, type Fine } from "@/wheel-accel";
-import { forPageUI } from "@/keys";
 import { onLine } from "@/live-text";
 import { THEMES, chooseTheme, currentTheme } from "@/themes";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
-import { ControlsHelp } from "./controls-help";
+import { Shortcuts } from "./controls-help";
 import { saveScreenshot } from "./screenshot";
 import { MAX_MS, startRecording, videoType, type RecordFormat, type Recording } from "./record";
 import type { FrameKind } from "./frame";
@@ -300,36 +295,6 @@ interface Confirm {
   quit?: boolean;
 }
 
-const HELP_STORE = "ga-controls-help";
-
-/** whether the controls help shows: on until it is turned off, then remembered in this browser */
-function useHelp() {
-  const [help, setHelp] = useState(() => {
-    try {
-      return localStorage.getItem(HELP_STORE) !== "off";
-    } catch {
-      return true; // private window
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem(HELP_STORE, help ? "on" : "off");
-    } catch {
-      /* private window */
-    }
-  }, [help]);
-  // ? (shift and /) shows and hides it too; no norns key uses it
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (forPageUI(e)) return; // typed into a menu, the panel or a field
-      if (e.key === "?" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) setHelp((h) => !h);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  return [help, setHelp] as const;
-}
-
 export function ControlBar() {
   const [info, setInfo] = useState<Info>(NO_SERVER);
   const [grid, setGrid] = useState<GridState>({ size: 0 });
@@ -394,8 +359,6 @@ export function ControlBar() {
   };
   const [midi, setMidi] = useState<Record<MidiDevice, boolean>>({ twister: false, keys: false });
   useEffect(() => onMidi(setMidi), []);
-  const [help, setHelp] = useHelp();
-  const helpRoots = ["controls-help", "controls-help-below"].map((id) => document.getElementById(id));
 
   // stopped (the link line says so, face.ts), or quitting: restarting and the input need a
   // running Grey Area, so they wait. When it starts again (from the terminal), show the new
@@ -648,33 +611,15 @@ export function ControlBar() {
 
         <Separator />
         {/* the screenshot and recording are used less than the rest, so they sit at the end,
-            before the shortcuts toggle and settings (the maintainer, 2026-11-28) */}
+            before settings (the maintainer, 2026-11-28) */}
         <ThemeControl />
         <CaptureControl />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Toggle size="sm" className="size-7 px-0 [&_svg:not([class*='size-'])]:size-4" aria-label="Shortcuts" aria-keyshortcuts="?" pressed={help} onPressedChange={setHelp}>
-              <KeyboardIcon />
-            </Toggle>
-          </TooltipTrigger>
-          <TooltipContent side="right">
-            {help ? "Hide" : "Show"} shortcuts <Kbd>?</Kbd>
-          </TooltipContent>
-        </Tooltip>
         <BarButton label="Settings" onClick={() => setPanel(true)}>
           <Settings2Icon />
         </BarButton>
       </div>
 
-      {helpRoots.map(
-        (root) =>
-          root &&
-          createPortal(
-            <ControlsHelp show={help} grid={grid.size > 0} arc={arc.size > 0} push={push} />,
-            root,
-            root.id,
-          ),
-      )}
+      <Shortcuts grid={grid.size > 0} arc={arc.size > 0} push={push} />
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>

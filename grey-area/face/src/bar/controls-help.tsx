@@ -1,26 +1,28 @@
-// controls-help.tsx - the keyboard and mouse controls, as text drawn with shadcn's Kbd: pinned
-// to the bottom left on wide windows, under the face on narrower ones (both drawn, CSS shows
-// one). The control bar's keyboard button (or ?) shows and hides them. The norns keys come
-// from keys.ts's own maps, so they can't drift from what the keys do; the grid and arc show
-// only while they are on.
+// controls-help.tsx - the keyboard and mouse controls, in a popover from a ghost button fixed at
+// the top right of the window. It floats over the devices (nothing moves to make room), is
+// closed when Grey Area starts, and closes again with its X, a click outside, Escape, or ? (the
+// keyboard shortcut that opens it). The norns keys come from keys.ts's own maps, so they can't
+// drift from what the keys do; the grid and arc show only while they are on.
 //
 // Each device is a block, in the order the devices are on the page (devices.ts: norns, grid,
-// arc unless moved with their handles), top to bottom. Blocks stack up from the bottom, so a
-// device turned on last in the order comes in at the bottom and pushes the others up. That
-// follows Animate UI's list recipe, with its motion tokens: a new block fades in and rises 8px;
-// a block that goes fades and shrinks a little in place while the others glide down to close
-// the gap. Under reduced motion only the fades are left (ReducedMotionConfig drops the rise and
-// the glide).
+// arc unless moved with their handles), top to bottom. Animate UI's list recipe, with its motion
+// tokens: a block turned on while it is open fades in and rises 8px; a block that goes fades
+// and shrinks a little in place while the ones below glide up. Under reduced motion only the
+// fades are left (ReducedMotionConfig drops the rise and the glide).
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import {
   ReducedMotionConfig,
   spring,
   transition,
-  useMotionTokens,
   useShouldReduceMotion,
   useTempoTransition,
 } from "@animate-ui/react/utils/motion";
+import { useEffect, useState } from "react";
+import { KeyboardIcon, XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { forPageUI } from "@/keys";
 import { ENCMAP, KEYMAP, SPACE_K1 } from "@/keys";
 import { useDevices } from "./device-handles";
 
@@ -65,13 +67,7 @@ type Section = { id: string; title: string; rows: Row[] };
 function Block({ section }: { section: Section }) {
   const move = useTempoTransition(spring.reflow);
   const fade = useTempoTransition(transition.fade);
-  // The stack is anchored at the bottom, so a new block lands where the others still are
-  // until they have glided up: it waits for most of that glide (0.1 s, about 80% of
-  // spring.reflow's way) before it fades in and rises, so it never shows over them. Our one
-  // change to the recipe; under reduced motion nothing glides, so nothing waits.
-  const { tempo } = useMotionTokens();
   const reduce = useShouldReduceMotion();
-  const wait = reduce ? 0 : 0.1 * tempo;
   // a block on its way out can't be reached or read any more
   const present = useIsPresent();
   return (
@@ -81,11 +77,11 @@ function Block({ section }: { section: Section }) {
       inert={!present}
       layout="position"
       initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0, transition: { ...move, delay: wait, opacity: { ...fade, delay: wait } } }}
+      animate={{ opacity: 1, y: 0, transition: { ...move, opacity: fade } }}
       // (under reduced motion Motion would set the scale at once, a visible jump: keep it at 1)
       exit={{ opacity: 0, scale: reduce ? 1 : 0.96, transition: fade }}
       transition={move}
-      className="grid origin-bottom-left grid-cols-[--spacing(28)_1fr] items-center gap-x-4 gap-y-2"
+      className="grid origin-top-left grid-cols-[--spacing(28)_1fr] items-center gap-x-4 gap-y-2"
     >
       <h2 className="col-span-2 font-medium text-foreground">{section.title}</h2>
       {section.rows.map(([how, what]) => (
@@ -98,13 +94,11 @@ function Block({ section }: { section: Section }) {
   );
 }
 
-export function ControlsHelp({
-  show,
+function ControlsHelp({
   grid,
   arc,
   push,
 }: {
-  show: boolean;
   grid: boolean;
   arc: boolean;
   push: string;
@@ -157,19 +151,67 @@ export function ControlsHelp({
   };
   const on: Record<string, boolean> = { norns: true, grid, arc };
   const { order } = useDevices();
-  const sections = show ? order.filter((id) => on[id]).map((id) => byDevice[id]) : [];
+  const sections = order.filter((id) => on[id]).map((id) => byDevice[id]);
 
   // gap, not margins, between blocks: a block leaving is taken out of the flow at once
-  // (popLayout), and anchored to the bottom, so the ones above close the gap downwards
+  // (popLayout), so the ones below close the gap upwards
   return (
     <ReducedMotionConfig>
       <div className="flex flex-col gap-6 font-sans text-xs text-muted-foreground">
-        <AnimatePresence mode="popLayout" initial={false} anchorY="bottom">
+        <AnimatePresence mode="popLayout" initial={false}>
           {sections.map((section) => (
             <Block key={section.id} section={section} />
           ))}
         </AnimatePresence>
       </div>
     </ReducedMotionConfig>
+  );
+}
+
+/** the shortcuts button, fixed top right, and its popover. Closed on every start (not
+ * remembered). Focus stays on the page while it is open, so the norns keys still play and
+ * can be tried while reading. */
+export function Shortcuts({ grid, arc, push }: { grid: boolean; arc: boolean; push: string }) {
+  const [open, setOpen] = useState(false);
+  // ? (shift and /) opens and closes it too; no norns key uses it
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (forPageUI(e)) return; // typed into a menu, the panel or a field
+      if (e.key === "?" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) setOpen((o) => !o);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <div className="fixed top-4 right-4 z-40">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Shortcuts"
+            aria-keyshortcuts="?"
+            className="text-muted-foreground hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground"
+          >
+            <KeyboardIcon />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          sideOffset={8}
+          collisionPadding={16}
+          // the page keeps the keyboard: a focused popover (role dialog) would hold back the norns keys
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          className="relative w-auto max-h-(--radix-popover-content-available-height) overflow-y-auto bg-popover/80 p-6 pr-12"
+        >
+          <PopoverClose asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Close" className="absolute top-4 right-4 text-muted-foreground hover:text-foreground">
+              <XIcon />
+            </Button>
+          </PopoverClose>
+          <ControlsHelp grid={grid} arc={arc} push={push} />
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-/* the face page's own styles (the control bar, the link line and the controls help use shadcn's, in ui.css).
+/* the face page's own styles (the control bar, the link line and the shortcuts popover use shadcn's, in ui.css).
    Colours come from the theme's tokens (theme.css); there are none here but the debug overlay's. */
 html, body { margin: 0; height: 100%; background: var(--page-bg); }
 /* the page's own type is set on main, not body, so the control bar's menus and tooltips
