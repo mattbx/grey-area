@@ -5,7 +5,7 @@
 // is fading, then clears and stops: nothing runs when the strip is still. The light is the theme's
 // --led, read each time a touch starts, so a theme change reaches it.
 
-import { GLOW, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
+import { GLOW, across, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -77,7 +77,8 @@ export function touchGlow(svg: SVGSVGElement, box: StripBox) {
     const s = shape();
     trimSamples(samples, now, s);
     const { width: cw, height: ch } = canvas;
-    const rows = glowProfile(samples, now, box.h, ch, held, s);
+    const fresh = new Float32Array(ch);
+    const rows = glowProfile(samples, now, box.h, ch, held, s, fresh);
     let peak = 0;
     for (const v of rows) peak = Math.max(peak, v);
     if (peak * 255 < 1 && !held) {
@@ -85,20 +86,13 @@ export function touchGlow(svg: SVGSVGElement, box: StripBox) {
       samples.length = 0;
       return; // dark again: stop
     }
-    // across the strip the light is brightest in the middle and never quite dark at the edges
-    const across = new Float32Array(cw);
-    const sx = cw * 0.3;
-    for (let c = 0; c < cw; c++) {
-      const dx = c + 0.5 - cw / 2;
-      across[c] = 0.4 + 0.6 * Math.exp(-(dx * dx) / (2 * sx * sx));
-    }
     const img = ctx.createImageData(cw, ch);
     const d = img.data;
     for (let r = 0; r < ch; r++) {
       const v = rows[r];
       if (v * 255 < 0.5) continue;
       for (let c = 0; c < cw; c++) {
-        const [R, G, B, A] = glowColour(led, v * across[c]);
+        const [R, G, B, A] = glowColour(led, v * across(fresh[r], (2 * (c + 0.5)) / cw - 1));
         const i = (r * cw + c) * 4;
         d[i] = R;
         d[i + 1] = G;
