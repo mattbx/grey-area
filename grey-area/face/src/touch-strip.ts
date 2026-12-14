@@ -5,9 +5,11 @@
 // is fading, then clears and stops: nothing runs when the strip is still. The light is the theme's
 // --led, read each time a touch starts, so a theme change reaches it.
 
-import { GLOW, across, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
+import { GLOW, GLOW_LONG, across, acrossFlat, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+/** ?trail=long brings back the first trail (150 ms, no taper), to compare by eye */
+const long = new URLSearchParams(location.search).get("trail") === "long";
 
 /** the strip's inner rectangle in the drawing's units, and the drawing's size */
 export interface StripBox {
@@ -68,7 +70,7 @@ export function touchGlow(svg: SVGSVGElement, box: StripBox) {
     return !!ctx;
   };
 
-  const shape = () => (reduced.matches ? { ...GLOW, tau: 1 } : GLOW);
+  const shape = () => (reduced.matches ? { ...GLOW, tau: 1 } : long ? GLOW_LONG : GLOW);
 
   const paint = () => {
     frame = 0;
@@ -86,13 +88,14 @@ export function touchGlow(svg: SVGSVGElement, box: StripBox) {
       samples.length = 0;
       return; // dark again: stop
     }
+    const u = Float32Array.from({ length: cw }, (_, c) => (2 * (c + 0.5)) / cw - 1); // -1..1 across
     const img = ctx.createImageData(cw, ch);
     const d = img.data;
     for (let r = 0; r < ch; r++) {
       const v = rows[r];
       if (v * 255 < 0.5) continue;
       for (let c = 0; c < cw; c++) {
-        const [R, G, B, A] = glowColour(led, v * across(fresh[r], (2 * (c + 0.5)) / cw - 1));
+        const [R, G, B, A] = glowColour(led, v * (long ? acrossFlat(u[c]) : across(fresh[r], u[c])));
         const i = (r * cw + c) * 4;
         d[i] = R;
         d[i + 1] = G;

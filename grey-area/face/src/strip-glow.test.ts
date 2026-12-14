@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GLOW, across, forgetAfter, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
+import { GLOW, across, acrossFlat, forgetAfter, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
 
 const L = 144, ROWS = 144; // one row per unit: row r is at y = r + 0.5
 
@@ -61,6 +61,15 @@ describe("touch strip glow", () => {
     expect(halfWidth(1)).toBeGreaterThan(halfWidth(0.5));
     expect(halfWidth(0.5)).toBeGreaterThan(halfWidth(0.1));
     expect(across(0.1, 1)).toBeLessThan(0.01); // a fading tail doesn't reach the edges
+  });
+
+  it("the first trail (?trail=long) is the same width all along, as it was", () => {
+    // the old painter: 0.4 + 0.6 * gaussian with sigma 0.3 of the strip width
+    const cw = 60;
+    for (const c of [0, 15, 29, 45]) {
+      const dx = c + 0.5 - cw / 2, sx = cw * 0.3;
+      expect(acrossFlat((2 * (c + 0.5)) / cw - 1)).toBeCloseTo(0.4 + 0.6 * Math.exp(-(dx * dx) / (2 * sx * sx)), 9);
+    }
   });
 
   it("dim light is the LED colour; the core warms toward white but keeps a tint", () => {

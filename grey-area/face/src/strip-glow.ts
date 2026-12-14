@@ -20,6 +20,8 @@ export interface GlowShape {
 }
 
 export const GLOW: GlowShape = { sigma: 5, tau: 80 };
+/** the first trail, kept to compare (?trail=long): longer, and the same width all along */
+export const GLOW_LONG: GlowShape = { sigma: 5, tau: 150 };
 
 /** light from one segment at row y, 0..1, and how fresh its light is there (1 = now) */
 function segment(a: Sample, b: Sample, y: number, now: number, shape: GlowShape): [number, number] {
@@ -80,6 +82,9 @@ export function across(f: number, u: number) {
   const edge = 0.3 * f * f; // a little light reaches the edges, only near the finger
   return edge + (1 - edge) * Math.exp(-(u * u) / (2 * width * width));
 }
+
+/** across the strip for the first trail (?trail=long): no taper, a gaussian on a 0.4 floor */
+export const acrossFlat = (u: number) => 0.4 + 0.6 * Math.exp(-(u * u) / (2 * 0.6 * 0.6));
 
 /** the colour for a light level: the theme's LED colour, warming to near white in the hot core */
 export function glowColour(led: readonly [number, number, number], v: number): [number, number, number, number] {
