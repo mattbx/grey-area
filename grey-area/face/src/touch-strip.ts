@@ -5,11 +5,12 @@
 // is fading, then clears and stops: nothing runs when the strip is still. The light is the theme's
 // --led, read each time a touch starts, so a theme change reaches it.
 
-import { GLOW, GLOW_LONG, across, acrossFlat, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
+import { TRAILS, acrossFor, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-/** ?trail=long brings back the first trail (150 ms, no taper), to compare by eye */
-const long = new URLSearchParams(location.search).get("trail") === "long";
+/** ?trail=short or long swaps the trail (strip-glow.ts TRAILS), to compare by eye; halfway otherwise */
+const pick = new URLSearchParams(location.search).get("trail");
+const trail = pick === "short" || pick === "long" ? TRAILS[pick] : TRAILS.mid;
 
 /** the strip's inner rectangle in the drawing's units, and the drawing's size */
 export interface StripBox {
@@ -70,17 +71,17 @@ export function touchGlow(svg: SVGSVGElement, box: StripBox) {
     return !!ctx;
   };
 
-  const shape = () => (reduced.matches ? { ...GLOW, tau: 1 } : long ? GLOW_LONG : GLOW);
+  const shape = () => (reduced.matches ? { ...trail, tau: 1 } : trail);
 
   const paint = () => {
     frame = 0;
     if (!canvas || !ctx) return;
     const now = performance.now();
-    const s = shape();
-    trimSamples(samples, now, s);
+    const sh = shape();
+    trimSamples(samples, now, sh);
     const { width: cw, height: ch } = canvas;
     const fresh = new Float32Array(ch);
-    const rows = glowProfile(samples, now, box.h, ch, held, s, fresh);
+    const rows = glowProfile(samples, now, box.h, ch, held, sh, fresh);
     let peak = 0;
     for (const v of rows) peak = Math.max(peak, v);
     if (peak * 255 < 1 && !held) {
@@ -95,7 +96,7 @@ export function touchGlow(svg: SVGSVGElement, box: StripBox) {
       const v = rows[r];
       if (v * 255 < 0.5) continue;
       for (let c = 0; c < cw; c++) {
-        const [R, G, B, A] = glowColour(led, v * (long ? acrossFlat(u[c]) : across(fresh[r], u[c])));
+        const [R, G, B, A] = glowColour(led, v * acrossFor(sh, fresh[r], u[c]));
         const i = (r * cw + c) * 4;
         d[i] = R;
         d[i + 1] = G;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GLOW, across, acrossFlat, forgetAfter, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
+import { GLOW, TRAILS, across, acrossFlat, acrossFor, forgetAfter, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
 
 const L = 144, ROWS = 144; // one row per unit: row r is at y = r + 0.5
 
@@ -69,6 +69,15 @@ describe("touch strip glow", () => {
     for (const c of [0, 15, 29, 45]) {
       const dx = c + 0.5 - cw / 2, sx = cw * 0.3;
       expect(acrossFlat((2 * (c + 0.5)) / cw - 1)).toBeCloseTo(0.4 + 0.6 * Math.exp(-(dx * dx) / (2 * sx * sx)), 9);
+    }
+  });
+
+  it("the halfway trail sits between the short and the long one", () => {
+    expect(GLOW).toBe(TRAILS.mid);
+    expect(TRAILS.mid.tau).toBe((TRAILS.short.tau + TRAILS.long.tau) / 2);
+    for (const [f, u] of [[1, 0.5], [0.3, 0.4], [0.1, 0.9]]) {
+      const lo = acrossFor(TRAILS.short, f, u), hi = acrossFor(TRAILS.long, f, u);
+      expect(acrossFor(TRAILS.mid, f, u)).toBeCloseTo((lo + hi) / 2, 9);
     }
   });
 
