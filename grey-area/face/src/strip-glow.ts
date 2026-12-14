@@ -19,15 +19,17 @@ export interface GlowShape {
   tau: number;
 }
 
-export const GLOW: GlowShape = { sigma: 5, tau: 150 };
+export const GLOW: GlowShape = { sigma: 5, tau: 80 };
 
-/** light from one segment at row y: 0..1 */
-function segment(a: Sample, b: Sample, y: number, now: number, shape: GlowShape) {
+/** light from one segment at row y, 0..1, and how fresh its light is there (1 = now) */
+function segment(a: Sample, b: Sample, y: number, now: number, shape: GlowShape): [number, number] {
   const dy = b.y - a.y;
   const s = dy === 0 ? 1 : Math.max(0, Math.min(1, (y - a.y) / dy));
   const d = y - (a.y + s * dy);
   const age = Math.max(0, now - (a.t + s * (b.t - a.t)));
-  return Math.exp(-age / shape.tau) * Math.exp(-(d * d) / (2 * shape.sigma * shape.sigma));
+  const fresh = Math.exp(-age / shape.tau);
+  // freshness spreads twice as far as the light, so the width eases between head and tail
+  return [fresh * Math.exp(-(d * d) / (2 * shape.sigma * shape.sigma)), fresh * Math.exp(-(d * d) / (8 * shape.sigma * shape.sigma))];
 }
 
 /**
@@ -35,17 +37,22 @@ function segment(a: Sample, b: Sample, y: number, now: number, shape: GlowShape)
  * samples: oldest first. While the finger is down (held = true) it is still at the last sample,
  * so the light under it stays full; after release it fades with the rest.
  * rows: how many rows; row r sits at y = (r + 0.5) * length / rows.
+ * fresh, if given, gets each row's age as 0..1 (1 = under the finger now), for the taper.
  */
-export function glowProfile(samples: readonly Sample[], now: number, length: number, rows: number, held: boolean, shape = GLOW) {
+export function glowProfile(samples: readonly Sample[], now: number, length: number, rows: number, held: boolean, shape = GLOW, fresh?: Float32Array) {
   const out = new Float32Array(rows);
   if (!samples.length) return out;
   const pts = held ? [...samples, { y: samples[samples.length - 1].y, t: now }] : samples;
   for (let r = 0; r < rows; r++) {
     const y = ((r + 0.5) * length) / rows;
-    let v = 0;
-    if (pts.length === 1) v = segment(pts[0], pts[0], y, now, shape);
-    for (let i = 1; i < pts.length; i++) v = Math.max(v, segment(pts[i - 1], pts[i], y, now, shape));
+    let v = 0, f = 0;
+    for (let i = pts.length === 1 ? 0 : 1; i < pts.length; i++) {
+      const [l, age] = segment(pts[Math.max(0, i - 1)], pts[i], y, now, shape);
+      v = Math.max(v, l);
+      f = Math.max(f, age);
+    }
     out[r] = v;
+    if (fresh) fresh[r] = f;
   }
   return out;
 }
@@ -60,6 +67,18 @@ export function trimSamples(samples: Sample[], now: number, shape = GLOW) {
   while (i < samples.length - 1 && samples[i + 1].t < cut) i++;
   if (i) samples.splice(0, i);
   return samples;
+}
+
+/**
+ * How much of a row's light reaches a point across the strip: u is -1..1 from edge to edge, f is
+ * how fresh the row's light is (1 under the finger, falling with age). The light under the finger
+ * is round and wide, with the edges just lit; older light narrows to a thin line down the middle,
+ * so the trail tapers to a point instead of ending in a flat band.
+ */
+export function across(f: number, u: number) {
+  const width = 0.16 + 0.44 * f; // gaussian sigma as a share of the half width
+  const edge = 0.3 * f * f; // a little light reaches the edges, only near the finger
+  return edge + (1 - edge) * Math.exp(-(u * u) / (2 * width * width));
 }
 
 /** the colour for a light level: the theme's LED colour, warming to near white in the hot core */

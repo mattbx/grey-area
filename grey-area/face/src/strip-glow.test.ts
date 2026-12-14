@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GLOW, forgetAfter, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
+import { GLOW, across, forgetAfter, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
 
 const L = 144, ROWS = 144; // one row per unit: row r is at y = r + 0.5
 
@@ -16,6 +16,14 @@ describe("touch strip glow", () => {
     const p = glowProfile([{ y: 10.5, t: 0 }, { y: 100.5, t: 16 }], 2000, L, ROWS, true);
     expect(p[100]).toBeCloseTo(1, 6);
     expect(p[40] * 255).toBeLessThan(0.01); // far below one step of 8-bit colour
+  });
+
+  it("reports how fresh each row's light is, for the taper", () => {
+    const fresh = new Float32Array(ROWS);
+    glowProfile([{ y: 10.5, t: 0 }, { y: 130.5, t: 160 }], 160, L, ROWS, true, GLOW, fresh);
+    expect(fresh[130]).toBeCloseTo(1, 6);
+    expect(fresh[10]).toBeCloseTo(Math.exp(-160 / GLOW.tau), 5);
+    expect(fresh[70]).toBeGreaterThan(fresh[10]);
   });
 
   it("after release the light falls to 1/e in tau", () => {
@@ -45,6 +53,14 @@ describe("touch strip glow", () => {
     expect(s.map((x) => x.t)).toEqual([10, 1000, 1010]);
     const gone = glowProfile([{ y: 72.5, t: 0 }], forgetAfter(), L, ROWS, false);
     expect(gone[72] * 255).toBeLessThanOrEqual(1 + 1e-5); // Float32 rows
+  });
+
+  it("the trail tapers: older rows are narrower, the finger's row is widest", () => {
+    const halfWidth = (v: number) => { let u = 0; while (u < 1 && across(v, u) > 0.5) u += 0.001; return u; };
+    expect(across(1, 0)).toBe(1);
+    expect(halfWidth(1)).toBeGreaterThan(halfWidth(0.5));
+    expect(halfWidth(0.5)).toBeGreaterThan(halfWidth(0.1));
+    expect(across(0.1, 1)).toBeLessThan(0.01); // a fading tail doesn't reach the edges
   });
 
   it("dim light is the LED colour; the core warms toward white but keeps a tint", () => {
