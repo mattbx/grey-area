@@ -1,8 +1,8 @@
 // midi-devices.ts - two MIDI controllers on the canvas, drawn only for now: a 16-knob encoder box
 // (the Twister) and a small two-octave keyboard. They play (knobs turn, keys press) but send
 // nothing yet: each move goes to midi-play.ts's onMidiInput, ready for routing MIDI to a norns in
-// phase 2.5 (the plan's MIDI section). No jack yet either. Shown with ?midi=demo,
-// so the page is unchanged without it.
+// phase 2.5 (the plan's MIDI section). No jack yet either. Each is off until the control bar's
+// Devices menu turns it on (remembered in this browser); ?midi=demo turns both on.
 //
 // Drawn from the same tokens as the grid and arc (body, edge, keys, LEDs), so any theme reaches
 // them. Each is one SVG in its block (#twister-wrap, #keys-wrap); devices.ts places the blocks.
@@ -16,7 +16,6 @@ import { ALT_GAIN, FINE_DEFAULT, WheelAccel, fineGain } from "./wheel-accel";
 import { CC_MAX, SCROLL_IDLE_MS, stripScroll, bendAt, blackNote, clampCC, dragSteps, knobAngle, ledLit, modAt, sendMidi, velocityAt, wheelSteps, whiteNote } from "./midi-play";
 
 const SVGNS = "http://www.w3.org/2000/svg";
-const demo = new URLSearchParams(location.search).get("midi") === "demo";
 
 type Attrs = Record<string, string | number>;
 function el(tag: string, attrs: Attrs, parent?: Element): SVGElement {
@@ -378,14 +377,45 @@ export function drawKeys(): SVGSVGElement {
   return svg;
 }
 
-if (demo) {
-  for (const [id, draw] of [
-    ["twister-wrap", drawTwister],
-    ["keys-wrap", drawKeys],
-  ] as const) {
-    const block = document.getElementById(id);
-    if (!block) continue;
-    block.replaceChildren(draw());
-    block.hidden = false;
+export type MidiDevice = "twister" | "keys";
+const STORE = "ga-midi-devices";
+const BLOCKS: Record<MidiDevice, [id: string, draw: () => SVGSVGElement]> = {
+  twister: ["twister-wrap", drawTwister],
+  keys: ["keys-wrap", drawKeys],
+};
+
+function load(): Record<MidiDevice, boolean> {
+  if (new URLSearchParams(location.search).get("midi") === "demo") return { twister: true, keys: true };
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) || "{}");
+    return { twister: s.twister === true, keys: s.keys === true };
+  } catch {
+    return { twister: false, keys: false }; // private window
   }
 }
+const shown = load();
+const listeners = new Set<(s: Record<MidiDevice, boolean>) => void>();
+
+/** shows or hides one controller on the canvas (devices.ts sees the block change and refits) */
+export function showMidi(d: MidiDevice, on: boolean) {
+  const block = document.getElementById(BLOCKS[d][0]);
+  if (!block) return;
+  if (on && !block.firstChild) block.replaceChildren(BLOCKS[d][1]());
+  block.hidden = !on;
+  shown[d] = on;
+  try {
+    localStorage.setItem(STORE, JSON.stringify(shown));
+  } catch {
+    /* private window */
+  }
+  for (const l of listeners) l({ ...shown });
+}
+
+/** calls back with which controllers show, now and after each change */
+export function onMidi(l: (s: Record<MidiDevice, boolean>) => void): () => void {
+  listeners.add(l);
+  l({ ...shown });
+  return () => listeners.delete(l);
+}
+
+for (const d of Object.keys(BLOCKS) as MidiDevice[]) if (shown[d]) showMidi(d, true);

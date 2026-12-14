@@ -104,6 +104,15 @@ start_one() {
   done
   printf 'includePaths:\n  - %s/norns/sc/core\n  - %s/norns/sc/engines\n  - %s/dust\nexcludePaths: []\npostInlineWarnings: false\n' \
     "$WE" "$WE" "$WE" > "$SCCONF/sclang_conf.yaml"
+  # sclang never fails on a taken port: it takes the next one, while matron goes on sending to
+  # 57120 + o, and the norns says SUPERCOLLIDER FAIL. The usual holder is the last run's sclang
+  # still on its way out after a restart, so give it a moment, then say who has it
+  sp=$((57120 + o))
+  for _ in $(seq 1 10); do lsof -nP -iUDP:$sp > /dev/null 2>&1 || break; sleep 1; done
+  if lsof -nP -iUDP:$sp > /dev/null 2>&1; then
+    say "UDP $sp (norns $l's SuperCollider) is taken: $(lsof -nP -iUDP:$sp | awk 'NR > 1 { print $1, $2 }' | sort -u | tr '\n' ' ')"
+    return 1
+  fi
   : > "$W/pids"
   (
     export HOME=$WE FONTCONFIG_FILE=$P/etc/fonts/fonts.conf
@@ -160,8 +169,10 @@ stop_one() {
   pkill -f "sclang -i maiden -u $((57120 + o))" 2>/dev/null
   pkill -f "scsynth -u $((57110 + o))" 2>/dev/null
   sleep 2
-  # matron can ignore TERM once its ws-wrapper is gone, and would keep its REPL port
+  # matron can ignore TERM once its ws-wrapper is gone, and would keep its REPL port; sclang can
+  # take longer than that to go, and keeps its OSC port (start then gets SUPERCOLLIDER FAIL)
   pkill -9 -f "$W/we/norns/" 2>/dev/null
+  pkill -9 -f "sclang -i maiden -u $((57120 + o))" 2>/dev/null
   pkill -9 -f "scsynth -u $((57110 + o))" 2>/dev/null
   rm -f "$W/pids"
   say "norns $l stopped"

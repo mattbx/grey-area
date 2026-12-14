@@ -47,6 +47,9 @@ and for the control bar (grey-area/face/src/bar/):
                               not only the microphone) in <work dir>/settings/mic, which
                               the run script reads at start, then restarts Grey Area with it
                               (a plain restart keeps the run's GA_MIC)
+  POST /api/norns?b=on|off    starts or stops norns b beside this one, as grey-area/run b
+                              start or stop does (stop saves its state first), detached; the
+                              page sees b come and go through /api/info's "b"
 
 and the face page's virtual grid and arc (grey-area/face/src/grid.ts, arc.ts):
 
@@ -60,6 +63,8 @@ and the face page's virtual grid and arc (grey-area/face/src/grid.ts, arc.ts):
   POST /api/arc/enc?n=&d=     turns encoder n (0-based) by d ticks (1024 to a turn); sent to
                               matron in steps of at most ARC_MAX_STEP ticks
   POST /api/arc/key?n=&z=     encoder n's push key down (z=1) or up (z=0)
+  POST /api/patch?name=       switches the audio patch between norns a and b (separate,
+                              a-into-b, b-into-a, a-into-b-dry), faded, as grey-area/run patch
   POST /api/assign?kind=&to=  shows the grid or arc (kind) of norns a or b (to) and sends it
                               the keys and turns; kept in <work dir>/settings/devices.json
 
@@ -522,11 +527,28 @@ class Handler(SimpleHTTPRequestHandler):
                                         "restart": restart, "mic": mic, "device": device,
                                         "maiden": os.environ.get("GA_FACE_MAIDEN") or None,
                                         "b": bool(self.virtual and self.virtual.seen("b")),
+                                        # norns b can be started and stopped from the page
+                                        "norns": restart,
                                         "patch": current_patch()})
             if url.path == "/api/status":
                 return self.reply(200, self.audio_status())
             return self.reply(404, {"error": "no such call"})
         return super().do_GET()
+
+    def set_patch(self, name):
+        """switch the audio patch between norns a and b, with its fade (tabletop/patch.sh)"""
+        if name not in PATCHES:
+            return self.reply(400, {"error": "name is " + ", ".join(PATCHES)})
+        if not os.environ.get("GA_WE"):
+            return self.reply(503, {"error": "not started by the run script"})
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tabletop", "patch.sh")
+        try:
+            # patch.sh finds the settings and JACK's tools from GA_WE and the rest, as run left them
+            subprocess.run(["bash", script, name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=15)
+        except subprocess.TimeoutExpired:
+            return self.reply(504, {"error": "the patch took too long", "patch": current_patch()})
+        return self.reply(200, {"patch": current_patch()})
 
     def do_POST(self):
         url = urlparse(self.path)
@@ -541,6 +563,13 @@ class Handler(SimpleHTTPRequestHandler):
             if not can_restart():
                 return self.reply(503, {"error": "not started by run-norns-mac.sh"})
             return self.run_detached("stop", "quit")
+        if url.path == "/api/norns":
+            if not can_restart():
+                return self.reply(503, {"error": "not started by run-norns-mac.sh"})
+            b = q.get("b", [""])[0]
+            if b not in ("on", "off"):
+                return self.reply(400, {"error": "b is on or off"})
+            return self.norns_b(b == "on")
         if url.path in ("/api/restart", "/api/mic"):
             if not can_restart():
                 return self.reply(503, {"error": "not started by run-norns-mac.sh"})
@@ -561,6 +590,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(400, {"error": "kind is grid or arc, to is a or b"})
             self.virtual.assign(kind, to)
             return self.reply(200, {"kind": kind, "to": to})
+        if url.path == "/api/patch":
+            return self.set_patch(q.get("name", [""])[0])
         if url.path in ("/api/grid", "/api/grid/key", "/api/arc", "/api/arc/enc", "/api/arc/key"):
             if not self.has_virtual():
                 return self.reply(503, {"error": f"no virtual grid or arc (port {VIRTUAL_PORT} is taken)"})
@@ -604,6 +635,18 @@ class Handler(SimpleHTTPRequestHandler):
             subprocess.Popen([run, we, cmd], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                              close_fds=True, start_new_session=True, env=env or dict(os.environ))
         return self.reply(202, {answer: True})
+
+    def norns_b(self, on):
+        """starts or stops norns b, as grey-area/run b start|stop (tabletop/m0-mac.sh n = 1),
+        detached: a start takes a while, and a stop saves b's state first"""
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tabletop", "m0-mac.sh")
+        cmd = "start" if on else "stop"
+        with open(os.path.join(os.environ["GA_WE"], "logs", "lifecycle.log"), "a") as log:
+            log.write(f"grey-area: norns b {cmd} from the face's control bar\n")
+            log.flush()
+            subprocess.Popen(["bash", script, cmd, "1"], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             close_fds=True, start_new_session=True, env=dict(os.environ))
+        return self.reply(202, {"b": "starting" if on else "stopping"})
 
     def has_virtual(self):
         return bool(self.virtual and self.virtual.available)

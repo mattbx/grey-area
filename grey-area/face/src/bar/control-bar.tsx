@@ -1,29 +1,28 @@
-// control-bar.tsx - the floating control bar: the things you reach for most, as icon buttons
-// with tooltips and dropdown menus, plus a button that opens the full panel (a placeholder
-// until the panel is built). Built from shadcn/ui parts only; how it looks comes from the
-// shadcn theme in ui.css.
+// control-bar.tsx - the control bar: a column of icon buttons fixed at the top left, under the
+// logo, with tooltips and dropdown menus (submenus where a menu holds several devices), plus a
+// button that opens the settings panel (a placeholder until the panel is built). Built from
+// shadcn/ui parts only; how it looks comes from the shadcn theme in ui.css.
+//
+// Top to bottom: power | Devices (norns A or A and B, every device on the canvas, Tidy layout) | Audio (input,
+// patch), folders, maiden | theme, capture, shortcuts, settings.
 //
 // It shows only what works where the page is served: with run-norns-mac.sh's face server,
 // everything; with any other static server (or later the web version), the screenshot and
 // the panel.
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   AudioLinesIcon,
   AudioLinesOffIcon,
   CameraIcon,
-  CircleDashedIcon,
-  EllipsisIcon,
   FolderOpenIcon,
-  GripVerticalIcon,
-  Grid3X3Icon,
-  KeyboardIcon,
   LayoutDashboardIcon,
   PaletteIcon,
   LoaderCircleIcon,
   PowerIcon,
+  Settings2Icon,
   SquareCodeIcon,
   SquareIcon,
+  WandSparklesIcon,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -36,7 +35,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,30 +43,40 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { onGrid, setGridSize, type GridState } from "@/grid";
 import { onArc, setArcFine, setArcPush, setArcSize, type ArcState } from "@/arc";
 import { FINE_DEFAULT, FINE_PRESETS, isFine, type Fine } from "@/wheel-accel";
-import { forPageUI } from "@/keys";
 import { onLine } from "@/live-text";
 import { THEMES, chooseTheme, currentTheme } from "@/themes";
 import { getInfo, NO_SERVER, post, type Info } from "./api";
-import { ControlsHelp } from "./controls-help";
+import { Shortcuts } from "./controls-help";
 import { saveScreenshot } from "./screenshot";
 import { MAX_MS, startRecording, videoType, type RecordFormat, type Recording } from "./record";
 import type { FrameKind } from "./frame";
-import { usePosition } from "./use-position";
 import { useDevices } from "./device-handles";
 import { arrangeAll } from "@/devices";
+import { onInfo } from "@/face";
+import { setPatch } from "@/cables";
+import { PATCHES, type Patch } from "@/patchbay";
+import { onMidi, showMidi, type MidiDevice } from "@/midi-devices";
+import { showLoader } from "@/loader";
 
-/** an icon button with a tooltip; `asChild` lets a dropdown trigger or a link wrap it */
-function BarButton({ label, children, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
+/** an icon button with a tooltip (to its right: the bar is a column at the left); `tip` shows
+ * instead of the label when it says more; `asChild` lets a dropdown trigger or a link wrap it */
+function BarButton({
+  label,
+  tip,
+  children,
+  ...props
+}: React.ComponentProps<typeof Button> & { label: string; tip?: React.ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -76,7 +84,7 @@ function BarButton({ label, children, ...props }: React.ComponentProps<typeof Bu
           {children}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{label}</TooltipContent>
+      <TooltipContent side="right">{tip ?? label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -118,9 +126,9 @@ function BarMenu({
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="bottom">{label}</TooltipContent>
+        <TooltipContent side="right">{label}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent side="right" align="start" className="w-56">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -160,7 +168,7 @@ function ThemeControl() {
 }
 
 /** Capture: a screenshot or a recording, of the screen or the whole norns (remembered in this
- * browser). While recording, the button stops it and shows the time so far; it stops by itself
+ * browser). While recording, the button stops it and its tooltip shows the time so far; it stops by itself
  * at MAX_MS, then saves (a GIF takes a moment to make: Saving). */
 function CaptureControl() {
   const [rec, setRec] = useState<Recording | null>(null);
@@ -223,9 +231,15 @@ function CaptureControl() {
     );
   if (rec)
     return (
-      <BarButton ref={stopRef} label="Stop recording" size="sm" onClick={() => stop(rec)}>
+      // icon only, to fit the column; the time so far is in its tooltip (not its name, which a
+      // screen reader would read out four times a second)
+      <BarButton
+        ref={stopRef}
+        label="Stop recording"
+        tip={<span className="tabular-nums">Stop recording {clock(elapsed)}</span>}
+        onClick={() => stop(rec)}
+      >
         <SquareIcon className="fill-current motion-safe:animate-pulse" />
-        <span className="tabular-nums">{clock(elapsed)}</span>
       </BarButton>
     );
   return (
@@ -251,6 +265,18 @@ function CaptureControl() {
   );
 }
 
+const PATCH_LABELS: Record<Patch, string> = {
+  separate: "Separate",
+  "a-into-b": "A into B",
+  "b-into-a": "B into A",
+  "a-into-b-dry": "A into B, A heard too",
+};
+
+const MIDI: { id: MidiDevice; label: string }[] = [
+  { id: "twister", label: "Twister" },
+  { id: "keys", label: "Keyboard" },
+];
+
 const GRID_SIZES = ["0", "64", "128", "256"];
 const ARC_SIZES = ["0", "2", "4"];
 const PUSH = [
@@ -267,36 +293,6 @@ interface Confirm {
   action: string;
   path: string;
   quit?: boolean;
-}
-
-const HELP_STORE = "ga-controls-help";
-
-/** whether the controls help shows: on until it is turned off, then remembered in this browser */
-function useHelp() {
-  const [help, setHelp] = useState(() => {
-    try {
-      return localStorage.getItem(HELP_STORE) !== "off";
-    } catch {
-      return true; // private window
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem(HELP_STORE, help ? "on" : "off");
-    } catch {
-      /* private window */
-    }
-  }, [help]);
-  // ? (shift and /) shows and hides it too; no norns key uses it
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (forPageUI(e)) return; // typed into a menu, the panel or a field
-      if (e.key === "?" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) setHelp((h) => !h);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  return [help, setHelp] as const;
 }
 
 export function ControlBar() {
@@ -316,9 +312,53 @@ export function ControlBar() {
   };
   const [panel, setPanel] = useState(false);
   const devices = useDevices();
-  const { ref, pos, grip } = usePosition();
-  const [help, setHelp] = useHelp();
-  const helpRoots = ["controls-help", "controls-help-below"].map((id) => document.getElementById(id));
+  // two norns: the patch between them (face.ts asks /api/info every 2 s while it follows b)
+  const [two, setTwo] = useState<{ b: boolean; patch: Patch }>({ b: false, patch: "separate" });
+  useEffect(
+    () =>
+      onInfo((i) =>
+        setTwo({ b: !!i.b, patch: (PATCHES as readonly string[]).includes(i.patch ?? "") ? (i.patch as Patch) : "separate" }),
+      ),
+    [],
+  );
+  // norns b asked to start or stop from the Devices menu: the loader shows until /api/info
+  // shows it happened (a start takes a while) or a minute has gone. Cancel while starting
+  // stops it again; if b turns up anyway in that minute (its start was too far along), it is
+  // stopped once more.
+  const [bWant, setBWant] = useState<{ on: boolean; until: number } | null>(null);
+  const bLoader = useRef<ReturnType<typeof showLoader> | null>(null);
+  const bCancelled = useRef(0);
+  useEffect(() => {
+    if (bWant && (two.b === bWant.on || performance.now() > bWant.until)) setBWant(null);
+    if (two.b && performance.now() < bCancelled.current) {
+      bCancelled.current = 0;
+      void post("/api/norns?b=off");
+    }
+  }, [two.b, bWant]);
+  useEffect(() => {
+    if (!bWant) {
+      bLoader.current?.done();
+      bLoader.current = null;
+    }
+  }, [bWant]);
+  const setNornsB = async (on: boolean) => {
+    if (on === two.b || bWant) return;
+    setBWant({ on, until: performance.now() + 60_000 });
+    bLoader.current = showLoader({
+      label: on ? "Starting norns B…" : "Stopping norns B…",
+      cancel: on
+        ? () => {
+            bLoader.current = null;
+            bCancelled.current = performance.now() + 60_000;
+            setBWant({ on: false, until: performance.now() + 60_000 });
+            void post("/api/norns?b=off");
+          }
+        : undefined,
+    });
+    if (!(await post(`/api/norns?b=${on ? "on" : "off"}`))) setBWant(null);
+  };
+  const [midi, setMidi] = useState<Record<MidiDevice, boolean>>({ twister: false, keys: false });
+  useEffect(() => onMidi(setMidi), []);
 
   // stopped (the link line says so, face.ts), or quitting: restarting and the input need a
   // running Grey Area, so they wait. When it starts again (from the terminal), show the new
@@ -381,30 +421,13 @@ export function ControlBar() {
 
   return (
     <TooltipProvider>
+      {/* under the logo (index.html), as wide as its tile: 16 px from the left, 16 + 38 + 8 from the top */}
       <div
-        ref={ref}
         role="toolbar"
         aria-label="Grey Area"
-        className={cn(
-          "fixed z-50 flex items-center gap-1 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md",
-          !pos && "top-4 right-4",
-        )}
-        style={pos ? { left: pos.x, top: pos.y } : undefined}
+        aria-orientation="vertical"
+        className="fixed top-[62px] left-4 z-50 flex flex-col items-center gap-1 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
       >
-        <Tooltip>
-          <TooltipTrigger asChild>
-            {/* hidden from screen readers: moving the bar is a mouse convenience, not a function */}
-            <div
-              {...grip}
-              aria-hidden="true"
-              className="flex h-7 cursor-grab touch-none items-center text-muted-foreground active:cursor-grabbing"
-            >
-              <GripVerticalIcon />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">Drag to move</TooltipContent>
-        </Tooltip>
-
         {info.restart && (
           <BarButton
             label={restarting ? "Restarting…" : "Restart or quit"}
@@ -423,83 +446,152 @@ export function ControlBar() {
           </BarButton>
         )}
 
-        {(info.grid || info.arc) && <Separator orientation="vertical" />}
-        {info.grid && (
-          <BarMenu label="Virtual grid" icon={<Grid3X3Icon />}>
-            <DropdownMenuLabel>Virtual grid</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={String(grid.size)} onValueChange={(v) => setGridSize(Number(v))}>
-              {GRID_SIZES.map((s) => (
-                <DropdownMenuRadioItem key={s} value={s}>
-                  {s === "0" ? "Off" : s}
+        {info.restart && <Separator />}
+        {/* every device that can be on the canvas, one submenu each, then the canvas' own items */}
+        <BarMenu label="Devices" icon={<LayoutDashboardIcon />}>
+          {/* norns A alone, or A and B (grey-area/run b start or stop, through the face server) */}
+          {info.norns && (
+            <>
+              <DropdownMenuLabel>norns</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                aria-label="norns"
+                value={(bWant ? bWant.on : two.b) ? "ab" : "a"}
+                onValueChange={(v) => void setNornsB(v === "ab")}
+              >
+                <DropdownMenuRadioItem value="a" disabled={!!bWant || stopped}>
+                  A
                 </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </BarMenu>
-        )}
-        {info.arc && (
-          <BarMenu label="Virtual arc" icon={<CircleDashedIcon />}>
-            <DropdownMenuLabel>Virtual arc</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={String(arc.size)} onValueChange={(v) => setArcSize(Number(v))}>
-              {ARC_SIZES.map((s) => (
-                <DropdownMenuRadioItem key={s} value={s}>
-                  {s === "0" ? "Off" : s}
+                <DropdownMenuRadioItem value="ab" disabled={!!bWant || stopped}>
+                  A and B
                 </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Push</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={push} onValueChange={setArcPush}>
-              {PUSH.map((p) => (
-                <DropdownMenuRadioItem key={p.value} value={p.value}>
-                  {p.label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            {/* how much less a slow scroll turns a ring; fast scrolling is the same in all */}
-            <DropdownMenuLabel>Fine control</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={fine} onValueChange={(v) => isFine(v) && setArcFine(v)}>
-              {FINE_PRESETS.map((p) => (
-                <DropdownMenuRadioItem key={p.value} value={p.value}>
-                  {p.label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </BarMenu>
-        )}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          {(info.arc || info.grid) && <DropdownMenuLabel>monome</DropdownMenuLabel>}
+          {info.arc && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Arc</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-56">
+                <DropdownMenuRadioGroup aria-label="Arc" value={String(arc.size)} onValueChange={(v) => setArcSize(Number(v))}>
+                  {ARC_SIZES.map((s) => (
+                    <DropdownMenuRadioItem key={s} value={s}>
+                      {s === "0" ? "Off" : s}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Push</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={push} onValueChange={setArcPush}>
+                  {PUSH.map((p) => (
+                    <DropdownMenuRadioItem key={p.value} value={p.value}>
+                      {p.label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+                {/* how much less a slow scroll turns a ring; fast scrolling is the same in all */}
+                <DropdownMenuLabel>Fine control</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={fine} onValueChange={(v) => isFine(v) && setArcFine(v)}>
+                  {FINE_PRESETS.map((p) => (
+                    <DropdownMenuRadioItem key={p.value} value={p.value}>
+                      {p.label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
+          {info.grid && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Grid</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-40">
+                <DropdownMenuRadioGroup aria-label="Grid" value={String(grid.size)} onValueChange={(v) => setGridSize(Number(v))}>
+                  {GRID_SIZES.map((s) => (
+                    <DropdownMenuRadioItem key={s} value={s}>
+                      {s === "0" ? "Off" : s}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
+          {(info.arc || info.grid) && <DropdownMenuSeparator />}
+          {/* drawn only for now: they don't send MIDI yet (midi-devices.ts) */}
+          <DropdownMenuLabel>MIDI</DropdownMenuLabel>
+          {MIDI.map((d) => (
+            <DropdownMenuSub key={d.id}>
+              <DropdownMenuSubTrigger>{d.label}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-40">
+                <DropdownMenuRadioGroup
+                  aria-label={d.label}
+                  value={midi[d.id] ? "on" : "off"}
+                  onValueChange={(v) => showMidi(d.id, v === "on")}
+                >
+                  <DropdownMenuRadioItem value="off">Off</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="on">On</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ))}
+          <DropdownMenuSeparator />
+          {/* only once something has been moved: Tidy layout forgets where (devices.ts) */}
+          <DropdownMenuItem disabled={!(devices.free && devices.shown.length > 1)} onSelect={() => arrangeAll()}>
+            <WandSparklesIcon />
+            Tidy layout
+          </DropdownMenuItem>
+        </BarMenu>
 
-        {(info.mic || info.open || info.maiden) && <Separator orientation="vertical" />}
+        {(info.mic || two.b || info.open || info.maiden) && <Separator />}
         {/* norns' inputs: whatever macOS has as its sound input (the built-in mic, an audio
             interface, a loopback driver), opened only at start, so a change restarts. The
-            setting and the API keep their old name, mic (GA_MIC, /api/mic, settings/mic) */}
-        {info.mic && (
+            setting and the API keep their old name, mic (GA_MIC, /api/mic, settings/mic).
+            While two norns run, the patch between them too (cables.ts sends it). Never dimmed
+            for "input off": the slashed icon says that, and dimmed means it can't be used */}
+        {(info.mic || two.b) && (
           <BarMenu
-            label={restarting ? "Restarting…" : `Input ${info.mic}`}
-            icon={info.mic === "on" ? <AudioLinesIcon /> : <AudioLinesOffIcon />}
+            label={restarting ? "Restarting…" : "Audio"}
+            icon={info.mic === "off" ? <AudioLinesOffIcon /> : <AudioLinesIcon />}
             disabled={restarting || stopped}
           >
-            <DropdownMenuLabel>Input</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              aria-describedby="input-device-note"
-              value={info.mic}
-              onValueChange={(v) =>
-                v !== info.mic &&
-                ask({
-                  title: `Turn input ${v}?`,
-                  description: "Grey Area will restart.",
-                  action: "Restart",
-                  path: `/api/mic?on=${v === "on" ? 1 : 0}`,
-                })
-              }
-            >
-              <DropdownMenuRadioItem value="off">Off</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="on">On</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            {/* not a menu item, so the radio group points at it for screen readers */}
-            <p id="input-device-note" className="px-1.5 py-1 text-xs text-muted-foreground">
-              {info.device ? `Uses ${info.device}` : "Pick the device in Sound settings"}
-            </p>
+            {info.mic && (
+              <>
+                <DropdownMenuLabel>Input</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  aria-describedby="input-device-note"
+                  value={info.mic}
+                  onValueChange={(v) =>
+                    v !== info.mic &&
+                    ask({
+                      title: `Turn input ${v}?`,
+                      description: "Grey Area will restart.",
+                      action: "Restart",
+                      path: `/api/mic?on=${v === "on" ? 1 : 0}`,
+                    })
+                  }
+                >
+                  <DropdownMenuRadioItem value="off">Off</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="on">On</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                {/* not a menu item, so the radio group points at it for screen readers */}
+                <p id="input-device-note" className="px-1.5 py-1 text-xs text-muted-foreground">
+                  {info.device ? `Uses ${info.device}` : "Pick the device in Sound settings"}
+                </p>
+              </>
+            )}
+            {info.mic && two.b && <DropdownMenuSeparator />}
+            {two.b && (
+              <>
+                <DropdownMenuLabel>Patch</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={two.patch} onValueChange={(v) => setPatch(v as Patch)}>
+                  {PATCHES.map((p) => (
+                    <DropdownMenuRadioItem key={p} value={p}>
+                      {PATCH_LABELS[p]}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </>
+            )}
           </BarMenu>
         )}
         {info.open && (
@@ -517,41 +609,17 @@ export function ControlBar() {
           </BarButton>
         )}
 
-        <Separator orientation="vertical" />
-        {/* only once something has been moved: Arrange forgets where (devices.ts) */}
-        {devices.free && devices.shown.length > 1 && (
-          <BarButton label="Arrange" onClick={() => arrangeAll()}>
-            <LayoutDashboardIcon />
-          </BarButton>
-        )}
+        <Separator />
         {/* the screenshot and recording are used less than the rest, so they sit at the end,
-            before the shortcuts toggle and the panel (Matt, 2026-11-28) */}
+            before settings (the maintainer, 2026-11-28) */}
         <ThemeControl />
         <CaptureControl />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Toggle size="sm" aria-label="Shortcuts" aria-keyshortcuts="?" pressed={help} onPressedChange={setHelp}>
-              <KeyboardIcon />
-            </Toggle>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            {help ? "Hide" : "Show"} shortcuts <Kbd>?</Kbd>
-          </TooltipContent>
-        </Tooltip>
-        <BarButton label="More" onClick={() => setPanel(true)}>
-          <EllipsisIcon />
+        <BarButton label="Settings" onClick={() => setPanel(true)}>
+          <Settings2Icon />
         </BarButton>
       </div>
 
-      {helpRoots.map(
-        (root) =>
-          root &&
-          createPortal(
-            <ControlsHelp show={help} grid={grid.size > 0} arc={arc.size > 0} push={push} />,
-            root,
-            root.id,
-          ),
-      )}
+      <Shortcuts grid={grid.size > 0} arc={arc.size > 0} push={push} />
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
