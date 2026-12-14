@@ -202,10 +202,10 @@ export function Shortcuts({ grid, arc, push }: { grid: boolean; arc: boolean; pu
           collisionPadding={16}
           // the page keeps the keyboard: a focused popover (role dialog) would hold back the norns keys
           onOpenAutoFocus={(e) => e.preventDefault()}
-          className="relative w-auto max-h-(--radix-popover-content-available-height) overflow-y-auto bg-popover/80 p-6 pr-12"
+          className="relative w-auto max-h-(--radix-popover-content-available-height) overflow-y-auto bg-popover/80 p-4"
         >
           <PopoverClose asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Close" className="absolute top-4 right-4 text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" size="icon-sm" aria-label="Close" className="absolute top-2.5 right-2.5 text-muted-foreground hover:text-foreground">
               <XIcon />
             </Button>
           </PopoverClose>
