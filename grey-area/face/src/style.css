@@ -124,12 +124,19 @@ html:has(#cables.patching) { cursor: grabbing; }
 /* the MIDI controllers (midi-devices.ts), drawn from the grid's and arc's tokens */
 .midi-art { display: block; width: 100%; height: auto; }
 .midi-art .body { fill: var(--grid-body); stroke: var(--grid-edge); stroke-width: 2; }
+.midi-art.twister .body { stroke: var(--arc-edge); stroke-width: 1; }
+.midi-art .glow { flood-color: var(--led); flood-opacity: 0.55; }
 .midi-art .well { fill: var(--arc-well); }
 .midi-art .led { fill: var(--grid-key); }
 .midi-art .led.lit { fill: var(--led); }
 .midi-art .cap { fill: var(--arc-cap); stroke: var(--arc-cap-edge); stroke-width: 1.5; }
 .midi-art .pointer { stroke: var(--led); stroke-width: 3; stroke-linecap: round; }
-.midi-art .side { fill: var(--grid-key); }
-.midi-art .name { fill: var(--muted-foreground); font: 11px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.08em; }
-.midi-art .white { fill: color-mix(in oklab, var(--grid-key), white 5%); }
+.midi-art .button { fill: var(--grid-key); }
+.midi-art .button.lit { fill: color-mix(in srgb, var(--led) 94%, var(--grid-key)); }
+.midi-art .strip { fill: var(--grid-key); }
+.midi-art .button-well { fill: var(--norns-well); }
+.midi-art .button-cap { fill: var(--norns-cap); stroke: var(--norns-cap-shade); stroke-width: 1; }
+.midi-art .name { fill: var(--muted-foreground); font: 11px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.08em; dominant-baseline: central; }
+.midi-art .name.side { letter-spacing: 0; }
+.midi-art .white { fill: color-mix(in srgb, var(--grid-key), white 20%); }
 .midi-art .black { fill: var(--grid-body); stroke: var(--grid-edge); stroke-width: 1.5; }

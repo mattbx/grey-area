@@ -40,7 +40,7 @@ const FALLBACK: Record<DeviceId, number> = {
   "norns-b": 793.7 / 816.5,
   grid: 0.5,
   arc: 0.286,
-  twister: 570 / 370,
+  twister: 459.63 / 370,
   keys: 230 / 760,
 };
 /** the gap between norns A and B when arranged as a pair, in px at their natural size */
