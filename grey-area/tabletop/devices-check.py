@@ -14,7 +14,7 @@ Answers worked out beforehand: each norns is listed one arc on its own port; the
 the owner's LEDs (a's ring 0 at 15 in hex "f", b's at 3, "3"); a turn reaches only the owner;
 the owner survives a restart of the server, through <work dir>/settings/devices.json. /api/info
 says whether b runs and which audio patch <work dir>/settings/patch holds ("separate" when it
-holds none, or a name that isn't a patch).
+holds none, or a name that isn't a patch), and POST /api/patch switches it through patch.sh.
 """
 import json
 import os
@@ -184,6 +184,13 @@ for kept in ("b-into-a\n", "nonsense\n", None):
     seen.append(info().get("patch"))
 check("the page's info says the audio patch (grey-area/run patch keeps it in settings/patch)",
       seen == ["b-into-a", "separate", "separate"], '"b-into-a", then "separate" for a bad name and none', seen)
+
+code_bad, code_ok = post("/api/patch?name=nope"), post("/api/patch?name=a-into-b")
+kept = open(patch_file).read().strip() if os.path.exists(patch_file) else None
+check("the page can switch the patch (POST /api/patch runs patch.sh, which keeps it)",
+      code_bad == 400 and code_ok == 200 and kept == "a-into-b" and info().get("patch") == "a-into-b",
+      '400 for a bad name, then 200, kept and shown "a-into-b"', f"{code_bad}, {code_ok}, kept {kept!r}, "
+      f"shown {info().get('patch')!r}")
 
 post("/api/arc/enc?n=0&d=5")
 ha, hb = a.listen(), b.listen()
