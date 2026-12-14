@@ -12,7 +12,8 @@
 // keyboard 832 x 230 (two octaves of 48 px white keys, touch strips at the left).
 
 import { touchGlow } from "./touch-strip";
-import { CC_MAX, bendAt, blackNote, clampCC, dragSteps, knobAngle, ledLit, modAt, sendMidi, velocityAt, wheelSteps, whiteNote } from "./midi-play";
+import { ALT_GAIN, FINE_DEFAULT, WheelAccel, fineGain } from "./wheel-accel";
+import { CC_MAX, SCROLL_IDLE_MS, stripScroll, bendAt, blackNote, clampCC, dragSteps, knobAngle, ledLit, modAt, sendMidi, velocityAt, wheelSteps, whiteNote } from "./midi-play";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 
@@ -202,8 +203,8 @@ export function drawTwister(): SVGSVGElement {
 /** a small keyboard: an LED and four round buttons along the top, two touch strips (pitch and mod)
  * left of two octaves C to C. Layout from the design base file's keyboard, variant 2.
  * Playing it: press keys (slide across them for a run; lower on a key is louder); touch a strip
- * (it lights where you touch and leaves a fading trail): pitch snaps back to the middle when let
- * go, mod keeps its line; press the buttons. The LED blinks with each note.
+ * (it lights where you touch and leaves a fading trail) or scroll over it: pitch snaps back to the
+ * middle when let go or when the scroll stops, mod keeps its line; press the buttons. The LED blinks with each note.
  * ?modfill=1 adds a faint fill under the mod line, to compare. */
 export function drawKeys(): SVGSVGElement {
   const W = 832, H = 230, PAD = 21, TOP = 66;
@@ -245,19 +246,55 @@ export function drawKeys(): SVGSVGElement {
       fill?.setAttribute("height", (SY + SH - y).toFixed(2));
     };
     let last = 0;
+    let pos = kind === "bend" ? 0.5 : 1; // where the value sits, 0 at the top
     const set = (frac: number) => {
       frac = Math.max(0, Math.min(1, frac));
+      pos = frac;
       if (kind === "mod") showMod(frac);
       const value = kind === "bend" ? bendAt(frac) : modAt(frac);
       if (value === last) return;
       last = value;
       sendMidi(kind === "bend" ? { device: "keys", kind: "bend", value } : { device: "keys", kind: "mod", value });
     };
+    // scrolling over a strip moves it too, with the arc's fine control (slow scrolls move it
+    // less, Alt finer still). It lights where the value is; when the scroll stops, pitch snaps
+    // back to the middle as it does when a finger lets go
+    let touching = false, scrolling = 0;
+    const accel = new WheelAccel();
+    const stop = () => {
+      scrolling = 0;
+      light.release();
+      if (kind === "bend") set(0.5);
+    };
+    for (const part of [well, face])
+      part.addEventListener(
+        "wheel",
+        (e) => {
+          const ev = e as WheelEvent;
+          ev.preventDefault();
+          if (touching) return;
+          const scale = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 16 * 20 : 1; // lines or pages to px
+          let px = accel.step(-ev.deltaY * scale, ev.timeStamp, fineGain(FINE_DEFAULT));
+          if (ev.altKey) px *= ALT_GAIN;
+          set(stripScroll(pos, px));
+          if (scrolling) light.move(pos * SH);
+          else light.press(pos * SH);
+          clearTimeout(scrolling);
+          scrolling = window.setTimeout(stop, SCROLL_IDLE_MS);
+        },
+        { passive: false },
+      );
     for (const part of [well, face])
       part.addEventListener("pointerdown", (e) => {
         const ev = e as PointerEvent;
         ev.preventDefault();
         svg.setPointerCapture(ev.pointerId);
+        if (scrolling) {
+          clearTimeout(scrolling);
+          scrolling = 0;
+          light.release();
+        }
+        touching = true;
         const y = (m: PointerEvent) => Math.max(0, Math.min(SH, at(svg, m).y - SY));
         light.press(y(ev));
         set(y(ev) / SH);
@@ -271,6 +308,7 @@ export function drawKeys(): SVGSVGElement {
           svg.removeEventListener("pointermove", move);
           svg.removeEventListener("pointerup", up);
           svg.removeEventListener("pointercancel", up);
+          touching = false;
           light.release();
           if (kind === "bend") set(0.5);
         };

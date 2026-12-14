@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bendAt, blackNote, clampCC, dragSteps, knobAngle, ledLit, modAt, velocityAt, whiteNote } from "./midi-play";
+import { STRIP_SCROLL_PX, bendAt, blackNote, stripScroll, clampCC, dragSteps, knobAngle, ledLit, modAt, velocityAt, whiteNote } from "./midi-play";
 
 describe("Twister knobs", () => {
   it("light LEDs up to the value: 1 at 0, 6 at the middle, all 11 at 127", () => {
@@ -38,5 +38,16 @@ describe("keyboard", () => {
     expect(bendAt(1)).toBe(-8192);
     expect(modAt(0)).toBe(127);
     expect(modAt(1)).toBe(0);
+  });
+});
+
+describe("touch strips by scroll", () => {
+  it("scrolling up moves the value up; STRIP_SCROLL_PX runs end to end; it stops at the ends", () => {
+    expect(stripScroll(0.5, 40)).toBeCloseTo(0.5 - 40 / STRIP_SCROLL_PX, 12);
+    expect(stripScroll(1, STRIP_SCROLL_PX)).toBe(0);
+    expect(stripScroll(0.1, 1000)).toBe(0);
+    expect(stripScroll(0.9, -1000)).toBe(1);
+    expect(modAt(stripScroll(1, STRIP_SCROLL_PX))).toBe(127); // mod from 0 to full
+    expect(bendAt(stripScroll(0.5, -STRIP_SCROLL_PX / 2))).toBe(-8192); // pitch down to the bottom
   });
 });

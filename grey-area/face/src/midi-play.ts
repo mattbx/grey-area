@@ -56,6 +56,13 @@ export const bendAt = (frac: number) => Math.max(-8192, Math.min(8191, Math.roun
 export const modAt = (frac: number) => clampCC((1 - Math.max(0, Math.min(1, frac))) * CC_MAX);
 
 /** the notes of two octaves from C3, white keys first then the black ones, as drawn */
+/** scrolling a touch strip: this many px of (fast) scroll run it from end to end. Scrolling up
+ * moves the value up (towards 0, the top), like the arc and the knobs */
+export const STRIP_SCROLL_PX = 250;
+export const stripScroll = (frac: number, px: number) => Math.max(0, Math.min(1, frac - px / STRIP_SCROLL_PX));
+/** a scroll over a strip counts as let go after this long with no more scroll events */
+export const SCROLL_IDLE_MS = 200;
+
 export const FIRST_NOTE = 48;
 const WHITE_STEPS = [0, 2, 4, 5, 7, 9, 11];
 export const whiteNote = (k: number) => FIRST_NOTE + 12 * Math.floor(k / 7) + WHITE_STEPS[k % 7];
