@@ -1,6 +1,5 @@
-// main.tsx - mounts the control bar (React and shadcn/ui) in its own root after the page. It
-// also draws the controls help (#controls-help and #controls-help-below in index.html, by
-// portals), the frame and toasts for dropped sound files (drop-notice.tsx), and the text you
+// main.tsx - mounts the control bar (React and shadcn/ui) in its own root after the page, with
+// the shortcuts button and popover at the top right (controls-help.tsx). It also draws the frame and toasts for dropped sound files (drop-notice.tsx), and the text you
 // see of the link line (#link-text, see src/live-text.ts), and the devices' move handles
 // (device-handles.tsx), and the loader (loader.tsx), each in a root of its own.
 // The screen, light model, link and grid and arc drawing stay plain TypeScript outside React;

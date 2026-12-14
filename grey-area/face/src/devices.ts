@@ -68,9 +68,6 @@ const blocks = {
   twister: document.getElementById("twister-wrap"),
   keys: document.getElementById("keys-wrap"),
 } as Record<DeviceId, HTMLElement | null>;
-const help = document.getElementById("controls-help");
-// the shortcuts under the devices, on windows too narrow to have them at the bottom left
-const helpBelow = document.getElementById("controls-help-below");
 const banner = document.getElementById("audio-alert");
 const announcer = document.getElementById("devices-status");
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -188,9 +185,6 @@ function visual(el: HTMLElement, box: DOMRect) {
   return { x: b.left - box.left, y: b.top - box.top, w: b.width };
 }
 
-const overlaps = (a: Rect, b: Rect) =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
 /** the area the devices may fill, in #devices' coordinates, and whether it is a wide window */
 function area(box: DOMRect): { area: Area; wide: boolean } {
   const vh = window.innerHeight;
@@ -210,31 +204,16 @@ export function setCanvasPad(p: Pad) {
   schedule(true);
 }
 
-/** fit() for these boxes, keeping `pad` clear round them. On wide windows the controls help sits
- * at the bottom left; if the devices would cover it, they fit beside it or above it instead,
- * whichever draws them bigger. */
-function fitAroundHelp(boxes: Box[], box: DOMRect, p: Pad = NO_PAD): Fit {
+/** fit() for these boxes, keeping `pad` clear round them */
+function fitPadded(boxes: Box[], box: DOMRect, p: Pad = NO_PAD): Fit {
   const { area: a, wide } = area(box);
   const opts = { gap: GAP, fitHeight: wide, minScale: MIN_SCALE };
   // with room to keep: fit once to learn the scale, then again in the area less the room
-  const fitIn = (t: Area) => {
-    const f0 = fit(boxes, t, opts);
-    if (p === NO_PAD) return f0;
-    const s = f0.scale;
-    const inner = { x: t.x + p.left * s, y: t.y + p.top * s, w: t.w - (p.left + p.right) * s, h: t.h - (p.top + p.bottom) * s };
-    return fit(boxes, inner, { ...opts, gap: GAP + p.gap * s });
-  };
-  const f = fitIn(a);
-  const hb = help?.getBoundingClientRect();
-  if (!wide || !hb || !hb.width || !hb.height) return f;
-  const h: Rect = { x: hb.left - box.left, y: hb.top - box.top, w: hb.width, h: hb.height };
-  const all = Object.values(f.rects);
-  const room = (r: Rect) => (p === NO_PAD ? r : { x: r.x - p.left * f.scale, y: r.y - p.top * f.scale, w: r.w + (p.left + p.right) * f.scale, h: r.h + (p.top + p.bottom) * f.scale });
-  if (!all.some((r) => overlaps(room(r), h))) return f;
-  const beside = { ...a, x: h.x + h.w + GAP, w: a.w - (h.x + h.w + GAP) };
-  const above = { ...a, h: h.y - GAP - a.y };
-  const tries = [beside, above].filter((t) => t.w > 0 && t.h > 0).map(fitIn);
-  return tries.reduce((best, t) => (t.scale > best.scale ? t : best), tries[0] ?? f);
+  const f0 = fit(boxes, a, opts);
+  if (p === NO_PAD) return f0;
+  const s = f0.scale;
+  const inner = { x: a.x + p.left * s, y: a.y + p.top * s, w: a.w - (p.left + p.right) * s, h: a.h - (p.top + p.bottom) * s };
+  return fit(boxes, inner, { ...opts, gap: GAP + p.gap * s });
 }
 
 /** a device's size in canvas units */
@@ -249,7 +228,7 @@ function arranged(box: DOMRect): Fit {
   const boxes = ids
     .filter((id) => !(pair && id === "norns-b"))
     .map((id) => (p && id === "norns" ? { id, w: p.w, ratio: p.ratio } : { id, w: natural(id), ratio: ratio(id) }));
-  const f = fitAroundHelp(boxes, box, pad);
+  const f = fitPadded(boxes, box, pad);
   if (p && f.rects.norns) {
     // split the pair's block in two: A on the left, B on the right, the gap between
     const r = f.rects.norns, k = r.w / p.w, w = natural("norns") * k;
@@ -286,7 +265,7 @@ function placed(box: DOMRect): Fit {
   if (!inner) return { mode: "column", scale: 1, rects: {}, h: 0 };
   // the room the cables need round the devices
   const b = { x: inner.x - pad.left, y: inner.y - pad.top, w: inner.w + pad.left + pad.right, h: inner.h + pad.top + pad.bottom };
-  const canvas = fitAroundHelp([{ id: "canvas", w: b.w, ratio: b.h / b.w }], box);
+  const canvas = fitPadded([{ id: "canvas", w: b.w, ratio: b.h / b.w }], box);
   const c = canvas.rects.canvas, s = canvas.scale;
   view = { scale: s, x: c.x - b.x * s, y: c.y - b.y * s };
   const rects: Record<string, Rect> = {};
@@ -365,12 +344,9 @@ function layout(move: boolean) {
   container.style.setProperty("--grab", `${grab.toFixed(2)}px`);
   // one canvas unit in px: things drawn round a device scale with it (style.css)
   container.style.setProperty("--unit", `${f.scale.toFixed(4)}px`);
-  // as tall as the lowest device reaches; on a wide window at least to the bottom margin, unless
-  // the shortcuts follow underneath (768-1279 px), which then come straight after the devices
+  // as tall as the lowest device reaches; on a wide window at least to the bottom margin
   const bottom = Math.max(0, ...Object.values(f.rects).map((r) => r.y + r.h));
-  const below = !!helpBelow && helpBelow.offsetHeight > 0;
-  const fill =
-    document.documentElement.clientWidth >= WIDE && !below ? window.innerHeight - box.top - window.scrollY - BOTTOM : 0;
+  const fill = document.documentElement.clientWidth >= WIDE ? window.innerHeight - box.top - window.scrollY - BOTTOM : 0;
   container.style.height = `${Math.ceil(Math.max(bottom, fill))}px`;
   if (shown().join() !== state.shown.join()) emit();
   moved();
@@ -402,7 +378,7 @@ function flip(id: DeviceId, el: HTMLElement, from: { x: number; y: number; w: nu
 let queued = false;
 let queuedMove = false;
 /** lays out once, at the next frame, however many things asked; it glides if any of them
- * asked to (a device turned on or off, the order, the help) and jumps if not (the window
+ * asked to (a device turned on or off, the order) and jumps if not (the window
  * being resized, a block's own size following its new width) */
 function schedule(move: boolean) {
   queuedMove ||= move;
@@ -609,10 +585,6 @@ if (container) {
     mo.observe(el, { attributes: true, attributeFilter: ["hidden", "data-w"] });
     ro.observe(el);
   }
-  // the controls help growing, shrinking or hidden, at the bottom left or underneath
-  const helpRo = new ResizeObserver(() => schedule(true));
-  if (help) helpRo.observe(help);
-  if (helpBelow) helpRo.observe(helpBelow);
   // #devices narrowing (a scrollbar) or moving down (the sound-stopped banner above it)
   ro.observe(container);
   if (banner) {
