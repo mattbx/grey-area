@@ -6,8 +6,9 @@
 // Drawn from the same tokens as the grid and arc (body, edge, keys, LEDs), so any theme reaches
 // them. Each is one SVG in its block (#twister-wrap, #keys-wrap); devices.ts places the blocks.
 //
-// Sizes in px at natural size (data-w), at the grid's scale (760 px for its 240 mm or so):
-// the Twister about 117 x 180 mm, the keyboard two octaves of 48 px white keys.
+// Sizes in px at natural size (data-w), at the grid's scale (760 px for its 240 mm or so), as
+// drawn in the design base file's "MIDI devices" section (Figma): the Twister 370 x 460, the
+// keyboard two octaves of 48 px white keys.
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const demo = new URLSearchParams(location.search).get("midi") === "demo";
@@ -23,49 +24,75 @@ function el(tag: string, attrs: Attrs, parent?: Element): SVGElement {
 /** a still demo value for each knob, so the rings show what they would */
 const VALUES = [0.2, 0.55, 0.8, 0.35, 0.65, 0.1, 0.45, 0.9, 0.3, 0.7, 0.5, 0.15, 0.85, 0.4, 0.6, 0.25];
 
-/** the Twister: four rows of four endless knobs, each in a ring of LEDs, with three side buttons
- * each side */
+/** a soft glow for lit LEDs and buttons, as the grid's lit keys have (Figma: a 5 px drop
+ * shadow in the LED colour at 55%); its colour comes from the CSS (style.css, .midi-art .glow) */
+function glow(svg: SVGSVGElement) {
+  const f = el("filter", { id: `${svg.classList[1]}-glow`, x: "-200%", y: "-200%", width: "500%", height: "500%" }, el("defs", {}, svg));
+  el("feDropShadow", { dx: 0, dy: 0, stdDeviation: 2.5, class: "glow" }, f);
+  return `url(#${f.id})`;
+}
+
+/** an LED: off is an unlit grid key, on is the LED colour with the glow */
+function led(parent: Element, cx: number, cy: number, lit: boolean, filter: string) {
+  el("circle", { cx, cy, r: 1.9, class: lit ? "led lit" : "led", ...(lit ? { filter } : {}) }, parent);
+}
+
+/** the Twister (design base file, "MIDI devices"): a name, four rows of four endless knobs, each
+ * in a ring of eleven LEDs, and six buttons along the bottom, three each side */
 export function drawTwister(): SVGSVGElement {
-  const W = 370, H = 570;
+  const W = 370, H = 459.63, PAD = 25;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "midi-art twister", role: "img", "aria-label": "Twister, a MIDI knob box" }) as SVGSVGElement;
-  el("rect", { x: 1, y: 1, width: W - 2, height: H - 2, rx: 16, class: "body" }, svg);
-  const pitch = 82, rows = 106, x0 = (W - 3 * pitch) / 2, y0 = 136;
-  const LEDS = 11, SWEEP = 270; // degrees round the ring, open at the bottom
+  const lit = glow(svg);
+  el("rect", { x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 23.5, class: "body" }, svg);
+  el("text", { x: PAD, y: PAD + 7, class: "name" }, svg).textContent = "TWIST-0";
+  // knobs: 66 across, spread over the 320 between the pads, rows 82 apart from 55 down
+  const R = 33, pitch = (W - 2 * PAD - 2 * R) / 3, rows = 82, x0 = PAD + R, y0 = 55 + R;
+  const LEDS = 11, SWEEP = 267, RING = 26.5; // degrees round the ring, open at the bottom
   VALUES.forEach((v, i) => {
     const cx = x0 + (i % 4) * pitch, cy = y0 + Math.floor(i / 4) * rows;
-    el("circle", { cx, cy, r: 33, class: "well" }, svg);
+    el("circle", { cx, cy, r: R, class: "well" }, svg);
     for (let k = 0; k < LEDS; k++) {
       const a = ((-SWEEP / 2 + (k * SWEEP) / (LEDS - 1)) * Math.PI) / 180;
-      const lit = k / (LEDS - 1) <= v;
-      el("circle", { cx: cx + 28 * Math.sin(a), cy: cy - 28 * Math.cos(a), r: 2.4, class: lit ? "led lit" : "led" }, svg);
+      led(svg, cx + RING * Math.sin(a), cy - RING * Math.cos(a), k / (LEDS - 1) <= v, lit);
     }
     el("circle", { cx, cy, r: 19, class: "cap" }, svg);
     const a = ((-SWEEP / 2 + v * SWEEP) * Math.PI) / 180;
     el("line", { x1: cx + 9 * Math.sin(a), y1: cy - 9 * Math.cos(a), x2: cx + 16 * Math.sin(a), y2: cy - 16 * Math.cos(a), class: "pointer" }, svg);
   });
-  // the side buttons, three a side
-  for (const x of [10, W - 10 - 8]) for (let k = 0; k < 3; k++) el("rect", { x, y: 150 + k * 110, width: 8, height: 56, rx: 3, class: "side" }, svg);
-  el("text", { x: 24, y: 44, class: "name" }, svg).textContent = "TWISTER";
+  // the buttons: grid keys, three at each end of the row (the second one lit, as a demo)
+  const bw = 37.38, bh = 35.63, gap = 7;
+  [0, 1, 2, 3, 4, 5].forEach((k) => {
+    const x = k < 3 ? PAD + k * (bw + gap) : W - PAD - (6 - k) * (bw + gap) + gap;
+    const on = k === 1;
+    el("rect", { x, y: 399, width: bw, height: bh, rx: 5.1, class: on ? "button lit" : "button", ...(on ? { filter: lit } : {}) }, svg);
+  });
   return svg;
 }
 
-/** a small keyboard: two octaves C to C, a pitch and a mod strip, four buttons */
+/** a small keyboard: an LED and its name on end, a pitch and a mod strip, four round buttons,
+ * then two octaves C to C */
 export function drawKeys(): SVGSVGElement {
-  const W = 760, H = 230, PAD = 20, TOP = 66;
+  const W = 760, H = 230, PAD = 21, TOP = 66;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "midi-art keys", role: "img", "aria-label": "Keyboard, two octaves" }) as SVGSVGElement;
+  const lit = glow(svg);
   el("rect", { x: 1, y: 1, width: W - 2, height: H - 2, rx: 14, class: "body" }, svg);
-  // the strips and buttons along the top
-  el("rect", { x: PAD, y: 22, width: 18, height: 30, rx: 4, class: "well" }, svg);
-  el("rect", { x: PAD + 26, y: 22, width: 18, height: 30, rx: 4, class: "well" }, svg);
-  for (let k = 0; k < 4; k++) el("circle", { cx: W - PAD - 12 - k * 30, cy: 37, r: 9, class: "cap" }, svg);
-  el("text", { x: PAD + 60, y: 42, class: "name" }, svg).textContent = "KEYS";
+  // the top row, 35 tall from 14 down: an LED over the name (reading upwards), the two strips,
+  // and the buttons at the right
+  led(svg, PAD + 7, 15.9, true, lit);
+  el("text", { x: 0, y: 0, transform: `translate(${PAD + 7} 48.8) rotate(-90)`, class: "name side" }, svg).textContent = "KEYS";
+  for (const x of [PAD + 22, PAD + 39]) el("rect", { x, y: 14, width: 13, height: 35, rx: 4, class: "strip" }, svg);
+  for (let k = 0; k < 4; k++) {
+    const cx = W - PAD - 12 - (3 - k) * 30;
+    el("circle", { cx, cy: 31.5, r: 12, class: "button-well" }, svg);
+    el("circle", { cx, cy: 31.5, r: 9, class: "button-cap" }, svg);
+  }
   // fifteen white keys, the black ones over them
-  const whites = 15, kw = (W - 2 * PAD) / whites, kh = H - TOP - PAD;
-  for (let k = 0; k < whites; k++) el("rect", { x: PAD + k * kw + 1, y: TOP, width: kw - 2, height: kh, rx: 3, class: "white" }, svg);
+  const whites = 15, kw = (W - 2 * PAD + 2) / whites, kh = 144;
+  for (let k = 0; k < whites; k++) el("rect", { x: PAD + k * kw, y: TOP, width: kw - 2, height: kh, rx: 3, class: "white" }, svg);
   const BLACK = [0, 1, 3, 4, 5]; // after these white keys in each octave: C#, D#, F#, G#, A#
   for (let o = 0; o < 2; o++)
     for (const b of BLACK) {
-      const x = PAD + (o * 7 + b + 1) * kw;
+      const x = PAD - 1 + (o * 7 + b + 1) * kw;
       el("rect", { x: x - kw * 0.3, y: TOP, width: kw * 0.6, height: kh * 0.6, rx: 2.5, class: "black" }, svg);
     }
   return svg;
