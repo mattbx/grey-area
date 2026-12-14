@@ -17,11 +17,18 @@ export interface GlowShape {
   sigma: number;
   /** how fast the trail fades: light falls to 1/e after this many ms */
   tau: number;
+  /** how much the trail narrows as it ages: 0 the same width all along, 1 to a thin line */
+  taper: number;
 }
 
-export const GLOW: GlowShape = { sigma: 5, tau: 80 };
-/** the first trail, kept to compare (?trail=long): longer, and the same width all along */
-export const GLOW_LONG: GlowShape = { sigma: 5, tau: 150 };
+/** three trails to compare by eye (?trail=short or long); the maintainer picked halfway */
+export const TRAILS = {
+  short: { sigma: 5, tau: 80, taper: 1 },
+  mid: { sigma: 5, tau: 115, taper: 0.5 },
+  long: { sigma: 5, tau: 150, taper: 0 }, // the first trail
+} satisfies Record<string, GlowShape>;
+export type Trail = keyof typeof TRAILS;
+export const GLOW: GlowShape = TRAILS.mid;
 
 /** light from one segment at row y, 0..1, and how fresh its light is there (1 = now) */
 function segment(a: Sample, b: Sample, y: number, now: number, shape: GlowShape): [number, number] {
@@ -83,8 +90,11 @@ export function across(f: number, u: number) {
   return edge + (1 - edge) * Math.exp(-(u * u) / (2 * width * width));
 }
 
-/** across the strip for the first trail (?trail=long): no taper, a gaussian on a 0.4 floor */
+/** across the strip with no taper (the first trail): a gaussian on a 0.4 floor */
 export const acrossFlat = (u: number) => 0.4 + 0.6 * Math.exp(-(u * u) / (2 * 0.6 * 0.6));
+
+/** across the strip for a trail shape: between the tapered and the even width, by its taper */
+export const acrossFor = (shape: GlowShape, f: number, u: number) => shape.taper * across(f, u) + (1 - shape.taper) * acrossFlat(u);
 
 /** the colour for a light level: the theme's LED colour, warming to near white in the hot core */
 export function glowColour(led: readonly [number, number, number], v: number): [number, number, number, number] {
