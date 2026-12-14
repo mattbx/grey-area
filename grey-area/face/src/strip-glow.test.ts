@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { GLOW, forgetAfter, glowColour, glowProfile, trimSamples, type Sample } from "./strip-glow";
+
+const L = 144, ROWS = 144; // one row per unit: row r is at y = r + 0.5
+
+describe("touch strip glow", () => {
+  it("a held finger lights full under it and falls off evenly either side", () => {
+    const p = glowProfile([{ y: 72.5, t: 0 }], 5000, L, ROWS, true);
+    expect(p[72]).toBeCloseTo(1, 6); // held: no fading however long
+    expect(p[72 - 5]).toBeCloseTo(p[72 + 5], 6);
+    expect(p[72 - 5]).toBeCloseTo(Math.exp(-0.5), 6); // one sigma out
+    expect(p[0]).toBeLessThan(1e-6);
+  });
+
+  it("a finger that stops after a move lights only where it rests, not the old path", () => {
+    const p = glowProfile([{ y: 10.5, t: 0 }, { y: 100.5, t: 16 }], 2000, L, ROWS, true);
+    expect(p[100]).toBeCloseTo(1, 6);
+    expect(p[40] * 255).toBeLessThan(0.01); // far below one step of 8-bit colour
+  });
+
+  it("after release the light falls to 1/e in tau", () => {
+    const p = glowProfile([{ y: 72.5, t: 1000 }], 1000 + GLOW.tau, L, ROWS, false);
+    expect(p[72]).toBeCloseTo(Math.exp(-1), 6);
+  });
+
+  it("a fast flick leaves an unbroken streak, brightest at the newest end", () => {
+    // 120 units in one 16 ms frame: stamps would leave gaps; the segment doesn't
+    const s: Sample[] = [{ y: 10.5, t: 0 }, { y: 130.5, t: 16 }];
+    const p = glowProfile(s, 16, L, ROWS, true);
+    const along = Array.from(p.slice(10, 131));
+    expect(Math.min(...along)).toBeGreaterThan(Math.exp(-16 / GLOW.tau) - 1e-6);
+    for (let i = 1; i < along.length; i++) expect(along[i]).toBeGreaterThanOrEqual(along[i - 1] - 1e-9);
+  });
+
+  it("slow drags don't pile up: light never passes 1", () => {
+    const s: Sample[] = Array.from({ length: 200 }, (_, i) => ({ y: 60 + i * 0.05, t: i * 4 }));
+    const p = glowProfile(s, 800, L, ROWS, true);
+    expect(Math.max(...p)).toBeLessThanOrEqual(1);
+  });
+
+  it("forgets samples once they can't show, keeping the start of the oldest segment", () => {
+    const s: Sample[] = [{ y: 0, t: 0 }, { y: 1, t: 10 }, { y: 2, t: 1000 }, { y: 3, t: 1010 }];
+    const now = 10 + forgetAfter() + 1;
+    trimSamples(s, now);
+    expect(s.map((x) => x.t)).toEqual([10, 1000, 1010]);
+    const gone = glowProfile([{ y: 72.5, t: 0 }], forgetAfter(), L, ROWS, false);
+    expect(gone[72] * 255).toBeLessThanOrEqual(1 + 1e-5); // Float32 rows
+  });
+
+  it("dim light is the LED colour; the core warms toward white but keeps a tint", () => {
+    const led = [255, 160, 60] as const;
+    expect(glowColour(led, 0.3)).toEqual([255, 160, 60, 0.3]);
+    const core = glowColour(led, 1);
+    expect(core[1]).toBeGreaterThan(160);
+    expect(core[2]).toBeLessThan(255);
+  });
+});

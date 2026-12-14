@@ -41,7 +41,7 @@ const FALLBACK: Record<DeviceId, number> = {
   grid: 0.5,
   arc: 0.286,
   twister: 459.63 / 370,
-  keys: 230 / 760,
+  keys: 230 / 832,
 };
 /** the gap between norns A and B when arranged as a pair, in px at their natural size */
 export const PAIR_GAP = 24;
