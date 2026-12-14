@@ -9,8 +9,9 @@
 //
 // Sizes in px at natural size (data-w), at the grid's scale (760 px for its 240 mm or so), as
 // drawn in the design base file's "MIDI devices" section (Figma): the Twister 370 x 460, the
-// keyboard two octaves of 48 px white keys.
+// keyboard 832 x 230 (two octaves of 48 px white keys, touch strips at the left).
 
+import { touchGlow } from "./touch-strip";
 import { CC_MAX, bendAt, blackNote, clampCC, dragSteps, knobAngle, ledLit, modAt, sendMidi, velocityAt, wheelSteps, whiteNote } from "./midi-play";
 
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -199,85 +200,96 @@ export function drawTwister(): SVGSVGElement {
   return svg;
 }
 
-/** a small keyboard: an LED and its name on end, a pitch and a mod strip, four round buttons,
- * then two octaves C to C.
- * Playing it: press keys (slide across them for a run; lower on a key is louder); drag the pitch
- * strip, which springs back to the middle, or the mod strip, which stays; press the buttons. The
- * LED blinks with each note. */
+/** a small keyboard: an LED and four round buttons along the top, two touch strips (pitch and mod)
+ * left of two octaves C to C. Layout from the design base file's keyboard, variant 2.
+ * Playing it: press keys (slide across them for a run; lower on a key is louder); touch a strip
+ * (it lights where you touch and leaves a fading trail): pitch snaps back to the middle when let
+ * go, mod keeps its line; press the buttons. The LED blinks with each note.
+ * ?modfill=1 adds a faint fill under the mod line, to compare. */
 export function drawKeys(): SVGSVGElement {
-  const W = 760, H = 230, PAD = 21, TOP = 66;
+  const W = 832, H = 230, PAD = 21, TOP = 66;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "midi-art keys", role: "img", "aria-label": "Keyboard, two octaves" }) as SVGSVGElement;
   const lit = glow(svg);
   el("rect", { x: 1, y: 1, width: W - 2, height: H - 2, rx: 14, class: "body" }, svg);
-  // the top row, 35 tall from 14 down: an LED over the name (reading upwards), the two strips,
-  // and the buttons at the right
-  const activity = led(svg, PAD + 7, 15.9, true, lit);
+  // the top row, centred 26 down: the LED at the left, the buttons at the right
+  const activity = led(svg, PAD + 1.9, 26, true, lit);
   let blink = 0;
   const flash = () => {
     light(activity, false, lit);
     clearTimeout(blink);
     blink = window.setTimeout(() => light(activity, true, lit), 70);
   };
-  el("text", { x: 0, y: 0, transform: `translate(${PAD + 7} 48.8) rotate(-90)`, class: "name side" }, svg).textContent = "KEYS";
-  // the strips: a lit mark where the finger is. Pitch rests in the middle, mod at the bottom
-  const SY = 14, SH = 35, MARK = 3, travel = SH - 6 - MARK;
+  for (let k = 0; k < 4; k++) {
+    const cx = W - PAD - 12 - (3 - k) * 30;
+    el("circle", { cx, cy: 26, r: 12, class: "button-well" }, svg);
+    const cap = el("circle", { cx, cy: 26, r: 9, class: "button-cap" }, svg);
+    momentary(svg, cap, (down) => {
+      cap.classList.toggle("down", down);
+      sendMidi({ device: "keys", kind: "button", n: k, down });
+    });
+  }
+  // the touch strips: a well 29 x 152, the strip 21 x 144 inside it. Where you touch is the value
+  const SW = 21, SH = 144, SY = TOP;
+  const modFill = new URLSearchParams(location.search).get("modfill") === "1";
   const strip = (x: number, kind: "bend" | "mod") => {
-    const r = el("rect", { x, y: SY, width: 13, height: SH, rx: 4, class: "strip" }, svg);
-    const mark = el("rect", { x: x + 2, y: 0, width: 9, height: MARK, rx: 1.5, class: `strip-mark ${kind}`, filter: lit }, svg);
-    const place = (frac: number) => mark.setAttribute("y", (SY + 3 + frac * travel).toFixed(2));
-    place(kind === "bend" ? 0.5 : 1);
-    let last = kind === "bend" ? 0 : 0;
+    const well = el("rect", { x: x - 4, y: SY - 4, width: SW + 8, height: SH + 8, rx: 8, class: "strip-well" }, svg);
+    const face = el("rect", { x, y: SY, width: SW, height: SH, rx: 5, class: "strip" }, svg);
+    const light = touchGlow(svg, { x, y: SY, w: SW, h: SH, rx: 5, W, H });
+    // pitch: a faint mark at the middle. Mod: a lit line where it was left (and maybe a fill)
+    if (kind === "bend") el("rect", { x: x + 4, y: SY + SH / 2 - 0.5, width: SW - 8, height: 1, class: "strip-centre" }, svg);
+    const fill = kind === "mod" && modFill ? el("rect", { x, y: SY + SH, width: SW, height: 0, rx: 0, class: "strip-fill" }, svg) : null;
+    const line = kind === "mod" ? el("rect", { x: x + 1, y: SY + SH - 1.5, width: SW - 2, height: 1.5, class: "strip-line", filter: lit }, svg) : null;
+    const showMod = (frac: number) => {
+      const y = SY + frac * SH;
+      line?.setAttribute("y", Math.min(SY + SH - 1.5, Math.max(SY, y - 0.75)).toFixed(2));
+      fill?.setAttribute("y", y.toFixed(2));
+      fill?.setAttribute("height", (SY + SH - y).toFixed(2));
+    };
+    let last = 0;
     const set = (frac: number) => {
       frac = Math.max(0, Math.min(1, frac));
-      place(frac);
+      if (kind === "mod") showMod(frac);
       const value = kind === "bend" ? bendAt(frac) : modAt(frac);
       if (value === last) return;
       last = value;
       sendMidi(kind === "bend" ? { device: "keys", kind: "bend", value } : { device: "keys", kind: "mod", value });
     };
-    for (const part of [r, mark])
+    for (const part of [well, face])
       part.addEventListener("pointerdown", (e) => {
         const ev = e as PointerEvent;
         ev.preventDefault();
         svg.setPointerCapture(ev.pointerId);
-        mark.classList.remove("springing");
-        const follow = (m: PointerEvent) => set((at(svg, m).y - SY - 3 - MARK / 2) / travel);
-        follow(ev);
-        const move = (m: PointerEvent) => m.pointerId === ev.pointerId && follow(m);
+        const y = (m: PointerEvent) => Math.max(0, Math.min(SH, at(svg, m).y - SY));
+        light.press(y(ev));
+        set(y(ev) / SH);
+        const move = (m: PointerEvent) => {
+          if (m.pointerId !== ev.pointerId) return;
+          light.move(y(m));
+          set(y(m) / SH);
+        };
         const up = (u: PointerEvent) => {
           if (u.pointerId !== ev.pointerId) return;
           svg.removeEventListener("pointermove", move);
           svg.removeEventListener("pointerup", up);
           svg.removeEventListener("pointercancel", up);
-          if (kind === "bend") {
-            mark.classList.add("springing");
-            set(0.5);
-          }
+          light.release();
+          if (kind === "bend") set(0.5);
         };
         svg.addEventListener("pointermove", move);
         svg.addEventListener("pointerup", up);
         svg.addEventListener("pointercancel", up);
       });
   };
-  strip(PAD + 22, "bend");
-  strip(PAD + 39, "mod");
-  for (let k = 0; k < 4; k++) {
-    const cx = W - PAD - 12 - (3 - k) * 30;
-    el("circle", { cx, cy: 31.5, r: 12, class: "button-well" }, svg);
-    const cap = el("circle", { cx, cy: 31.5, r: 9, class: "button-cap" }, svg);
-    momentary(svg, cap, (down) => {
-      cap.classList.toggle("down", down);
-      sendMidi({ device: "keys", kind: "button", n: k, down });
-    });
-  }
-  // fifteen white keys, the black ones over them; each knows its note
-  const whites = 15, kw = (W - 2 * PAD + 2) / whites, kh = 144;
-  for (let k = 0; k < whites; k++)
-    el("rect", { x: PAD + k * kw, y: TOP, width: kw - 2, height: kh, rx: 3, class: "white", "data-note": whiteNote(k) }, svg);
+  strip(PAD, "bend");
+  strip(PAD + 34, "mod");
+  // fifteen white keys from 93 across, 48 apart, the black ones over them; each knows its note
+  const KX = 93, kw = 48, kh = 144;
+  for (let k = 0; k < 15; k++)
+    el("rect", { x: KX + k * kw, y: TOP, width: kw - 2, height: kh, rx: 3, class: "white", "data-note": whiteNote(k) }, svg);
   const BLACK = [0, 1, 3, 4, 5]; // after these white keys in each octave: C#, D#, F#, G#, A#
   for (let o = 0; o < 2; o++)
     for (const b of BLACK) {
-      const x = PAD - 1 + (o * 7 + b + 1) * kw;
+      const x = KX - 1 + (o * 7 + b + 1) * kw;
       el("rect", { x: x - kw * 0.3, y: TOP, width: kw * 0.6, height: kh * 0.6, rx: 2.5, class: "black", "data-note": blackNote(o, b) }, svg);
     }
   // playing: each pointer holds one note; sliding moves it to the key under the pointer
