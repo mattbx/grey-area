@@ -139,4 +139,15 @@ html:has(#cables.patching) { cursor: grabbing; }
 .midi-art .name { fill: var(--muted-foreground); font: 11px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.08em; dominant-baseline: central; }
 .midi-art .name.side { letter-spacing: 0; }
 .midi-art .white { fill: color-mix(in srgb, var(--grid-key), white 20%); }
+/* playing them (midi-devices.ts): pressed keys and caps take a little of the LED colour */
+.midi-art .knob { cursor: ns-resize; }
+.midi-art.turning, .midi-art.turning .knob { cursor: grabbing; }
+.midi-art .cap.down { fill: var(--arc-cap-down); stroke: var(--arc-cap-down-edge); }
+.midi-art .button, .midi-art .button-cap, .midi-art .strip, .midi-art .strip-mark, .midi-art .white, .midi-art .black { cursor: pointer; }
+.midi-art .white.down { fill: color-mix(in srgb, var(--led) 30%, color-mix(in srgb, var(--grid-key), white 20%)); }
+.midi-art .black.down { fill: color-mix(in srgb, var(--led) 25%, var(--grid-body)); }
+.midi-art .button-cap.down { fill: color-mix(in srgb, var(--norns-cap), white 12%); }
+.midi-art .strip-mark { fill: var(--led); }
+.midi-art .strip-mark.springing { transition: y 0.12s ease-out; }
+.midi-art { touch-action: none; user-select: none; -webkit-user-select: none; }
 .midi-art .black { fill: var(--grid-body); stroke: var(--grid-edge); stroke-width: 1.5; }
